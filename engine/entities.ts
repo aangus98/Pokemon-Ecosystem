@@ -45,6 +45,13 @@ export function createEntity(
     throw new Error("Entity name cannot be empty.");
   }
 
+  if (
+    !Number.isSafeInteger(options.currentTime) ||
+    options.currentTime < 0
+  ) {
+    throw new Error("Invalid entity creation time.");
+  }
+
   return {
     id: generateEntityId(options.type),
     name,
@@ -151,12 +158,22 @@ export class EntityRegistry {
     >,
     currentTime: SimulationTime
   ): BaseEntity {
+
     const entity = this.entities.get(id);
 
     if (!entity) {
       throw new Error(`Entity ${id} does not exist.`);
     }
 
+    // Validate the timestamp
+    if (
+      !Number.isSafeInteger(currentTime) ||
+      currentTime < 0
+    ) {
+      throw new Error("Invalid entity update time.");
+    }
+
+    // Prevent backward time movement
     if (currentTime < entity.updatedAt) {
       throw new Error(
         "Entity updates cannot move backward in time."
@@ -198,17 +215,41 @@ export class EntityRegistry {
   }
 
   // Move an entity to another location
-  move(
-    id: EntityId,
-    locationId: LocationId,
-    currentTime: SimulationTime
-  ): BaseEntity {
-    return this.update(
-      id,
-      { locationId },
-      currentTime
+  
+// Move an entity to another location
+move(
+  id: EntityId,
+  locationId: LocationId,
+  currentTime: SimulationTime
+): BaseEntity {
+  const location = this.entities.get(locationId);
+
+  if (!location) {
+    throw new Error(
+      `Location ${locationId} does not exist.`
     );
   }
+
+  if (
+    location.type !== EntityType.LOCATION &&
+    location.type !== EntityType.HABITAT
+  ) {
+    throw new Error(
+      "Destination must be a location or habitat."
+    );
+  }
+
+  if (location.status !== EntityStatus.ACTIVE) {
+    throw new Error("Destination is not active.");
+  }
+
+  return this.update(
+    id,
+    { locationId },
+    currentTime
+  );
+}
+
 
   // Change simulation detail
   setTier(

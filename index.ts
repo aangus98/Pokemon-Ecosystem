@@ -160,3 +160,130 @@ console.log(
 );
 
 console.log("\nWorld state system online.");
+
+
+// ==========================================
+// Entity Validation Tests
+// ==========================================
+
+console.log("\n--- Entity Validation Tests ---");
+
+function runTest(
+  name: string,
+  action: () => void,
+  shouldThrow: boolean = false
+): void {
+  try {
+    action();
+
+    console.log(
+      `${shouldThrow ? "FAIL" : "PASS"}: ${name}`
+    );
+  } catch (error) {
+    console.log(
+      `${shouldThrow ? "PASS" : "FAIL"}: ${name}`
+    );
+
+    console.log(
+      `  Reason: ${
+        error instanceof Error
+          ? error.message
+          : String(error)
+      }`
+    );
+  }
+}
+
+// ==========================================
+// Fix B — Timestamp Validation
+// ==========================================
+
+runTest("Valid creation timestamp", () => {
+  world.entities.create({
+    name: "Test NPC",
+    type: EntityType.HUMAN,
+    currentTime: world.getTime()
+  });
+});
+
+runTest("Reject negative creation timestamp", () => {
+  world.entities.create({
+    name: "Invalid NPC",
+    type: EntityType.HUMAN,
+    currentTime: -100
+  });
+}, true);
+
+runTest("Reject fractional creation timestamp", () => {
+  world.entities.create({
+    name: "Invalid NPC",
+    type: EntityType.HUMAN,
+    currentTime: 1.5
+  });
+}, true);
+
+runTest("Reject invalid update timestamp", () => {
+  world.entities.update(
+    player.id,
+    { name: "Invalid Name" },
+    NaN
+  );
+}, true);
+
+// ==========================================
+// Fix C — Location Validation
+// ==========================================
+
+const forest = world.entities.create({
+  name: "Test Forest",
+  type: EntityType.HABITAT,
+  currentTime: world.getTime()
+});
+
+runTest("Move to valid habitat", () => {
+  world.entities.move(
+    player.id,
+    forest.id,
+    world.getTime()
+  );
+
+  if (
+    world.entities.get(player.id)?.locationId
+    !== forest.id
+  ) {
+    throw new Error("Movement was not recorded.");
+  }
+});
+
+runTest("Reject nonexistent location", () => {
+  world.entities.move(
+    player.id,
+    "nonexistent-location",
+    world.getTime()
+  );
+}, true);
+
+runTest("Reject human as destination", () => {
+  world.entities.move(
+    player.id,
+    player.id,
+    world.getTime()
+  );
+}, true);
+
+runTest("Return to settlement", () => {
+  world.entities.move(
+    player.id,
+    settlement.id,
+    world.getTime()
+  );
+
+  if (
+    world.entities.get(player.id)?.locationId
+    !== settlement.id
+  ) {
+    throw new Error("Movement was not recorded.");
+  }
+});
+
+console.log("\n--- Validation Tests Complete ---");
