@@ -1,0 +1,248 @@
+
+// ==========================================
+// Pokemon Ecosystem
+// Core Engine — Entity Management
+// ==========================================
+
+import { randomUUID } from "node:crypto";
+
+import {
+  EntityType,
+  EntityStatus,
+  SimulationTier
+} from "./types.js";
+
+import type {
+  BaseEntity,
+  EntityId,
+  LocationId,
+  SimulationTime
+} from "./types.js";
+
+// Entity creation parameters
+export interface CreateEntityOptions {
+  name: string;
+  type: EntityType;
+  currentTime: SimulationTime;
+  locationId?: LocationId | null;
+  simulationTier?: SimulationTier;
+}
+
+// Generate a permanent unique identifier
+export function generateEntityId(
+  type: EntityType
+): EntityId {
+  return `${type}-${randomUUID()}`;
+}
+
+// Create a foundational entity
+export function createEntity(
+  options: CreateEntityOptions
+): BaseEntity {
+  const name = options.name.trim();
+
+  if (name.length === 0) {
+    throw new Error("Entity name cannot be empty.");
+  }
+
+  return {
+    id: generateEntityId(options.type),
+    name,
+    type: options.type,
+    status: EntityStatus.ACTIVE,
+
+    locationId: options.locationId ?? null,
+
+    createdAt: options.currentTime,
+    updatedAt: options.currentTime,
+
+    simulationTier:
+      options.simulationTier ?? SimulationTier.LOCAL
+  };
+}
+
+// Entity registry
+export class EntityRegistry {
+  private entities = new Map<EntityId, BaseEntity>();
+
+  // Register an entity
+  register(entity: BaseEntity): void {
+    if (this.entities.has(entity.id)) {
+      throw new Error(
+        `Entity ${entity.id} already exists.`
+      );
+    }
+
+    this.entities.set(entity.id, structuredClone(entity));
+  }
+
+  // Create and register an entity
+  create(options: CreateEntityOptions): BaseEntity {
+    const entity = createEntity(options);
+
+    this.register(entity);
+
+    return entity;
+  }
+
+  // Retrieve an entity by its ID
+  get(id: EntityId): BaseEntity | undefined {
+    const entity = this.entities.get(id);
+
+    return entity
+      ? structuredClone(entity)
+      : undefined;
+  }
+
+  // Check whether an entity exists
+  has(id: EntityId): boolean {
+    return this.entities.has(id);
+  }
+
+  // Retrieve every registered entity
+  getAll(): BaseEntity[] {
+    return Array.from(
+      this.entities.values(),
+      entity => structuredClone(entity)
+    );
+  }
+
+  // Retrieve entities by classification
+  getByType(type: EntityType): BaseEntity[] {
+    return this.getAll().filter(
+      entity => entity.type === type
+    );
+  }
+
+  // Retrieve entities at a location
+  getByLocation(
+    locationId: LocationId
+  ): BaseEntity[] {
+    return this.getAll().filter(
+      entity => entity.locationId === locationId
+    );
+  }
+
+  // Retrieve entities by simulation tier
+  getByTier(tier: SimulationTier): BaseEntity[] {
+    return this.getAll().filter(
+      entity => entity.simulationTier === tier
+    );
+  }
+
+  // Retrieve active entities
+  getActive(): BaseEntity[] {
+    return this.getAll().filter(
+      entity => entity.status === EntityStatus.ACTIVE
+    );
+  }
+
+  // Update mutable entity properties
+  update(
+    id: EntityId,
+    changes: Partial<
+      Pick<
+        BaseEntity,
+        "name" |
+        "locationId" |
+        "simulationTier" |
+        "status"
+      >
+    >,
+    currentTime: SimulationTime
+  ): BaseEntity {
+    const entity = this.entities.get(id);
+
+    if (!entity) {
+      throw new Error(`Entity ${id} does not exist.`);
+    }
+
+    if (currentTime < entity.updatedAt) {
+      throw new Error(
+        "Entity updates cannot move backward in time."
+      );
+    }
+
+    const name = changes.name?.trim() ?? entity.name;
+
+    if (name.length === 0) {
+      throw new Error("Entity name cannot be empty.");
+    }
+
+    if (
+      entity.status === EntityStatus.DECEASED ||
+      entity.status === EntityStatus.DESTROYED
+    ) {
+      throw new Error(
+        "Terminal entities cannot be modified."
+      );
+    }
+
+    const updated: BaseEntity = {
+      ...entity,
+      name,
+      locationId:
+        changes.locationId === undefined
+          ? entity.locationId
+          : changes.locationId,
+      simulationTier:
+        changes.simulationTier ?? entity.simulationTier,
+      status:
+        changes.status ?? entity.status,
+      updatedAt: currentTime
+    };
+
+    this.entities.set(id, updated);
+
+    return structuredClone(updated);
+  }
+
+  // Move an entity to another location
+  move(
+    id: EntityId,
+    locationId: LocationId,
+    currentTime: SimulationTime
+  ): BaseEntity {
+    return this.update(
+      id,
+      { locationId },
+      currentTime
+    );
+  }
+
+  // Change simulation detail
+  setTier(
+    id: EntityId,
+    tier: SimulationTier,
+    currentTime: SimulationTime
+  ): BaseEntity {
+    return this.update(
+      id,
+      { simulationTier: tier },
+      currentTime
+    );
+  }
+
+  // Change lifecycle status
+  setStatus(
+    id: EntityId,
+    status: EntityStatus,
+    currentTime: SimulationTime
+  ): BaseEntity {
+    return this.update(
+      id,
+      { status },
+      currentTime
+    );
+  }
+
+  // Count registered entities
+  count(): number {
+    return this.entities.size;
+  }
+
+  // Export entities for future save files
+  export(): BaseEntity[] {
+    return this.getAll();
+  }
+}
