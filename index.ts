@@ -1,5 +1,10 @@
 
 import { WorldState } from "./saves/worldstate.js";
+import {
+  WorldClock,
+  isLeapYear,
+  toSeconds
+} from "./engine/clock.js";
 
 import {
   EntityType,
@@ -287,3 +292,148 @@ runTest("Return to settlement", () => {
 });
 
 console.log("\n--- Validation Tests Complete ---");
+
+
+// ==========================================
+// Simulation Clock Tests
+// ==========================================
+
+console.log("\n--- Simulation Clock Tests ---");
+
+// Independent world for clock testing
+
+const clockWorld = new WorldState({
+  name: "Clock Test World",
+  startDate: "2027-01-01T06:00:00Z"
+});
+
+const clock = new WorldClock(clockWorld);
+
+runTest("Clock initialization", () => {
+  if (clock.getTime() !== 0) {
+    throw new Error("Incorrect starting time.");
+  }
+});
+
+runTest("Convert hours to seconds", () => {
+  if (toSeconds(2, "hours") !== 7200) {
+    throw new Error("Incorrect time conversion.");
+  }
+});
+
+runTest("Advance 30 minutes", () => {
+  const result = clock.advance(30, "minutes");
+
+  if (
+    result.elapsedSeconds !== 1800 ||
+    clock.getTime() !== 1800 ||
+    result.ticks.quarterHours !== 2
+  ) {
+    throw new Error("Incorrect minute advancement.");
+  }
+});
+
+runTest("Advance two hours", () => {
+  const result = clock.advance(2, "hours");
+
+  if (
+    result.ticks.hours !== 2 ||
+    clock.getCalendar().hour !== 8
+  ) {
+    throw new Error("Incorrect hour advancement.");
+  }
+});
+
+runTest("Advance to next day", () => {
+  const result = clock.advanceToNextDay();
+
+  if (
+    result.ticks.days !== 1 ||
+    clock.getCalendar().day !== 2 ||
+    clock.getCalendar().hour !== 0
+  ) {
+    throw new Error("Incorrect daily transition.");
+  }
+});
+
+runTest("Advance to specific date", () => {
+  clock.advanceTo("2027-03-01T12:00:00Z");
+
+  const calendar = clock.getCalendar();
+
+  if (
+    calendar.month !== 3 ||
+    calendar.day !== 1 ||
+    calendar.hour !== 12
+  ) {
+    throw new Error("Incorrect target date.");
+  }
+});
+
+runTest("Seasonal transition", () => {
+  if (clock.getCalendar().season !== "spring") {
+    throw new Error("Incorrect season.");
+  }
+});
+
+runTest("Daytime detection", () => {
+  if (!clock.isDaytime()) {
+    throw new Error("Daytime was not detected.");
+  }
+});
+
+runTest("Leap year calculation", () => {
+  if (
+    !isLeapYear(2028) ||
+    isLeapYear(2027) ||
+    isLeapYear(1900) ||
+    !isLeapYear(2000)
+  ) {
+    throw new Error("Incorrect leap year calculation.");
+  }
+});
+
+runTest("Leap day transition", () => {
+  clock.advanceTo("2028-02-28T12:00:00Z");
+  clock.advance(1, "days");
+
+  const calendar = clock.getCalendar();
+
+  if (calendar.month !== 2 || calendar.day !== 29) {
+    throw new Error("Leap day was skipped.");
+  }
+});
+
+runTest("Reject negative duration", () => {
+  clock.advance(-5, "hours");
+}, true);
+
+runTest("Reject fractional seconds", () => {
+  clock.advance(0.5, "seconds");
+}, true);
+
+runTest("Reject backward time travel", () => {
+  clock.advanceTo("2026-01-01T00:00:00Z");
+}, true);
+
+runTest("Clock snapshot restoration", () => {
+  const restored = WorldState.fromSnapshot(
+    clockWorld.exportSnapshot()
+  );
+
+  const restoredClock = new WorldClock(restored);
+
+  if (
+    restoredClock.getTime() !== clock.getTime() ||
+    restoredClock.getDate().getTime() !==
+      clock.getDate().getTime()
+  ) {
+    throw new Error("Clock restoration failed.");
+  }
+});
+
+console.log("\nFinal world date:");
+console.log(clock.formatDate());
+
+console.log("\n--- Clock Tests Complete ---");
+
