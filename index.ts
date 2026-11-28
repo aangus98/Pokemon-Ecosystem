@@ -1,89 +1,162 @@
-import { EntityRegistry } from "./engine/entities.js";
+
+import { WorldState } from "./saves/worldstate.js";
 
 import {
   EntityType,
   SimulationTier
 } from "./engine/types.js";
 
-const ENGINE_NAME = "Pokemon Ecosystem";
-const ENGINE_VERSION = "0.1.0";
-
 console.log("================================");
-console.log(ENGINE_NAME);
-console.log(`Version: ${ENGINE_VERSION}`);
+console.log("Pokemon Ecosystem");
+console.log("Version: 0.1.0");
 console.log("================================");
 
-// Initialize the entity registry
-const registry = new EntityRegistry();
+// Create a new simulation world
 
-// Temporary simulation timestamp
-const currentTime = 0;
+const world = new WorldState({
+  name: "Simulation Test World",
+
+  startDate: "2027-01-01T06:00:00Z"
+});
 
 // Create a settlement
-const settlement = registry.create({
-  name: "Twinleaf Town",
+
+const settlement = world.entities.create({
+  name: "Test Settlement",
+
   type: EntityType.LOCATION,
-  currentTime,
+
+  currentTime: world.getTime(),
+
   simulationTier: SimulationTier.LOCAL
 });
 
-// Create a human
-const human = registry.create({
+// Create the player
+
+const player = world.entities.create({
   name: "Test Researcher",
+
   type: EntityType.HUMAN,
+
   locationId: settlement.id,
-  currentTime,
+
+  currentTime: world.getTime(),
+
   simulationTier: SimulationTier.ACTIVE
 });
 
 // Create a Pokemon
-const pokemon = registry.create({
+
+world.entities.create({
   name: "Turtwig",
+
   type: EntityType.POKEMON,
+
   locationId: settlement.id,
-  currentTime,
+
+  currentTime: world.getTime(),
+
   simulationTier: SimulationTier.ACTIVE
 });
 
-console.log("\nEntity registry initialized.");
+// Assign player
 
-console.log(`Total entities: ${registry.count()}`);
+world.setPlayer(player.id);
+
+// Display world information
+
+console.log("\nWorld initialized.");
 
 console.log(
-  `Humans: ${registry.getByType(EntityType.HUMAN).length}`
+  `World: ${world.getMetadata().name}`
 );
 
 console.log(
-  `Pokemon: ${registry.getByType(EntityType.POKEMON).length}`
+  `Difficulty: ${world.getConfiguration().difficulty}`
 );
 
 console.log(
-  `Locations: ${registry.getByType(EntityType.LOCATION).length}`
+  `Player: ${world.getPlayer()?.name}`
 );
 
-console.log("\nRegistered entities:");
+console.log(
+  `Entities: ${world.entities.count()}`
+);
 
-for (const entity of registry.getAll()) {
-  console.log(`- ${entity.name} (${entity.type})`);
-}
+console.log(
+  `Date: ${world.getCurrentDate().toISOString()}`
+);
 
-console.log("\nTesting entity retrieval:");
+// Advance time by one hour
 
-console.log(registry.get(human.id));
+world.setTime(3600);
 
-console.log("\nTesting location query:");
+world.incrementTurn();
 
-for (const entity of registry.getByLocation(settlement.id)) {
-  console.log(`- ${entity.name}`);
-}
+console.log("\nAdvancing simulation...");
 
-console.log("\nTesting entity movement:");
+console.log(
+  `Elapsed seconds: ${world.getTime()}`
+);
 
-registry.move(pokemon.id, human.id, 60);
+console.log(
+  `Date: ${world.getCurrentDate().toISOString()}`
+);
 
-// Here the human ID is only a temporary test destination.
-// The later validation engine will enforce valid locations.
+console.log(
+  `Current turn: ${world.getTurn()}`
+);
 
-registry.move(pokemon.id, settlement.id, 120);
+// Create a snapshot
 
-console.log("\nCore entity system online.");
+const snapshot = world.exportSnapshot();
+
+console.log("\nWorld snapshot created.");
+
+// Serialize snapshot
+
+const json = world.toJSON();
+
+console.log("\nSerialized world:");
+
+console.log(json);
+
+// Restore the world
+
+const restoredWorld =
+  WorldState.fromSnapshot(
+    JSON.parse(json)
+  );
+
+console.log("\nTesting world restoration...");
+
+console.log(
+  `Restored player: ${restoredWorld.getPlayer()?.name}`
+);
+
+console.log(
+  `Restored entities: ${restoredWorld.entities.count()}`
+);
+
+console.log(
+  `Restored time: ${restoredWorld.getTime()}`
+);
+
+console.log(
+  `Restored turn: ${restoredWorld.getTurn()}`
+);
+
+// Verify snapshot consistency
+
+const restoredSnapshot =
+  restoredWorld.exportSnapshot();
+
+const matches =
+  JSON.stringify(snapshot) ===
+  JSON.stringify(restoredSnapshot);
+
+console.log(
+  `Snapshot consistency: ${matches ? "PASS" : "FAIL"}`
+);
+
+console.log("\nWorld state system online.");

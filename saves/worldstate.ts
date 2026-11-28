@@ -1,0 +1,314 @@
+
+// ==========================================
+// Pokemon Ecosystem
+// Core Engine — World State
+// ==========================================
+
+import { randomUUID } from "node:crypto";
+
+import { EntityRegistry } from "../engine/entities.js";
+
+import {
+  EntityType,
+  EntityStatus
+} from "../engine/types.js";
+
+import type {
+  BaseEntity,
+  EntityId,
+  SimulationTime
+} from "../engine/types.js";
+
+// ==========================================
+// World Configuration
+// ==========================================
+
+export interface WorldConfiguration {
+  simulationDepth: "light" | "moderate" | "deep";
+
+  difficulty:
+    | "forgiving"
+    | "realistic_fair"
+    | "hardcore";
+
+  canon:
+    | "strict"
+    | "expanded"
+    | "original";
+
+  availableRegions: "all" | string[];
+}
+
+// ==========================================
+// World Metadata
+// ==========================================
+
+export interface WorldMetadata {
+  worldId: string;
+  name: string;
+  engineVersion: string;
+  schemaVersion: number;
+  createdAt: string;
+  turn: number;
+}
+
+// ==========================================
+// World Clock State
+// ==========================================
+
+export interface WorldClockState {
+  startDate: string;
+  currentTime: SimulationTime;
+}
+
+// ==========================================
+// Serializable World Snapshot
+// ==========================================
+
+export interface WorldSnapshot {
+  metadata: WorldMetadata;
+  configuration: WorldConfiguration;
+  clock: WorldClockState;
+  playerId: EntityId | null;
+  entities: BaseEntity[];
+}
+
+// ==========================================
+// World Creation Options
+// ==========================================
+
+export interface CreateWorldOptions {
+  name: string;
+  startDate: string;
+  configuration?: Partial<WorldConfiguration>;
+}
+
+// ==========================================
+// Default Configuration
+// ==========================================
+
+export const DEFAULT_CONFIGURATION:
+  WorldConfiguration = {
+    simulationDepth: "deep",
+    difficulty: "realistic_fair",
+    canon: "expanded",
+    availableRegions: "all"
+};
+
+// ==========================================
+// World State Manager
+// ==========================================
+
+export class WorldState {
+
+  private metadata: WorldMetadata;
+
+  private configuration: WorldConfiguration;
+
+  private clock: WorldClockState;
+
+  private playerId: EntityId | null = null;
+
+  public readonly entities: EntityRegistry;
+
+  constructor(options: CreateWorldOptions) {
+
+    const name = options.name.trim();
+
+    if (name.length === 0) {
+      throw new Error("World name cannot be empty.");
+    }
+
+    const startDate = new Date(options.startDate);
+
+    if (Number.isNaN(startDate.getTime())) {
+      throw new Error("Invalid world start date.");
+    }
+
+    this.metadata = {
+      worldId: randomUUID(),
+      name,
+      engineVersion: "0.1.0",
+      schemaVersion: 1,
+      createdAt: new Date().toISOString(),
+      turn: 0
+    };
+
+    this.configuration = structuredClone({
+      ...DEFAULT_CONFIGURATION,
+      ...options.configuration
+    });
+
+    this.clock = {
+      startDate: startDate.toISOString(),
+      currentTime: 0
+    };
+
+    this.entities = new EntityRegistry();
+  }
+
+  // ========================================
+  // Metadata
+  // ========================================
+
+  getMetadata(): WorldMetadata {
+    return structuredClone(this.metadata);
+  }
+
+  getConfiguration(): WorldConfiguration {
+    return structuredClone(this.configuration);
+  }
+
+  getTurn(): number {
+    return this.metadata.turn;
+  }
+
+  incrementTurn(): void {
+    this.metadata.turn += 1;
+  }
+
+  // ========================================
+  // Time
+  // ========================================
+
+  getTime(): SimulationTime {
+    return this.clock.currentTime;
+  }
+
+  getCurrentDate(): Date {
+
+    const start = new Date(
+      this.clock.startDate
+    ).getTime();
+
+    return new Date(
+      start + this.clock.currentTime * 1000
+    );
+  }
+
+  setTime(time: SimulationTime): void {
+
+    if (!Number.isSafeInteger(time) || time < 0) {
+      throw new Error("Invalid simulation time.");
+    }
+
+    if (time < this.clock.currentTime) {
+      throw new Error(
+        "Simulation time cannot move backward."
+      );
+    }
+
+    this.clock.currentTime = time;
+  }
+
+  // ========================================
+  // Player Management
+  // ========================================
+
+  setPlayer(id: EntityId): void {
+
+    const entity = this.entities.get(id);
+
+    if (!entity) {
+      throw new Error("Player entity does not exist.");
+    }
+
+    if (entity.type !== EntityType.HUMAN) {
+      throw new Error("Player must be a human entity.");
+    }
+
+    if (entity.status !== EntityStatus.ACTIVE) {
+      throw new Error("Player must be an active entity.");
+    }
+
+    this.playerId = id;
+  }
+
+  getPlayerId(): EntityId | null {
+    return this.playerId;
+  }
+
+  getPlayer(): BaseEntity | undefined {
+
+    if (this.playerId === null) {
+      return undefined;
+    }
+
+    return this.entities.get(this.playerId);
+  }
+
+  // ========================================
+  // Save State
+  // ========================================
+
+  exportSnapshot(): WorldSnapshot {
+
+    return {
+      metadata: structuredClone(this.metadata),
+
+      configuration:
+        structuredClone(this.configuration),
+
+      clock: structuredClone(this.clock),
+
+      playerId: this.playerId,
+
+      entities: this.entities.export()
+    };
+  }
+
+  toJSON(): string {
+
+    return JSON.stringify(
+      this.exportSnapshot(),
+      null,
+      2
+    );
+  }
+
+  // ========================================
+  // Restore World
+  // ========================================
+
+  static fromSnapshot(
+    snapshot: WorldSnapshot
+  ): WorldState {
+
+    if (snapshot.metadata.schemaVersion !== 1) {
+      throw new Error("Unsupported save schema.");
+    }
+
+    const world = new WorldState({
+      name: snapshot.metadata.name,
+
+      startDate: snapshot.clock.startDate,
+
+      configuration: snapshot.configuration
+    });
+
+    world.metadata = structuredClone(
+      snapshot.metadata
+    );
+
+    world.setTime(snapshot.clock.currentTime);
+
+    for (const entity of snapshot.entities) {
+      world.entities.register(entity);
+    }
+
+    if (snapshot.playerId !== null) {
+
+      const player = world.entities.get(
+        snapshot.playerId
+      );
+
+      if (!player || player.type !== EntityType.HUMAN) {
+        throw new Error("Invalid saved player entity.");
+      }
+
+      world.playerId = snapshot.playerId;
+    }
+
+    return world;
+  }
+}
