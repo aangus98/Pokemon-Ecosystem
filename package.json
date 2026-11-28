@@ -1,0 +1,35 @@
+
+{
+  "name": "pokemon-ecosystem",
+  "version": "0.1.0",
+  "description": "A persistent and autonomous Pokemon world simulation engine.",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx watch index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "license": "MIT",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aangus98/Pokemon-Ecosystem.git"
+  },
+  "keywords": [],
+  "author": "",
+  "bugs": {
+    "url": "https://github.com/aangus98/Pokemon-Ecosystem/issues"
+  },
+  "homepage": "https://github.com/aangus98/Pokemon-Ecosystem#readme",
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

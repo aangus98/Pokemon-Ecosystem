@@ -1,0 +1,23 @@
+
+# Dependencies
+node_modules/
+
+# Compiled output
+dist/
+
+# Environment variables
+.env
+.env.local
+
+# Logs
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Generated campaign saves
+saves/runtime/
+
+# Test coverage
+coverage/
