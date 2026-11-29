@@ -124,7 +124,11 @@ export class EventEngine {
     this.history.push(record);
     return structuredClone(record);
   }
-  processUntil(target: SimulationTime, options: { interruptForPlayer?: boolean; maxEvents?: number } = {}): EventProcessingResult {
+  processUntil(target: SimulationTime, options: {
+    interruptForPlayer?: boolean;
+    maxEvents?: number;
+    stopAfterEvent?: () => boolean;
+  } = {}): EventProcessingResult {
     validTime(target);
     if (target < this.context.getTime()) throw new Error('Cannot process events backward.');
     if (this.processing) throw new Error('Event processing is already running.');
@@ -165,6 +169,9 @@ export class EventEngine {
         if (event.repeatEvery !== null) {
           const dueAt = event.dueAt + event.repeatEvery;
           this.schedule({ type: event.type, kind: event.kind, dueAt: Math.max(dueAt, this.context.getTime()), priority: event.priority, entityIds: event.entityIds, payload: event.payload, probability: event.probability, repeatEvery: event.repeatEvery, requiresPlayer: event.requiresPlayer });
+        }
+        if (options.stopAfterEvent?.()) {
+          return { processed, interruptedBy: null, reachedTime: this.context.getTime() };
         }
       }
       this.context.setTime(target);

@@ -94,9 +94,15 @@ console.log(
   `Date: ${world.getCurrentDate().toISOString()}`
 );
 
-// Advance time by one hour
+// Wait one in-world hour while processing any scheduled events.
 
-world.setTime(3600);
+const wait = world.actions.begin({
+  kind: "wait",
+  actorId: player.id,
+  durationSeconds: toSeconds(1, "hours")
+});
+const waitResult = world.actions.advance(wait.id);
+console.log(`Wait result: ${waitResult.status}`);
 
 world.incrementTurn();
 
