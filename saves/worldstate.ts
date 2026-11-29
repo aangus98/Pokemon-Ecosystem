@@ -6,6 +6,8 @@
 
 import { randomUUID } from "node:crypto";
 
+import { CompanionSystem } from "../systems/companions.js";
+import type { Companion } from "../systems/companions.js";
 import { EconomySystem } from "../systems/economy.js";
 import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
@@ -14,6 +16,8 @@ import { JobSystem } from "../systems/jobs.js";
 import type { DeliveryJob } from "../systems/jobs.js";
 import { KnowledgeSystem } from "../systems/knowledge.js";
 import { WildlifeSystem } from "../systems/pokemon.js";
+import { ResearchSystem } from "../systems/research.js";
+import type { SavedResearchReport } from "../systems/research.js";
 import { RelationshipSystem } from "../systems/relationships.js";
 import type { RelationshipSnapshot } from "../systems/relationships.js";
 
@@ -99,6 +103,8 @@ export interface WorldSnapshot {
   routes?: TravelRoute[];
   economy?: EconomySnapshot;
   deliveries?: DeliveryJob[];
+  companions?: Companion[];
+  researchReports?: SavedResearchReport[];
 }
 
 // ==========================================
@@ -153,6 +159,8 @@ export class WorldState {
   public readonly relationships: RelationshipSystem;
   public readonly ecology: EcologySystem;
   public readonly economy: EconomySystem;
+  public readonly companions: CompanionSystem;
+  public readonly research: ResearchSystem;
   public readonly jobs: JobSystem;
   public readonly wildlife: WildlifeSystem;
 
@@ -200,9 +208,11 @@ export class WorldState {
     this.relationships = new RelationshipSystem(this, options.relationshipSnapshot);
     this.ecology = new EcologySystem(this);
     this.wildlife = new WildlifeSystem(this);
-    this.actions = new ActionEngine(this, options.actionSnapshot);
     this.economy = new EconomySystem(this);
+    this.companions = new CompanionSystem(this);
+    this.actions = new ActionEngine(this, options.actionSnapshot);
     this.jobs = new JobSystem(this);
+    this.research = new ResearchSystem(this);
   }
 
   // ========================================
@@ -303,6 +313,8 @@ export class WorldState {
     const routes = this.routes.exportSnapshot();
     const economy = this.economy.exportSnapshot();
     const deliveries = this.jobs.exportSnapshot();
+    const companions = this.companions.exportSnapshot();
+    const researchReports = this.research.exportSnapshot();
 
     return {
       metadata: structuredClone(this.metadata),
@@ -318,6 +330,8 @@ export class WorldState {
       ...(routes.length > 0 ? { routes } : {}),
       ...(economy.wallets.length || economy.shops.length ? { economy } : {}),
       ...(deliveries.length > 0 ? { deliveries } : {}),
+      ...(companions.length > 0 ? { companions } : {}),
+      ...(researchReports.length > 0 ? { researchReports } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -372,6 +386,8 @@ export class WorldState {
 
     if (snapshot.economy !== undefined) world.economy.restore(snapshot.economy);
     if (snapshot.deliveries !== undefined) world.jobs.restore(snapshot.deliveries);
+    if (snapshot.companions !== undefined) world.companions.restore(snapshot.companions);
+    if (snapshot.researchReports !== undefined) world.research.restore(snapshot.researchReports);
 
     if (snapshot.routes !== undefined) {
       if (!Array.isArray(snapshot.routes)) throw new Error("Invalid saved routes.");

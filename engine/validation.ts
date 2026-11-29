@@ -3,17 +3,20 @@ import type { ActionCheck, ActionRequest, ActionSnapshot, PendingAction } from "
 import type { EntityRegistry } from "./entities.js";
 import { EntityStatus, EntityType, SimulationTier } from "./types.js";
 import type { LocationId } from "./types.js";
+import { CARE_DURATION } from "../systems/companions.js";
+import type { CompanionSystem } from "../systems/companions.js";
 import { hasHabitatProfile, isHabitatConditions } from "../systems/ecology.js";
 
 export interface ValidationIssue {
   code: "invalid_action" | "invalid_duration" | "invalid_check" | "actor_unavailable" |
     "actor_relocated" | "destination_unavailable" | "already_at_destination" | "survey_site_unavailable" |
-    "action_pending" | "route_unavailable" | "invalid_world" | "invalid_entity" | "invalid_player";
+    "action_pending" | "care_unavailable" | "route_unavailable" | "invalid_world" | "invalid_entity" | "invalid_player";
   message: string;
 }
 
 interface ActionValidationContext {
   entities: EntityRegistry;
+  companions?: CompanionSystem;
   getTime(): number;
   getCurrentDate?(): Date;
 }
@@ -93,7 +96,10 @@ export function checkModifier(check: ActionCheck): number {
 function readAction(
   value: unknown, now: number
 ): { request: ActionRequest } | { issue: ValidationIssue } {
-  if (!isRecord(value) || !isText(value.actorId) || (value.kind !== "wait" && value.kind !== "move" && value.kind !== "survey")) {
+  if (
+    !isRecord(value) || !isText(value.actorId) ||
+    (value.kind !== "wait" && value.kind !== "move" && value.kind !== "survey" && value.kind !== "care")
+  ) {
     return { issue: { code: "invalid_action", message: "Unknown action kind or missing actor." } };
   }
   if (!isTime(value.durationSeconds) || !isTime(now + value.durationSeconds)) {
@@ -112,6 +118,19 @@ function readAction(
       return { issue: { code: "invalid_duration", message: "A survey needs a positive duration." } };
     }
     return { request: { ...common, kind: value.kind } };
+  }
+  if (value.kind === "care") {
+    const { task, companionId } = value;
+    if ((task !== "feed" && task !== "rest") || !isText(companionId)) {
+      return { issue: { code: "invalid_action", message: "A care action needs a task and companion." } };
+    }
+    if (value.durationSeconds !== CARE_DURATION[task]) {
+      return { issue: { code: "invalid_duration", message: "Invalid duration for this care task." } };
+    }
+    if (value.check !== undefined) {
+      return { issue: { code: "invalid_check", message: "Routine care does not use an action check." } };
+    }
+    return { request: { ...common, kind: "care", task, companionId } };
   }
   if (!isText(value.destinationId)) {
     return { issue: { code: "destination_unavailable", message: "The destination is unavailable." } };
@@ -141,6 +160,11 @@ export function getActionBlocker(
   }
   if (actor.locationId !== originId) {
     return { code: "actor_relocated", message: "The actor's location changed." };
+  }
+  if (request.kind === "care") {
+    if (!context.companions) return { code: "care_unavailable", message: "Companion care is unavailable." };
+    const message = context.companions.getBlocker(actor.id, request.companionId, request.task);
+    return message ? { code: "care_unavailable", message } : null;
   }
   if (request.kind === "survey") {
     const habitat = originId === null ? undefined : context.entities.get(originId);
@@ -263,6 +287,9 @@ export function validateActionSnapshot(snapshot: ActionSnapshot): void {
       throw new Error("Invalid saved action outcome.");
     }
     validateSurveyIntervals(record.action, record.endedAt);
+    if (record.action.request.kind === "care" && record.status === "succeeded" && record.endedAt !== record.action.dueAt) {
+      throw new Error("Invalid saved care completion.");
+    }
     if (record.action.request.kind === "survey" && record.status === "succeeded" &&
       (record.endedAt !== record.action.dueAt || record.action.surveyIntervals?.at(-1)?.endedAt !== record.endedAt)
     ) {

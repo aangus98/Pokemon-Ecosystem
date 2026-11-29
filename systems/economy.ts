@@ -54,6 +54,19 @@ export class EconomySystem {
     return structuredClone(this.wallets.get(actorId) ?? { balance: 0, inventory: [] });
   }
 
+  getItemQuantity(actorId: EntityId, itemId: EntityId): number {
+    return this.wallets.get(actorId)?.inventory.find(item => item.itemId === itemId)?.quantity ?? 0;
+  }
+
+  consumeItem(actorId: EntityId, itemId: EntityId, quantity: number): void {
+    if (!Number.isSafeInteger(quantity) || quantity <= 0) throw new Error("Invalid consumption quantity.");
+    const inventory = this.wallets.get(actorId)?.inventory;
+    const item = inventory?.find(entry => entry.itemId === itemId);
+    if (!inventory || !item || item.quantity < quantity) throw new Error("Insufficient inventory.");
+    if (item.quantity === quantity) inventory.splice(inventory.indexOf(item), 1);
+    else item.quantity -= quantity;
+  }
+
   credit(actorId: EntityId, amount: number): void {
     const wallet = this.wallets.get(actorId);
     const balance = (wallet?.balance ?? 0) + amount;

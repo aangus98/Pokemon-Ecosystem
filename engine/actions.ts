@@ -3,6 +3,7 @@ import type { EntityRegistry } from "./entities.js";
 import type { EventEngine, WorldEvent } from "./events.js";
 import type { DiceResult, RandomEngine } from "./random.js";
 import type { EntityId, HumanAttributes, LocationId, SimulationTime } from "./types.js";
+import type { CareTask, CompanionSystem } from "../systems/companions.js";
 import type { EcologySystem, TidePhase } from "../systems/ecology.js";
 import type { WildlifeEvidence, WildlifeSystem } from "../systems/pokemon.js";
 import {
@@ -28,6 +29,7 @@ interface ActionOptions {
 export type ActionRequest =
   | (ActionOptions & { kind: "wait" })
   | (ActionOptions & { kind: "survey" })
+  | (ActionOptions & { kind: "care"; task: CareTask; companionId: EntityId })
   | (ActionOptions & { kind: "move"; destinationId: LocationId; check?: ActionCheck });
 
 export type SurveyInterval = { startedAt: SimulationTime; endedAt: SimulationTime } & (
@@ -78,6 +80,7 @@ interface ActionContext {
   events: EventEngine;
   random: RandomEngine;
   ecology: EcologySystem;
+  companions: CompanionSystem;
   wildlife: WildlifeSystem;
   getTime(): SimulationTime;
   getCurrentDate?(): Date;
@@ -183,6 +186,9 @@ export class ActionEngine {
       } while (this.context.getTime() < action.dueAt);
 
       const request = action.request;
+      if (request.kind === "care") {
+        this.context.companions.finishCare(request.actorId, request.companionId, request.task);
+      }
       if (request.kind !== "move") return this.finish(action, "succeeded");
 
       const check = request.check;

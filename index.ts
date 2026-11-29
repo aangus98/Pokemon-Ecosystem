@@ -368,6 +368,22 @@ for (const { intervals } of reloadedField.world.actions.getSurveyNotes(player.id
   }
 }
 
+console.log("\n--- Research Report and Field Research Skill ---");
+reloadedField.cancelAction();
+reloadedField.world.humanRoutines.setProfile(caretaker.id, "reviewer");
+const citations = reloadedField.world.actions.getSurveyNotes(player.id).flatMap(({ actionId, intervals }) =>
+  intervals.flatMap(interval => interval.status === "completed" ? [{ actionId, startedAt: interval.startedAt }] : [])
+);
+const estuaryReport = reloadedField.world.research.submitReport(player.id, {
+  id: "estuary-tracks",
+  question: "When do Wooper appear at the estuary?",
+  hypothesis: "The tide may affect where Wooper forage.",
+  citations
+});
+const review = reloadedField.world.research.reviewReport(estuaryReport.id, caretaker.id);
+const skill = reloadedField.world.research.getFieldResearchSkill(player.id);
+console.log(`Reviewed ${estuaryReport.observations.length} intervals: ${review.outcome}. Field Research marks: ${skill.experience}.`);
+
 console.log("\n--- Wooper Population After Cover Loss ---");
 const populationSimulation = SimulationCoordinator.fromSnapshot(snapshot);
 const populationWorld = populationSimulation.world;
@@ -440,6 +456,20 @@ shopWorld.economy.openWallet(player.id, 60);
 shopWorld.economy.registerShop(generalStore.id, [{ itemId: ration.id, quantity: 5, unitPrice: 8 }]);
 const purchase = shopWorld.economy.purchase(player.id, generalStore.id, ration.id, 2);
 console.log(`Bought ${purchase.quantity} rations for ${purchase.total} coins. Balance: ${purchase.balance}. Store stock: ${purchase.stockRemaining}.`);
+
+console.log("\n--- Companion Care ---");
+const demoCompanion = shopWorld.entities.getByLocation(settlement.id).find(entity => entity.type === EntityType.POKEMON);
+if (!demoCompanion) throw new Error("The demo companion is missing.");
+shopWorld.companions.register({
+  companionId: demoCompanion.id, handlerId: player.id, rationId: ration.id, nutrition: 50, energy: 40
+});
+for (const task of ["feed", "rest"] as const) {
+  if (shopSimulation.careFor(player.id, demoCompanion.id, task).status !== "succeeded") {
+    throw new Error(`Demo companion care failed: ${task}.`);
+  }
+}
+const companionCondition = shopWorld.companions.getCondition(demoCompanion.id)!;
+console.log(`After 40 minutes, nutrition is ${companionCondition.nutrition} and energy is ${companionCondition.energy}. Rations left: ${shopWorld.economy.getItemQuantity(player.id, ration.id)}.`);
 
 console.log("\n--- Paid Parcel Delivery ---");
 shopWorld.routes.add({ originId: settlement.id, destinationId: surveyOffice.id, durationSeconds: 40 * TIME.MINUTE });
