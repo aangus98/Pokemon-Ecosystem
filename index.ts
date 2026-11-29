@@ -428,7 +428,8 @@ for (let visit = 0; visit < 2; visit++) {
 }
 
 console.log("\n--- Field Supplies ---");
-const shopWorld = SimulationCoordinator.fromSnapshot(snapshot).world;
+const shopSimulation = SimulationCoordinator.fromSnapshot(snapshot);
+const shopWorld = shopSimulation.world;
 const generalStore = shopWorld.entities.create({
   name: "General Store", type: EntityType.BUSINESS, locationId: settlement.id, currentTime: shopWorld.getTime()
 });
@@ -439,6 +440,17 @@ shopWorld.economy.openWallet(player.id, 60);
 shopWorld.economy.registerShop(generalStore.id, [{ itemId: ration.id, quantity: 5, unitPrice: 8 }]);
 const purchase = shopWorld.economy.purchase(player.id, generalStore.id, ration.id, 2);
 console.log(`Bought ${purchase.quantity} rations for ${purchase.total} coins. Balance: ${purchase.balance}. Store stock: ${purchase.stockRemaining}.`);
+
+console.log("\n--- Paid Parcel Delivery ---");
+shopWorld.routes.add({ originId: settlement.id, destinationId: surveyOffice.id, durationSeconds: 40 * TIME.MINUTE });
+const job = shopWorld.jobs.acceptDelivery(player.id, {
+  id: "survey-office-parcel", pickupId: settlement.id, destinationId: surveyOffice.id,
+  recipientId: caretaker.id, deadline: shopWorld.getTime() + TIME.HOUR, payout: 30
+});
+const deliveryTrip = shopSimulation.travelTo(player.id, surveyOffice.id);
+if (deliveryTrip.status !== "succeeded") throw new Error("The demo courier did not reach the survey office.");
+shopWorld.jobs.completeDelivery(player.id, job.id);
+console.log(`Delivered the parcel for ${job.payout} coins. Balance: ${shopWorld.economy.getWallet(player.id).balance}.`);
 
 console.log("\n--- Seasonal Habitat Conditions ---");
 for (const date of ["2027-05-31T08:00:00Z", "2027-06-01T08:00:00Z"]) {
