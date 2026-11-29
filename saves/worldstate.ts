@@ -7,6 +7,7 @@
 import { randomUUID } from "node:crypto";
 
 import { HumanRoutines } from "../systems/human.js";
+import { KnowledgeSystem } from "../systems/knowledge.js";
 
 import { ActionEngine } from "../engine/actions.js";
 import type { ActionSnapshot } from "../engine/actions.js";
@@ -132,6 +133,7 @@ export class WorldState {
   public readonly events: EventEngine;
   public readonly actions: ActionEngine;
   public readonly humanRoutines: HumanRoutines;
+  public readonly knowledge: KnowledgeSystem;
 
   constructor(options: CreateWorldOptions) {
 
@@ -173,6 +175,7 @@ export class WorldState {
     this.events = new EventEngine(this, options.eventSnapshot);
     this.actions = new ActionEngine(this, options.actionSnapshot);
     this.humanRoutines = new HumanRoutines(this);
+    this.knowledge = new KnowledgeSystem(this);
   }
 
   // ========================================
