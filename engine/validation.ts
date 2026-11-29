@@ -1,3 +1,4 @@
+import { TIME } from "./clock.js";
 import type { ActionCheck, ActionRequest, ActionSnapshot, PendingAction } from "./actions.js";
 import type { EntityRegistry } from "./entities.js";
 import { EntityStatus, EntityType, SimulationTier } from "./types.js";
@@ -6,7 +7,7 @@ import { hasHabitatProfile } from "../systems/ecology.js";
 
 export interface ValidationIssue {
   code: "invalid_action" | "invalid_duration" | "invalid_check" | "actor_unavailable" |
-    "actor_relocated" | "destination_unavailable" | "already_at_destination" |
+    "actor_relocated" | "destination_unavailable" | "already_at_destination" | "survey_site_unavailable" |
     "action_pending" | "invalid_world" | "invalid_entity" | "invalid_player";
   message: string;
 }
@@ -92,7 +93,7 @@ export function checkModifier(check: ActionCheck): number {
 function readAction(
   value: unknown, now: number
 ): { request: ActionRequest } | { issue: ValidationIssue } {
-  if (!isRecord(value) || !isText(value.actorId) || (value.kind !== "wait" && value.kind !== "move")) {
+  if (!isRecord(value) || !isText(value.actorId) || (value.kind !== "wait" && value.kind !== "move" && value.kind !== "survey")) {
     return { issue: { code: "invalid_action", message: "Unknown action kind or missing actor." } };
   }
   if (!isTime(value.durationSeconds) || !isTime(now + value.durationSeconds)) {
@@ -100,11 +101,17 @@ function readAction(
   }
 
   const common = { actorId: value.actorId, durationSeconds: value.durationSeconds };
-  if (value.kind === "wait") {
+  if (value.kind === "wait" || value.kind === "survey") {
     if (value.check !== undefined) {
-      return { issue: { code: "invalid_check", message: "Waiting does not use an action check." } };
+      const message = value.kind === "wait"
+        ? "Waiting does not use an action check."
+        : "Surveys do not use an action check.";
+      return { issue: { code: "invalid_check", message } };
     }
-    return { request: { ...common, kind: "wait" } };
+    if (value.kind === "survey" && value.durationSeconds === 0) {
+      return { issue: { code: "invalid_duration", message: "A survey needs a positive duration." } };
+    }
+    return { request: { ...common, kind: value.kind } };
   }
   if (!isText(value.destinationId)) {
     return { issue: { code: "destination_unavailable", message: "The destination is unavailable." } };
@@ -134,6 +141,16 @@ export function getActionBlocker(
   }
   if (actor.locationId !== originId) {
     return { code: "actor_relocated", message: "The actor's location changed." };
+  }
+  if (request.kind === "survey") {
+    const habitat = originId === null ? undefined : context.entities.get(originId);
+    if (
+      actor.type !== EntityType.HUMAN || habitat?.type !== EntityType.HABITAT ||
+      habitat.status !== EntityStatus.ACTIVE || !habitat.habitatProfileId ||
+      !hasHabitatProfile(habitat.habitatProfileId)
+    ) {
+      return { code: "survey_site_unavailable", message: "A human observer must be at an open, profiled habitat." };
+    }
   }
   if (request.kind === "move") {
     const destination = context.entities.get(request.destinationId);
@@ -171,6 +188,45 @@ export function validateActionRequest(value: unknown, context: ActionValidationC
   return issue ? { valid: false, issue } : { valid: true, request, originId };
 }
 
+function validateSurveyIntervals(action: PendingAction, lastPossibleEnd: number): void {
+  const intervals = action.surveyIntervals;
+  if (action.request.kind !== "survey" && intervals === undefined) return;
+  if (action.request.kind !== "survey" || action.originId === null || !Array.isArray(intervals)) {
+    throw new Error("Invalid saved survey intervals.");
+  }
+
+  let cursor = action.startedAt;
+  for (const interval of intervals) {
+    if (
+      !interval || interval.startedAt !== cursor || !isTime(interval.endedAt) ||
+      interval.endedAt < cursor || interval.endedAt > lastPossibleEnd
+    ) {
+      throw new Error("Invalid saved survey interval timing.");
+    }
+    if (interval.status === "completed") {
+      if (
+        interval.endedAt !== Math.min(cursor + TIME.QUARTER_HOUR, action.dueAt) ||
+        interval.endedAt === cursor ||
+        !(interval.tide === null || ["high", "falling", "low", "rising"].includes(interval.tide)) ||
+        !Array.isArray(interval.evidence) || !interval.evidence.every(entry =>
+          entry && isText(entry.speciesId) && (
+            (entry.kind === "sighting" && ["foraging", "resting", "moving"].includes(entry.behavior)) ||
+            (entry.kind === "sign" && entry.sign === "tracks")
+          )
+        )
+      ) {
+        throw new Error("Invalid saved survey observation.");
+      }
+    } else if (
+      interval.status !== "interrupted" || !isText(interval.reason) ||
+      (interval.eventId !== undefined && !isText(interval.eventId))
+    ) {
+      throw new Error("Invalid saved survey interruption.");
+    }
+    cursor = interval.endedAt;
+  }
+}
+
 export function validateActionSnapshot(snapshot: ActionSnapshot): void {
   if (!isTime(snapshot.nextSequence) || snapshot.nextSequence === 0 || !Array.isArray(snapshot.history)) {
     throw new Error("Invalid saved action sequence or history.");
@@ -206,8 +262,17 @@ export function validateActionSnapshot(snapshot: ActionSnapshot): void {
     ) {
       throw new Error("Invalid saved action outcome.");
     }
+    validateSurveyIntervals(record.action, record.endedAt);
+    if (record.action.request.kind === "survey" && record.status === "succeeded" &&
+      (record.endedAt !== record.action.dueAt || record.action.surveyIntervals?.at(-1)?.endedAt !== record.endedAt)
+    ) {
+      throw new Error("Invalid saved survey completion.");
+    }
   }
-  if (snapshot.pending !== null) validate(snapshot.pending);
+  if (snapshot.pending !== null) {
+    validate(snapshot.pending);
+    validateSurveyIntervals(snapshot.pending, snapshot.pending.dueAt);
+  }
 }
 
 interface WorldValidationContext extends ActionValidationContext {

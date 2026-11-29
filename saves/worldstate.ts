@@ -182,12 +182,12 @@ export class WorldState {
       ? RandomEngine.fromSnapshot(options.randomSnapshot)
       : new RandomEngine(options.seed);
     this.events = new EventEngine(this, options.eventSnapshot);
-    this.actions = new ActionEngine(this, options.actionSnapshot);
     this.humanRoutines = new HumanRoutines(this);
     this.knowledge = new KnowledgeSystem(this);
     this.relationships = new RelationshipSystem(this, options.relationshipSnapshot);
     this.ecology = new EcologySystem(this);
     this.wildlife = new WildlifeSystem(this);
+    this.actions = new ActionEngine(this, options.actionSnapshot);
   }
 
   // ========================================

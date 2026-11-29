@@ -14,6 +14,7 @@ import type { WorldState } from "../saves/worldstate.js";
 export const TIME = {
   SECOND: 1,
   MINUTE: 60,
+  QUARTER_HOUR: 900,
   HOUR: 3600,
   DAY: 86400,
   WEEK: 604800
@@ -283,7 +284,7 @@ export class WorldClock {
       ),
 
       quarterHours: countBoundaries(
-        before, after, 15 * TIME.MINUTE
+        before, after, TIME.QUARTER_HOUR
       ),
 
       hours: countBoundaries(
