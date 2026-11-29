@@ -54,6 +54,12 @@ export interface BaseEntity {
   simulationTier: SimulationTier;
   npcProfile?: NpcProfile;
   habitatProfileId?: string;
+  habitatConditions?: HabitatConditions;
+}
+
+export interface HabitatConditions {
+  unavailableFood: string[];
+  cover: string[] | null;
 }
 
 // Shared biological condition
