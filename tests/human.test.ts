@@ -105,3 +105,68 @@ test("assigning a schedule in the afternoon starts past slots on the following d
   simulation.advanceTo(15 * TIME.MINUTE);
   assert.equal(world.humanRoutines.getStatus(caretaker.id).lastActivity?.activity, "Return to the survey office");
 });
+
+test("urgent care wins at the same timestamp as a routine activity", () => {
+  const { world, simulation, office, habitat, caretaker, player, slots } = setup();
+  world.humanRoutines.scheduleDaily(caretaker.id, slots);
+  const noon = 3.5 * TIME.HOUR;
+  world.humanRoutines.scheduleUrgentCare(caretaker.id, {
+    dueAt: noon, durationSeconds: TIME.HOUR, locationId: office.id, activity: "Care for an injured animal"
+  });
+
+  const result = simulation.submitAction({
+    kind: "move", actorId: player.id, destinationId: habitat.id, durationSeconds: noon
+  });
+  assert.equal(result.status, "succeeded");
+  assert.equal(world.entities.get(player.id)?.locationId, habitat.id);
+  assert.equal(world.entities.get(caretaker.id)?.locationId, office.id);
+  const missed = world.events.getHistory().at(-1);
+  assert.equal(missed?.event.payload, "Check the habitat");
+  assert.equal(missed.outcome, "skipped");
+  assert.equal(missed.reason, "NPC is attending to urgent care.");
+  assert.equal(world.humanRoutines.getStatus(caretaker.id).urgentCare?.endsAt, noon + TIME.HOUR);
+  assert.equal(world.random.getDrawCount(), 0);
+});
+
+test("save and restore preserve urgent care, the missed visit, and the next routine slot", () => {
+  const { world, simulation, office, habitat, caretaker, slots } = setup();
+  world.humanRoutines.scheduleDaily(caretaker.id, slots);
+  const noon = 3.5 * TIME.HOUR;
+  const finish = 6.5 * TIME.HOUR;
+  world.humanRoutines.scheduleUrgentCare(caretaker.id, {
+    dueAt: noon - 15 * TIME.MINUTE, durationSeconds: 3 * TIME.HOUR + 15 * TIME.MINUTE,
+    locationId: office.id, activity: "Care for an injured animal"
+  });
+  simulation.advanceTo(noon);
+
+  const duringCare = world.humanRoutines.getStatus(caretaker.id);
+  assert.equal(duringCare.urgentCare?.activity, "Care for an injured animal");
+  assert.equal(duringCare.nextActivity?.activity, "Return to the survey office");
+  const restored = SimulationCoordinator.fromSnapshot(JSON.parse(world.toJSON()));
+  assert.deepEqual(restored.world.humanRoutines.getStatus(caretaker.id), duringCare);
+  assert.equal(restored.advanceTo(noon).processed.length, 0);
+
+  const finished = restored.advanceTo(finish);
+  assert.deepEqual(finished.processed.map(record => record.outcome), ["completed", "completed"]);
+  const status = restored.world.humanRoutines.getStatus(caretaker.id);
+  assert.equal(status.urgentCare, null);
+  assert.equal(status.lastActivity?.activity, "Return to the survey office");
+  const missed = restored.world.events.getHistory().filter(record => record.outcome === "skipped");
+  assert.equal(missed.length, 1);
+  assert.equal(missed[0]?.event.payload, "Check the habitat");
+
+  restored.advanceTo(noon + TIME.DAY);
+  simulation.advanceTo(noon + TIME.DAY);
+  assert.equal(restored.world.humanRoutines.getStatus(caretaker.id).locationId, habitat.id);
+  assert.deepEqual(restored.checkpoint(), simulation.checkpoint());
+});
+
+test("invalid care tasks leave the queue unchanged", () => {
+  const { world, office, caretaker, player } = setup();
+  const before = world.events.exportSnapshot();
+  const task = { dueAt: 0, durationSeconds: TIME.HOUR, locationId: office.id, activity: "Provide care" };
+  assert.throws(() => world.humanRoutines.scheduleUrgentCare(player.id, task), /active human NPC/);
+  assert.throws(() => world.humanRoutines.scheduleUrgentCare(caretaker.id, { ...task, durationSeconds: 0 }), /duration/);
+  assert.throws(() => world.humanRoutines.scheduleUrgentCare(caretaker.id, { ...task, dueAt: -1 }), /time/);
+  assert.deepEqual(world.events.exportSnapshot(), before);
+});
