@@ -26,6 +26,7 @@ export interface CreateEntityOptions {
   currentTime: SimulationTime;
   locationId?: LocationId | null;
   simulationTier?: SimulationTier;
+  habitatProfileId?: string;
 }
 
 // Generate a permanent unique identifier
@@ -59,6 +60,7 @@ export function createEntity(
     status: EntityStatus.ACTIVE,
 
     locationId: options.locationId ?? null,
+    ...(options.habitatProfileId === undefined ? {} : { habitatProfileId: options.habitatProfileId }),
 
     createdAt: options.currentTime,
     updatedAt: options.currentTime,

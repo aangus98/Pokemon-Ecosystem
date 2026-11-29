@@ -2,6 +2,7 @@ import type { ActionCheck, ActionRequest, ActionSnapshot, PendingAction } from "
 import type { EntityRegistry } from "./entities.js";
 import { EntityStatus, EntityType, SimulationTier } from "./types.js";
 import type { LocationId } from "./types.js";
+import { hasHabitatProfile } from "../systems/ecology.js";
 
 export interface ValidationIssue {
   code: "invalid_action" | "invalid_duration" | "invalid_check" | "actor_unavailable" |
@@ -236,6 +237,12 @@ export function validateWorld(world: WorldValidationContext): ValidationIssue[] 
       entity.createdAt > entity.updatedAt || entity.updatedAt > now
     ) {
       issues.push({ code: "invalid_entity", message: `Entity ${entity.id} has invalid data or timestamps.` });
+    }
+    if (
+      entity.habitatProfileId !== undefined &&
+      (entity.type !== EntityType.HABITAT || !hasHabitatProfile(entity.habitatProfileId))
+    ) {
+      issues.push({ code: "invalid_entity", message: `Entity ${entity.id} has an invalid habitat profile.` });
     }
     if (entity.locationId !== null) {
       const location = byId.get(entity.locationId);
