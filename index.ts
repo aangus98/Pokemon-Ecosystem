@@ -71,6 +71,29 @@ world.entities.create({
 
 world.setPlayer(player.id);
 
+const surveyOffice = world.entities.create({
+  name: "Survey Office",
+  type: EntityType.LOCATION,
+  locationId: settlement.id,
+  currentTime: world.getTime()
+});
+const estuary = world.entities.create({
+  name: "Estuary",
+  type: EntityType.HABITAT,
+  currentTime: world.getTime()
+});
+const caretaker = world.entities.create({
+  name: "Caretaker",
+  type: EntityType.HUMAN,
+  locationId: surveyOffice.id,
+  currentTime: world.getTime()
+});
+world.humanRoutines.scheduleDaily(caretaker.id, [
+  { timeOfDay: toSeconds(7, "hours"), activity: "Open the survey office", locationId: surveyOffice.id },
+  { timeOfDay: toSeconds(12, "hours"), activity: "Check the habitat", locationId: estuary.id },
+  { timeOfDay: toSeconds(15, "hours"), activity: "Return to the survey office", locationId: surveyOffice.id }
+]);
+
 // Display world information
 
 console.log("\nWorld initialized.");
@@ -135,7 +158,8 @@ console.log(json);
 
 // Restore the world
 
-const restoredWorld = SimulationCoordinator.fromSnapshot(JSON.parse(json)).world;
+const restoredSimulation = SimulationCoordinator.fromSnapshot(JSON.parse(json));
+const restoredWorld = restoredSimulation.world;
 
 console.log("\nTesting world restoration...");
 
@@ -169,6 +193,15 @@ console.log(
 );
 
 console.log("\nWorld state system online.");
+
+console.log("\n--- Caretaker Daily Routine ---");
+for (const elapsedHours of [1, 6, 9]) {
+  restoredSimulation.advanceTo(toSeconds(elapsedHours, "hours"));
+  const status = restoredWorld.humanRoutines.getStatus(caretaker.id);
+  const location = status.locationId ? restoredWorld.entities.get(status.locationId)?.name : undefined;
+  const time = restoredWorld.getCurrentDate().toISOString().slice(11, 16);
+  console.log(`${time} — ${location} — ${status.lastActivity?.activity}`);
+}
 
 
 // ==========================================

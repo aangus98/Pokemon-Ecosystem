@@ -1,0 +1,107 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { TIME } from "../engine/clock.js";
+import { SimulationCoordinator } from "../engine/simulation.js";
+import { EntityStatus, EntityType } from "../engine/types.js";
+import { WorldState } from "../saves/worldstate.js";
+
+function setup(startDate = "2027-01-01T08:30:00Z") {
+  const world = new WorldState({ name: "Estuary", startDate, seed: 42 });
+  const office = world.entities.create({ name: "Survey Office", type: EntityType.LOCATION, currentTime: 0 });
+  const habitat = world.entities.create({ name: "Habitat", type: EntityType.HABITAT, currentTime: 0 });
+  const caretaker = world.entities.create({
+    name: "Caretaker", type: EntityType.HUMAN, locationId: office.id, currentTime: 0
+  });
+  const player = world.entities.create({
+    name: "Researcher", type: EntityType.HUMAN, locationId: office.id, currentTime: 0
+  });
+  world.setPlayer(player.id);
+  const slots = [
+    { timeOfDay: 9 * TIME.HOUR, locationId: office.id, activity: "Open the survey office" },
+    { timeOfDay: 12 * TIME.HOUR, locationId: habitat.id, activity: "Check the habitat" },
+    { timeOfDay: 15 * TIME.HOUR, locationId: office.id, activity: "Return to the survey office" }
+  ];
+  return { world, simulation: new SimulationCoordinator(world), player, caretaker, office, habitat, slots };
+}
+
+test("the player can find the caretaker before, during, and after a habitat check", () => {
+  const { world, simulation, office, habitat, caretaker, player, slots } = setup();
+  world.humanRoutines.scheduleDaily(caretaker.id, slots);
+
+  assert.equal(simulation.submitAction({ kind: "wait", actorId: player.id, durationSeconds: 30 * TIME.MINUTE }).status, "succeeded");
+  assert.deepEqual(world.entities.getByLocation(office.id).map(entity => entity.id), [caretaker.id, player.id]);
+  assert.equal(world.humanRoutines.getStatus(caretaker.id).lastActivity?.activity, "Open the survey office");
+
+  assert.equal(simulation.submitAction({
+    kind: "move", actorId: player.id, destinationId: habitat.id, durationSeconds: 3 * TIME.HOUR
+  }).status, "succeeded");
+  assert.deepEqual(world.entities.getByLocation(habitat.id).map(entity => entity.id), [caretaker.id, player.id]);
+  assert.equal(world.humanRoutines.getStatus(caretaker.id).lastActivity?.activity, "Check the habitat");
+
+  assert.equal(simulation.submitAction({
+    kind: "move", actorId: player.id, destinationId: office.id, durationSeconds: 3 * TIME.HOUR
+  }).status, "succeeded");
+  assert.deepEqual(world.entities.getByLocation(office.id).map(entity => entity.id), [caretaker.id, player.id]);
+  assert.equal(world.humanRoutines.getStatus(caretaker.id).lastActivity?.activity, "Return to the survey office");
+  assert.equal(world.getTurn(), 3);
+  assert.equal(world.random.getDrawCount(), 0);
+});
+
+test("midday reload keeps the next activity and processes each occurrence once", () => {
+  const { world, simulation, caretaker, habitat, office, slots } = setup();
+  world.humanRoutines.scheduleDaily(caretaker.id, slots);
+  simulation.advanceTo(3.5 * TIME.HOUR);
+  const midday = world.humanRoutines.getStatus(caretaker.id);
+  assert.equal(midday.locationId, habitat.id);
+  assert.equal(midday.nextActivity?.activity, "Return to the survey office");
+
+  const restored = SimulationCoordinator.fromSnapshot(JSON.parse(world.toJSON()));
+  assert.deepEqual(restored.world.humanRoutines.getStatus(caretaker.id), midday);
+  assert.equal(restored.advanceTo(3.5 * TIME.HOUR).processed.length, 0);
+  assert.equal(restored.advanceTo(6.5 * TIME.HOUR).processed.length, 1);
+  assert.equal(restored.world.humanRoutines.getStatus(caretaker.id).locationId, office.id);
+  assert.equal(restored.advanceTo(TIME.DAY + 0.5 * TIME.HOUR).processed.length, 1);
+  assert.equal(restored.world.humanRoutines.getStatus(caretaker.id).lastActivity?.activity, "Open the survey office");
+  simulation.advanceTo(TIME.DAY + 0.5 * TIME.HOUR);
+  assert.deepEqual(restored.checkpoint(), simulation.checkpoint());
+});
+
+test("a closed habitat skips the visit and the caretaker can try again the following day", () => {
+  const { world, simulation, office, habitat, caretaker, slots } = setup();
+  world.humanRoutines.scheduleDaily(caretaker.id, slots);
+  world.entities.setStatus(habitat.id, EntityStatus.INACTIVE, world.getTime());
+
+  const noon = 3.5 * TIME.HOUR;
+  const outcome = simulation.advanceTo(noon).processed.at(-1);
+  assert.equal(outcome?.outcome, "skipped");
+  assert.equal(world.humanRoutines.getStatus(caretaker.id).locationId, office.id);
+  world.entities.setStatus(habitat.id, EntityStatus.ACTIVE, world.getTime());
+  simulation.advanceTo(noon + TIME.DAY);
+  assert.equal(world.humanRoutines.getStatus(caretaker.id).locationId, habitat.id);
+});
+
+test("only NPCs receive routines and invalid or duplicate schedules leave the queue intact", () => {
+  const { world, caretaker, player, slots } = setup();
+  const first = slots[0]!;
+  const queue = world.events.exportSnapshot();
+  assert.throws(() => world.humanRoutines.scheduleDaily(player.id, slots), /active human NPC/);
+  assert.throws(() => world.humanRoutines.scheduleDaily(caretaker.id, [first, first]), /unique time/);
+  assert.deepEqual(world.events.exportSnapshot(), queue);
+  world.humanRoutines.scheduleDaily(caretaker.id, slots);
+  assert.throws(() => world.humanRoutines.scheduleDaily(caretaker.id, slots), /already has/);
+  assert.equal(world.events.getPending().length, slots.length);
+});
+
+test("assigning a schedule in the afternoon starts past slots on the following day", () => {
+  const { world, simulation, caretaker, slots } = setup("2027-01-01T14:45:00Z");
+  world.humanRoutines.scheduleDaily(caretaker.id, slots);
+  const pending = world.events.getPending();
+  assert.deepEqual(pending.map(event => event.dueAt), [
+    15 * TIME.MINUTE,
+    18 * TIME.HOUR + 15 * TIME.MINUTE,
+    21 * TIME.HOUR + 15 * TIME.MINUTE
+  ]);
+  simulation.advanceTo(15 * TIME.MINUTE);
+  assert.equal(world.humanRoutines.getStatus(caretaker.id).lastActivity?.activity, "Return to the survey office");
+});
