@@ -198,11 +198,11 @@ export class WorldState {
     };
 
     this.entities = new EntityRegistry();
-    this.routes = new RouteNetwork(this.entities);
     this.random = options.randomSnapshot
       ? RandomEngine.fromSnapshot(options.randomSnapshot)
       : new RandomEngine(options.seed);
     this.events = new EventEngine(this, options.eventSnapshot);
+    this.routes = new RouteNetwork(this);
     this.humanRoutines = new HumanRoutines(this);
     this.knowledge = new KnowledgeSystem(this);
     this.relationships = new RelationshipSystem(this, options.relationshipSnapshot);

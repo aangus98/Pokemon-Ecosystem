@@ -22,6 +22,7 @@
     "index.ts",
     "engine/**/*.ts",
     "systems/**/*.ts",
+    "scenarios/**/*.ts",
     "saves/**/*.ts",
     "tests/**/*.ts"
   ],

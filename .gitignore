@@ -18,6 +18,7 @@ Thumbs.db
 
 # Generated campaign saves
 saves/runtime/
+/expedition-save.json
 
 # Test coverage
 coverage/

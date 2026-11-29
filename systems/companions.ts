@@ -1,6 +1,6 @@
 import { TIME } from "../engine/clock.js";
 import { EntityStatus, EntityType } from "../engine/types.js";
-import type { EntityId, PhysicalCondition } from "../engine/types.js";
+import type { EntityId, LocationId, PhysicalCondition } from "../engine/types.js";
 import type { WorldState } from "../saves/worldstate.js";
 
 export const CARE_DURATION = { feed: 10 * TIME.MINUTE, rest: 30 * TIME.MINUTE } as const;
@@ -10,6 +10,7 @@ export interface Companion extends Pick<PhysicalCondition, "nutrition" | "energy
   companionId: EntityId;
   handlerId: EntityId;
   rationId: EntityId;
+  travelsWithHandler?: true;
 }
 
 type CareWorld = Pick<WorldState, "entities" | "economy" | "getTime">;
@@ -66,6 +67,18 @@ export class CompanionSystem {
     }
   }
 
+  followMovement(handlerId: EntityId, originId: LocationId | null, destinationId: LocationId): void {
+    if (originId === null) return;
+    const now = this.world.getTime();
+    for (const companion of this.companions.values()) {
+      if (!companion.travelsWithHandler || companion.handlerId !== handlerId) continue;
+      const pokemon = this.world.entities.get(companion.companionId);
+      if (pokemon?.status === EntityStatus.ACTIVE && pokemon.locationId === originId && pokemon.updatedAt <= now) {
+        this.world.entities.move(pokemon.id, destinationId, now);
+      }
+    }
+  }
+
   exportSnapshot(): Companion[] {
     return structuredClone([...this.companions.values()]);
   }
@@ -83,6 +96,7 @@ export class CompanionSystem {
       !companion || entities.get(companion.companionId)?.type !== EntityType.POKEMON ||
       entities.get(companion.handlerId)?.type !== EntityType.HUMAN ||
       entities.get(companion.rationId)?.type !== EntityType.ITEM ||
+      (companion.travelsWithHandler !== undefined && companion.travelsWithHandler !== true) ||
       !conditionInRange(companion.nutrition) || !conditionInRange(companion.energy)
     ) throw new Error("Invalid companion handler, ration, or condition.");
   }

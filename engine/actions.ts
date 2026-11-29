@@ -1,4 +1,5 @@
 import { TIME } from "./clock.js";
+import type { RouteNetwork } from "./routes.js";
 import type { EntityRegistry } from "./entities.js";
 import type { EventEngine, WorldEvent } from "./events.js";
 import type { DiceResult, RandomEngine } from "./random.js";
@@ -30,7 +31,7 @@ export type ActionRequest =
   | (ActionOptions & { kind: "wait" })
   | (ActionOptions & { kind: "survey" })
   | (ActionOptions & { kind: "care"; task: CareTask; companionId: EntityId })
-  | (ActionOptions & { kind: "move"; destinationId: LocationId; check?: ActionCheck });
+  | (ActionOptions & { kind: "move"; destinationId: LocationId; viaRoute?: true; check?: ActionCheck });
 
 export type SurveyInterval = { startedAt: SimulationTime; endedAt: SimulationTime } & (
   | { status: "completed"; tide: TidePhase | null; evidence: WildlifeEvidence[] }
@@ -81,6 +82,7 @@ interface ActionContext {
   random: RandomEngine;
   ecology: EcologySystem;
   companions: CompanionSystem;
+  routes?: RouteNetwork;
   wildlife: WildlifeSystem;
   getTime(): SimulationTime;
   getCurrentDate?(): Date;
@@ -198,6 +200,7 @@ export class ActionEngine {
       }
 
       this.context.entities.move(request.actorId, request.destinationId, this.context.getTime());
+      this.context.companions.followMovement(request.actorId, action.originId, request.destinationId);
       return this.finish(action, "succeeded", check?.stakes.success ?? null, roll);
     } finally {
       this.advancing = false;

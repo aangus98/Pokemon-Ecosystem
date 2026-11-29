@@ -65,10 +65,10 @@ export class SimulationCoordinator {
     if (durationSeconds === undefined) {
       return {
         status: "rejected",
-        issue: { code: "route_unavailable", message: "There is no direct route from the actor's current location." }
+        issue: { code: "route_unavailable", message: "There is no open direct route from the actor's current location." }
       };
     }
-    return this.submitAction({ kind: "move", actorId, destinationId, durationSeconds, check });
+    return this.submitAction({ kind: "move", actorId, destinationId, durationSeconds, viaRoute: true, check });
   }
 
   careFor(actorId: EntityId, companionId: EntityId, task: CareTask): SimulationActionResult {
