@@ -1,0 +1,177 @@
+import type { SimulationTime } from './types.js';
+import type { RandomEngine } from './random.js';
+
+export type EventKind = 'scheduled' | 'recurring' | 'probabilistic' | 'conditional' | 'emergent';
+export type EventPriority = 0 | 1 | 2 | 3 | 4;
+export type EventOutcome = 'completed' | 'skipped' | 'cancelled' | 'failed';
+export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+export interface EventOptions {
+  type: string;
+  kind: EventKind;
+  dueAt: SimulationTime;
+  priority?: EventPriority;
+  entityIds?: string[];
+  payload?: JsonValue;
+  probability?: number;
+  repeatEvery?: number;
+  requiresPlayer?: boolean;
+}
+export interface WorldEvent {
+  id: string;
+  sequence: number;
+  type: string;
+  kind: EventKind;
+  dueAt: SimulationTime;
+  priority: EventPriority;
+  entityIds: string[];
+  payload: JsonValue;
+  probability: number;
+  repeatEvery: number | null;
+  requiresPlayer: boolean;
+}
+export interface EventRecord {
+  event: WorldEvent;
+  outcome: EventOutcome;
+  processedAt: SimulationTime;
+  reason: string | null;
+}
+export interface EventSnapshot {
+  nextSequence: number;
+  pending: WorldEvent[];
+  history: EventRecord[];
+}
+export interface EventContext {
+  getTime(): SimulationTime;
+  setTime(time: SimulationTime): void;
+  random: RandomEngine;
+}
+export interface EventHandler {
+  condition?: (event: WorldEvent) => boolean;
+  execute: (event: WorldEvent) => void;
+}
+export interface EventProcessingResult {
+  processed: EventRecord[];
+  interruptedBy: WorldEvent | null;
+  reachedTime: SimulationTime;
+}
+const kinds: EventKind[] = ['scheduled','recurring','probabilistic','conditional','emergent'];
+function validTime(time: number): void {
+  if (!Number.isSafeInteger(time) || time < 0) throw new Error('Invalid event time.');
+}
+function validate(event: WorldEvent): void {
+  validTime(event.dueAt);
+  if (!Number.isSafeInteger(event.sequence) || event.sequence < 1 || event.id !== `event-${event.sequence}`) throw new Error('Invalid event identity.');
+  if (!event.type.trim() || !kinds.includes(event.kind)) throw new Error('Invalid event type or kind.');
+  if (!Number.isInteger(event.priority) || event.priority < 0 || event.priority > 4) throw new Error('Invalid event priority.');
+  if (!Number.isFinite(event.probability) || event.probability < 0 || event.probability > 1) throw new Error('Invalid event probability.');
+  if (event.repeatEvery !== null && (!Number.isSafeInteger(event.repeatEvery) || event.repeatEvery <= 0)) throw new Error('Invalid recurrence interval.');
+  if (event.kind === 'recurring' && event.repeatEvery === null) throw new Error('Recurring events require an interval.');
+}
+function compare(a: WorldEvent, b: WorldEvent): number {
+  return a.dueAt - b.dueAt || b.priority - a.priority || a.sequence - b.sequence;
+}
+export class EventEngine {
+  private pending = new Map<string, WorldEvent>();
+  private history: EventRecord[] = [];
+  private nextSequence = 1;
+  private handlers = new Map<string, EventHandler>();
+  private processing = false;
+  constructor(private readonly context: EventContext, snapshot?: EventSnapshot) {
+    if (!snapshot) return;
+    if (!Number.isSafeInteger(snapshot.nextSequence) || snapshot.nextSequence < 1) throw new Error('Invalid event sequence.');
+    const seen = new Set<string>();
+    for (const event of [...snapshot.pending, ...snapshot.history.map(r => r.event)]) {
+      validate(event);
+      if (seen.has(event.id) || event.sequence >= snapshot.nextSequence) throw new Error('Invalid saved event identity.');
+      seen.add(event.id);
+    }
+    this.nextSequence = snapshot.nextSequence;
+    for (const event of snapshot.pending) this.pending.set(event.id, structuredClone(event));
+    this.history = structuredClone(snapshot.history);
+  }
+  registerHandler(type: string, handler: EventHandler): void {
+    if (!type.trim() || this.handlers.has(type)) throw new Error('Invalid or duplicate event handler.');
+    this.handlers.set(type, handler);
+  }
+  schedule(options: EventOptions): WorldEvent {
+    validTime(options.dueAt);
+    if (options.dueAt < this.context.getTime()) throw new Error('Cannot schedule an event in the past.');
+    if (this.nextSequence >= Number.MAX_SAFE_INTEGER) throw new Error('Event sequence overflow.');
+    const event: WorldEvent = {
+      id: `event-${this.nextSequence}`, sequence: this.nextSequence,
+      type: options.type, kind: options.kind, dueAt: options.dueAt,
+      priority: options.priority ?? 1, entityIds: options.entityIds ?? [],
+      payload: options.payload ?? null, probability: options.probability ?? 1,
+      repeatEvery: options.repeatEvery ?? null, requiresPlayer: options.requiresPlayer ?? false
+    };
+    validate(event);
+    const copy = structuredClone(event);
+    this.nextSequence++;
+    this.pending.set(copy.id, copy);
+    return structuredClone(copy);
+  }
+  getPending(): WorldEvent[] { return structuredClone([...this.pending.values()].sort(compare)); }
+  getHistory(): EventRecord[] { return structuredClone(this.history); }
+  cancel(id: string): boolean {
+    const event = this.pending.get(id);
+    if (!event) return false;
+    this.pending.delete(id);
+    this.record(event, 'cancelled', 'Cancelled before processing.');
+    return true;
+  }
+  private record(event: WorldEvent, outcome: EventOutcome, reason: string | null): EventRecord {
+    const record = { event: structuredClone(event), outcome, processedAt: this.context.getTime(), reason };
+    this.history.push(record);
+    return structuredClone(record);
+  }
+  processUntil(target: SimulationTime, options: { interruptForPlayer?: boolean; maxEvents?: number } = {}): EventProcessingResult {
+    validTime(target);
+    if (target < this.context.getTime()) throw new Error('Cannot process events backward.');
+    if (this.processing) throw new Error('Event processing is already running.');
+    const maxEvents = options.maxEvents ?? 10000;
+    if (!Number.isSafeInteger(maxEvents) || maxEvents < 1) throw new Error('Invalid event processing limit.');
+    const processed: EventRecord[] = [];
+    this.processing = true;
+    try {
+      while (true) {
+        const event = this.getPending()[0];
+        if (!event || event.dueAt > target) break;
+        if (processed.length >= maxEvents) throw new Error('Event processing limit reached; resume from current state.');
+        this.context.setTime(Math.max(this.context.getTime(), event.dueAt));
+        if (options.interruptForPlayer && event.requiresPlayer && event.priority >= 3) {
+          return { processed, interruptedBy: event, reachedTime: this.context.getTime() };
+        }
+        const handler = this.handlers.get(event.type);
+        // Missing handlers are configuration errors: retain the pending event.
+        if (!handler) throw new Error(`No handler registered for ${event.type}.`);
+        this.pending.delete(event.id);
+        let outcome: EventOutcome = 'completed';
+        let reason: string | null = null;
+        try {
+          if (event.kind === 'conditional' && !handler.condition) throw new Error('Conditional event requires a condition handler.');
+          if (handler.condition && !handler.condition(structuredClone(event))) {
+            outcome = 'skipped'; reason = 'Condition not met.';
+          } else if (!this.context.random.chance(event.probability)) {
+            outcome = 'skipped'; reason = 'Probability check failed.';
+          } else {
+            handler.execute(structuredClone(event));
+          }
+        } catch (error) {
+          outcome = 'failed'; reason = error instanceof Error ? error.message : String(error);
+        }
+        processed.push(this.record(event, outcome, reason));
+        // Failed handlers halt advancement: they may have partially mutated world state.
+        if (outcome === 'failed') return { processed, interruptedBy: null, reachedTime: this.context.getTime() };
+        if (event.repeatEvery !== null) {
+          const dueAt = event.dueAt + event.repeatEvery;
+          this.schedule({ type: event.type, kind: event.kind, dueAt: Math.max(dueAt, this.context.getTime()), priority: event.priority, entityIds: event.entityIds, payload: event.payload, probability: event.probability, repeatEvery: event.repeatEvery, requiresPlayer: event.requiresPlayer });
+        }
+      }
+      this.context.setTime(target);
+      return { processed, interruptedBy: null, reachedTime: this.context.getTime() };
+    } finally { this.processing = false; }
+  }
+  exportSnapshot(): EventSnapshot {
+    return { nextSequence: this.nextSequence, pending: this.getPending(), history: this.getHistory() };
+  }
+}

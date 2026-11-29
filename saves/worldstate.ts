@@ -6,6 +6,9 @@
 
 import { randomUUID } from "node:crypto";
 
+import { EventEngine } from "../engine/events.js";
+import type { EventSnapshot } from "../engine/events.js";
+
 import { EntityRegistry } from "../engine/entities.js";
 import { RandomEngine } from "../engine/random.js";
 import type { RandomSnapshot } from "../engine/random.js";
@@ -74,6 +77,7 @@ export interface WorldSnapshot {
   playerId: EntityId | null;
   entities: BaseEntity[];
   random: RandomSnapshot;
+  events: EventSnapshot;
 }
 
 // ==========================================
@@ -86,6 +90,7 @@ export interface CreateWorldOptions {
   configuration?: Partial<WorldConfiguration>;
   seed?: number | string;
   randomSnapshot?: RandomSnapshot;
+  eventSnapshot?: EventSnapshot;
 }
 
 // ==========================================
@@ -117,6 +122,7 @@ export class WorldState {
   public readonly entities: EntityRegistry;
 
   public readonly random: RandomEngine;
+  public readonly events: EventEngine;
 
   constructor(options: CreateWorldOptions) {
 
@@ -136,7 +142,7 @@ export class WorldState {
       worldId: randomUUID(),
       name,
       engineVersion: "0.1.0",
-      schemaVersion: 2,
+      schemaVersion: 3,
       createdAt: new Date().toISOString(),
       turn: 0
     };
@@ -155,6 +161,7 @@ export class WorldState {
     this.random = options.randomSnapshot
       ? RandomEngine.fromSnapshot(options.randomSnapshot)
       : new RandomEngine(options.seed);
+    this.events = new EventEngine(this, options.eventSnapshot);
   }
 
   // ========================================
@@ -265,7 +272,8 @@ export class WorldState {
 
       entities: this.entities.export(),
 
-      random: this.random.exportSnapshot()
+      random: this.random.exportSnapshot(),
+      events: this.events.exportSnapshot()
     };
   }
 
@@ -286,7 +294,7 @@ export class WorldState {
     snapshot: WorldSnapshot
   ): WorldState {
 
-    if (snapshot.metadata.schemaVersion !== 2) {
+    if (snapshot.metadata.schemaVersion !== 3) {
       throw new Error("Unsupported save schema.");
     }
 
@@ -297,7 +305,8 @@ export class WorldState {
 
       configuration: snapshot.configuration,
 
-      randomSnapshot: snapshot.random
+      randomSnapshot: snapshot.random,
+      eventSnapshot: snapshot.events
     });
 
     world.metadata = structuredClone(

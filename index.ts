@@ -691,10 +691,25 @@ runTest("Random draw counter", () => {
   }
 });
 
-console.log("\nExample D20 roll:");
-console.log(random.roll(20));
+
+// ==========================================
+// Dynamic Randomness Demonstration
+// ==========================================
+
+const liveRandom = new RandomEngine();
+
+console.log("\n--- Dynamic Randomness Test ---");
+
+console.log(`Seed: ${liveRandom.getSeed()}`);
+
+console.log("\nTen D20 rolls:");
+
+for (let i = 0; i < 10; i++) {
+  console.log(
+    `Roll ${i + 1}: ${liveRandom.roll(20)}`
+  );
+}
 
 console.log("\nExample 3d6 + 2:");
-console.log(random.dice(3, 6, 2));
+console.log(liveRandom.dice(3, 6, 2));
 
-console.log("\n--- Randomness Engine Tests Complete ---");
