@@ -2,6 +2,7 @@
 import { SimulationCoordinator } from "./engine/simulation.js";
 import { WorldState } from "./saves/worldstate.js";
 import {
+  TIME,
   WorldClock,
   isLeapYear,
   toSeconds
@@ -365,6 +366,35 @@ for (const { intervals } of reloadedField.world.actions.getSurveyNotes(player.id
     });
     console.log(`${time} — ${findings.join(", ") || "No sightings or signs"} (${interval.tide} tide).`);
   }
+}
+
+console.log("\n--- Wooper Population After Cover Loss ---");
+const populationSimulation = SimulationCoordinator.fromSnapshot(snapshot);
+const populationWorld = populationSimulation.world;
+const refuge = populationWorld.entities.create({
+  name: "Freshwater Pond", type: EntityType.HABITAT, habitatProfileId: "freshwater-pond",
+  currentTime: populationWorld.getTime()
+});
+for (let count = 0; count < 4; count++) {
+  const animal = populationWorld.entities.create({
+    name: "Wild Wooper", type: EntityType.POKEMON, locationId: estuary.id,
+    currentTime: populationWorld.getTime()
+  });
+  populationWorld.wildlife.track(animal.id, "wooper", [estuary.id, refuge.id]);
+}
+populationWorld.entities.move(player.id, estuary.id, populationWorld.getTime());
+const firstVisit = 12 * TIME.HOUR;
+const coverLoss = firstVisit + TIME.DAY;
+populationWorld.ecology.scheduleHabitatChange(estuary.id, coverLoss, { unavailableFood: [], cover: [] });
+populationWorld.wildlife.schedulePopulationReview("wooper", coverLoss);
+for (let day = 0; day <= 2; day++) {
+  populationSimulation.advanceTo(firstVisit + day * TIME.DAY);
+  populationSimulation.submitAction(visit);
+  const interval = populationWorld.actions.getSurveyNotes(player.id).at(-1)?.intervals[0];
+  if (interval?.status !== "completed") throw new Error("Missing demo population survey.");
+  const sightings = interval.evidence.filter(evidence => evidence.kind === "sighting").length;
+  const pondCount = populationWorld.wildlife.getLocalAbundance(refuge.id, "wooper");
+  console.log(`Day ${day + 1} — Estuary: ${sightings} Wooper sightings. Pond population: ${pondCount}.`);
 }
 
 // ==========================================

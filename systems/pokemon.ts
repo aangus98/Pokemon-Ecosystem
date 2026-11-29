@@ -1,5 +1,5 @@
 import { TIME } from "../engine/clock.js";
-import type { WorldEvent } from "../engine/events.js";
+import type { EventRecord, WorldEvent } from "../engine/events.js";
 import { EntityStatus, EntityType } from "../engine/types.js";
 import type { EntityId, LocationId, SimulationTime } from "../engine/types.js";
 import { canReachTime } from "../engine/validation.js";
@@ -7,6 +7,7 @@ import type { WorldState } from "../saves/worldstate.js";
 import type { FieldGuide } from "./ecology.js";
 
 const BEHAVIOR_EVENT = "wildlife.behavior";
+const POPULATION_EVENT = "wildlife.population-review";
 const DISTURBANCE_EVENT = "wildlife.disturbance";
 
 type Site = {
@@ -15,6 +16,7 @@ type Site = {
   food: string[];
   withinActiveHours: boolean;
   disturbed: boolean;
+  roomToSettle: boolean;
 };
 
 type Activity =
@@ -22,12 +24,14 @@ type Activity =
       kind: "moving";
       locationId: LocationId;
       fromLocationId: LocationId | null;
-      reason: "food" | "disturbance" | "site-unavailable";
+      reason: "food" | "disturbance" | "site-unavailable" | "population-pressure";
     }
   | { kind: "foraging"; locationId: LocationId; food: string[] }
   | { kind: "resting" | "sheltering"; locationId: LocationId | null; cover: string[] };
 
 export type WildlifeBehavior = Activity & { at: SimulationTime; speciesId: string };
+
+type PopulationMovement = { pokemonId: EntityId; behavior: WildlifeBehavior };
 
 export type WildlifeEvidence =
   | { kind: "sighting"; speciesId: string; behavior: "foraging" | "resting" | "moving" }
@@ -38,6 +42,13 @@ export class WildlifeSystem {
     world.events.registerHandler(BEHAVIOR_EVENT, {
       condition: event => this.isActivePokemon(event.entityIds[0]) || "Wild Pokémon is unavailable.",
       execute: (event, reportResult) => reportResult(this.checkBehavior(event))
+    });
+    world.events.registerHandler(POPULATION_EVENT, {
+      execute: (event, reportResult) => {
+        if (typeof event.payload !== "string") throw new Error("Invalid wildlife population review.");
+        const movement = this.reviewPopulation(event.payload);
+        if (movement) reportResult(movement);
+      }
     });
     // Pending expiry events preserve the full disturbance window across saves.
     world.events.registerHandler(DISTURBANCE_EVENT, { execute: () => {} });
@@ -79,11 +90,28 @@ export class WildlifeSystem {
     });
   }
 
+  schedulePopulationReview(speciesId: string, firstReviewAt: SimulationTime): WorldEvent {
+    if (!this.world.ecology.getSpeciesProfile(speciesId)) throw new Error("Unknown wildlife species.");
+    if (!canReachTime(this.world, firstReviewAt)) throw new Error("Invalid population review time.");
+    if (this.world.events.getPending().some(event => event.type === POPULATION_EVENT && event.payload === speciesId)) {
+      throw new Error("This species already has a population review.");
+    }
+    return this.world.events.schedule({
+      kind: "recurring", type: POPULATION_EVENT, dueAt: firstReviewAt, repeatEvery: TIME.DAY,
+      priority: 1, payload: speciesId
+    });
+  }
+
+  getLocalAbundance(habitatId: LocationId, speciesId: string): number {
+    return this.countByHabitat(this.world.events.getPending(), speciesId).get(habitatId) ?? 0;
+  }
+
   getLastBehavior(pokemonId: EntityId): WildlifeBehavior | undefined {
-    const record = this.world.events.getHistory().reverse().find(
-      entry => entry.outcome === "completed" && this.isBehaviorEvent(entry.event, pokemonId)
-    );
-    return record?.result as WildlifeBehavior | undefined;
+    for (const record of this.world.events.getHistory().reverse()) {
+      const entry = readBehavior(record);
+      if (entry?.pokemonId === pokemonId) return entry.behavior;
+    }
+    return undefined;
   }
 
   observeHabitat(habitatId: LocationId): WildlifeEvidence[] {
@@ -96,10 +124,9 @@ export class WildlifeSystem {
     const evidence: WildlifeEvidence[] = [];
 
     for (const record of this.world.events.getHistory().reverse()) {
-      if (record.event.type !== BEHAVIOR_EVENT || record.outcome !== "completed") continue;
-      const behavior = record.result as WildlifeBehavior | undefined;
-      const pokemonId = record.event.entityIds[0];
-      if (!behavior || pokemonId === undefined || behavior.at > now) continue;
+      const entry = readBehavior(record);
+      if (!entry || entry.behavior.at > now) continue;
+      const { pokemonId, behavior } = entry;
 
       if (
         behavior.kind === "moving" && behavior.fromLocationId === habitatId &&
@@ -149,6 +176,57 @@ export class WildlifeSystem {
     return this.world.ecology.getFieldGuide(id);
   }
 
+  private countByHabitat(pending: readonly WorldEvent[], speciesId: string): Map<LocationId, number> {
+    const counts = new Map<LocationId, number>();
+    for (const event of pending) {
+      const pokemonId = event.entityIds[0];
+      if (event.type !== BEHAVIOR_EVENT || event.payload !== speciesId || pokemonId === undefined) continue;
+      const pokemon = this.world.entities.get(pokemonId);
+      if (pokemon?.type !== EntityType.POKEMON || pokemon.status !== EntityStatus.ACTIVE || pokemon.locationId === null) {
+        continue;
+      }
+      counts.set(pokemon.locationId, (counts.get(pokemon.locationId) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  private reviewPopulation(speciesId: string): PopulationMovement | undefined {
+    const pending = this.world.events.getPending();
+    const counts = this.countByHabitat(pending, speciesId);
+    const at = this.world.getTime();
+    const disturbed = disturbedHabitats(pending, at);
+    const capacityByHabitat = new Map<LocationId, number>();
+    const capacityAt = (id: LocationId): number => {
+      const existing = capacityByHabitat.get(id);
+      if (existing !== undefined) return existing;
+      const capacity = habitatCapacity(this.getOpenGuide(id), speciesId);
+      capacityByHabitat.set(id, capacity);
+      return capacity;
+    };
+
+    // A daily review can relocate one individual. Hourly behavior still handles immediate danger.
+    for (const event of pending) {
+      const [pokemonId, ...habitatIds] = event.entityIds;
+      if (event.type !== BEHAVIOR_EVENT || event.payload !== speciesId || pokemonId === undefined) continue;
+      const pokemon = this.world.entities.get(pokemonId);
+      if (pokemon?.status !== EntityStatus.ACTIVE || pokemon.locationId === null) continue;
+      const origin = pokemon.locationId;
+      if ((counts.get(origin) ?? 0) <= capacityAt(origin)) continue;
+
+      const destination = habitatIds.find(id => id !== origin && !disturbed.has(id) &&
+        (counts.get(id) ?? 0) < capacityAt(id));
+      if (destination === undefined) continue;
+
+      this.world.entities.move(pokemonId, destination, at);
+      return {
+        pokemonId, behavior: {
+          at, speciesId, kind: "moving", locationId: destination, fromLocationId: origin, reason: "population-pressure"
+        }
+      };
+    }
+    return undefined;
+  }
+
   private checkBehavior(event: WorldEvent): WildlifeBehavior {
     const [pokemonId, ...habitatIds] = event.entityIds;
     const speciesId = event.payload;
@@ -157,10 +235,10 @@ export class WildlifeSystem {
     if (!pokemon) throw new Error("Unknown wildlife entity.");
 
     const at = this.world.getTime();
-    const disturbed = new Set(this.world.events.getPending().flatMap(pending =>
-      pending.type === DISTURBANCE_EVENT && typeof pending.payload === "number" &&
-      pending.payload <= at && at < pending.dueAt ? pending.entityIds : []
-    ));
+    const pending = this.world.events.getPending();
+    const disturbed = disturbedHabitats(pending, at);
+    const managed = pending.some(item => item.type === POPULATION_EVENT && item.payload === speciesId);
+    const counts = managed ? this.countByHabitat(pending, speciesId) : undefined;
     const sites: Site[] = [];
     for (const id of habitatIds) {
       const guide = this.getOpenGuide(id);
@@ -168,7 +246,8 @@ export class WildlifeSystem {
       if (guide && clues) {
         sites.push({
           id, cover: guide.habitat.cover, food: clues.matchingFood,
-          withinActiveHours: clues.withinActiveHours, disturbed: disturbed.has(id)
+          withinActiveHours: clues.withinActiveHours, disturbed: disturbed.has(id),
+          roomToSettle: counts === undefined || (counts.get(id) ?? 0) < habitatCapacity(guide, speciesId)
         });
       }
     }
@@ -197,7 +276,7 @@ function chooseActivity(locationId: LocationId | null, sites: readonly Site[]): 
     // Keep the current site when food options are equal, avoiding needless travel.
     let best = current;
     for (const site of quiet) {
-      if (site.food.length > best.food.length) best = site;
+      if (site.roomToSettle && site.food.length > best.food.length) best = site;
     }
     if (best !== current) {
       return { kind: "moving", locationId: best.id, fromLocationId: current.id, reason: "food" };
@@ -205,4 +284,30 @@ function chooseActivity(locationId: LocationId | null, sites: readonly Site[]): 
     if (current.food.length > 0) return { kind: "foraging", locationId: current.id, food: current.food };
   }
   return { kind: "resting", locationId, cover: current?.cover ?? [] };
+}
+
+function disturbedHabitats(pending: readonly WorldEvent[], at: SimulationTime): Set<LocationId> {
+  return new Set(pending.flatMap(event =>
+    event.type === DISTURBANCE_EVENT && typeof event.payload === "number" &&
+    event.payload <= at && at < event.dueAt ? event.entityIds : []
+  ));
+}
+
+function habitatCapacity(guide: FieldGuide | undefined, speciesId: string): number {
+  const profile = guide?.species.find(entry => entry.profile.id === speciesId)?.profile;
+  if (!guide || !profile) return 0;
+  // All food available across the tide cycle counts toward long-term capacity.
+  const foods = new Set([...guide.habitat.food, ...Object.values(guide.habitat.tide?.foodByPhase ?? {}).flat()]);
+  const matching = profile.diet.filter(food => foods.has(food)).length;
+  return matching === 0 ? 0 : matching + guide.habitat.cover.length;
+}
+
+function readBehavior(record: EventRecord): PopulationMovement | undefined {
+  if (record.outcome !== "completed" || record.result === undefined) return undefined;
+  if (record.event.type === POPULATION_EVENT) return record.result as PopulationMovement;
+  const pokemonId = record.event.entityIds[0];
+  if (record.event.type === BEHAVIOR_EVENT && pokemonId !== undefined) {
+    return { pokemonId, behavior: record.result as WildlifeBehavior };
+  }
+  return undefined;
 }

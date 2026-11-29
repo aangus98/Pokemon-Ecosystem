@@ -1,8 +1,10 @@
 import habitatData from "../data/habitats.json" with { type: "json" };
 import speciesData from "../data/species.json" with { type: "json" };
 import { TIME } from "../engine/clock.js";
-import { EntityType } from "../engine/types.js";
-import type { LocationId } from "../engine/types.js";
+import type { WorldEvent } from "../engine/events.js";
+import { canReachTime } from "../engine/validation.js";
+import { EntityStatus, EntityType } from "../engine/types.js";
+import type { HabitatConditions, LocationId, SimulationTime } from "../engine/types.js";
 import type { WorldState } from "../saves/worldstate.js";
 
 // Start is inclusive and end is exclusive, in world clock hours.
@@ -68,8 +70,53 @@ function getTidePhase(highTideHour: number, secondsOfDay: number): TidePhase {
   return "rising";
 }
 
+const HABITAT_CHANGE_EVENT = "ecology.habitat-change";
+
+export function isHabitatConditions(value: unknown): value is HabitatConditions {
+  if (!value || typeof value !== "object" || !("unavailableFood" in value) || !("cover" in value)) return false;
+  function labels(list: unknown): boolean {
+    return Array.isArray(list) &&
+      list.every(label => typeof label === "string" && label.trim().length > 0) &&
+      new Set(list).size === list.length;
+  }
+  return labels(value.unavailableFood) && (value.cover === null || labels(value.cover));
+}
+
 export class EcologySystem {
-  constructor(private readonly world: WorldState) {}
+  constructor(private readonly world: WorldState) {
+    world.events.registerHandler(HABITAT_CHANGE_EVENT, {
+      condition: event => {
+        const id = event.entityIds[0];
+        const site = id === undefined ? undefined : world.entities.get(id);
+        return (
+          (site?.type === EntityType.HABITAT && site.status !== EntityStatus.DESTROYED &&
+            site.status !== EntityStatus.DECEASED && !!site.habitatProfileId) ||
+          "Habitat is unavailable."
+        );
+      },
+      execute: event => {
+        const habitatId = event.entityIds[0];
+        if (habitatId === undefined || !isHabitatConditions(event.payload)) throw new Error("Invalid habitat change.");
+        world.entities.update(habitatId, { habitatConditions: event.payload }, world.getTime());
+      }
+    });
+  }
+
+  // Conditions replace the site's previous change. An empty list and null cover restore the profile defaults.
+  scheduleHabitatChange(habitatId: LocationId, dueAt: SimulationTime, conditions: HabitatConditions): WorldEvent {
+    const site = this.world.entities.get(habitatId);
+    if (site?.type !== EntityType.HABITAT || !site.habitatProfileId ||
+      site.status === EntityStatus.DESTROYED || site.status === EntityStatus.DECEASED) {
+      throw new Error("Habitat changes require a profiled habitat.");
+    }
+    if (!canReachTime(this.world, dueAt) || !isHabitatConditions(conditions)) {
+      throw new Error("Invalid habitat change time or conditions.");
+    }
+    return this.world.events.schedule({
+      kind: "scheduled", type: HABITAT_CHANGE_EVENT, dueAt, priority: 2, entityIds: [habitatId],
+      payload: { unavailableFood: conditions.unavailableFood, cover: conditions.cover }
+    });
+  }
 
   getSpeciesProfile(id: string): SpeciesProfile | undefined {
     return structuredClone(speciesById.get(id));
@@ -79,7 +126,7 @@ export class EcologySystem {
     return structuredClone(habitatsById.get(id));
   }
 
-  // These are planning clues for the habitat, independent of wildlife presence.
+  // Planning clues combine the requested tide and hour with the site's current conditions.
   getFieldGuide(habitatId: LocationId, at = this.world.getCurrentDate()): FieldGuide | undefined {
     const site = this.world.entities.get(habitatId);
     if (site?.type !== EntityType.HABITAT || site.habitatProfileId === undefined) return undefined;
@@ -87,6 +134,19 @@ export class EcologySystem {
     const habitat = this.getHabitatProfile(site.habitatProfileId);
     if (!habitat) throw new Error(`Unknown habitat profile: ${site.habitatProfileId}.`);
     if (!Number.isFinite(at.getTime())) throw new Error("Invalid field guide date.");
+
+    const conditions = site.habitatConditions;
+    if (conditions) {
+      const unavailable = new Set(conditions.unavailableFood);
+      habitat.food = habitat.food.filter(food => !unavailable.has(food));
+      if (conditions.cover !== null) habitat.cover = conditions.cover;
+      const phases = habitat.tide?.foodByPhase;
+      if (phases) {
+        for (const phase of Object.keys(phases) as TidePhase[]) {
+          phases[phase] = phases[phase]?.filter(food => !unavailable.has(food)) ?? [];
+        }
+      }
+    }
 
     const hour = at.getUTCHours();
     const secondsOfDay = hour * TIME.HOUR + at.getUTCMinutes() * TIME.MINUTE + at.getUTCSeconds();

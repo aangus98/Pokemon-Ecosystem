@@ -156,7 +156,8 @@ export class EntityRegistry {
         "locationId" |
         "simulationTier" |
         "status" |
-        "npcProfile"
+        "npcProfile" |
+        "habitatConditions"
       >
     >,
     currentTime: SimulationTime
@@ -215,6 +216,12 @@ export class EntityRegistry {
     if (changes.npcProfile !== undefined) {
       if (entity.type !== EntityType.HUMAN) throw new Error("NPC profiles require a human entity.");
       updated.npcProfile = structuredClone(changes.npcProfile);
+    }
+    if (changes.habitatConditions !== undefined) {
+      if (entity.type !== EntityType.HABITAT || !entity.habitatProfileId) {
+        throw new Error("Habitat conditions require a profiled habitat.");
+      }
+      updated.habitatConditions = structuredClone(changes.habitatConditions);
     }
     this.entities.set(id, updated);
 
