@@ -1,4 +1,5 @@
 
+import { SimulationCoordinator } from "./engine/simulation.js";
 import { WorldState } from "./saves/worldstate.js";
 import {
   WorldClock,
@@ -96,15 +97,13 @@ console.log(
 
 // Wait one in-world hour while processing any scheduled events.
 
-const wait = world.actions.begin({
+const simulation = new SimulationCoordinator(world);
+const waitResult = simulation.submitAction({
   kind: "wait",
   actorId: player.id,
   durationSeconds: toSeconds(1, "hours")
 });
-const waitResult = world.actions.advance(wait.id);
 console.log(`Wait result: ${waitResult.status}`);
-
-world.incrementTurn();
 
 console.log("\nAdvancing simulation...");
 
@@ -122,7 +121,7 @@ console.log(
 
 // Create a snapshot
 
-const snapshot = world.exportSnapshot();
+const snapshot = simulation.checkpoint();
 
 console.log("\nWorld snapshot created.");
 
@@ -136,10 +135,7 @@ console.log(json);
 
 // Restore the world
 
-const restoredWorld =
-  WorldState.fromSnapshot(
-    JSON.parse(json)
-  );
+const restoredWorld = SimulationCoordinator.fromSnapshot(JSON.parse(json)).world;
 
 console.log("\nTesting world restoration...");
 

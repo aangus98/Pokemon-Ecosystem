@@ -1,0 +1,129 @@
+import type { ActionRecord, ActionResult } from "./actions.js";
+import { requiresPlayerDecision } from "./events.js";
+import type { EventHandler, EventProcessingResult } from "./events.js";
+import type { SimulationTime } from "./types.js";
+import { canReachTime, validateActionRequest, validateWorld } from "./validation.js";
+import type { ValidationIssue } from "./validation.js";
+import { WorldState } from "../saves/worldstate.js";
+import type { WorldSnapshot } from "../saves/worldstate.js";
+
+export type SimulationActionResult =
+  | ActionResult
+  | { status: "rejected"; issue: ValidationIssue };
+
+export interface DecisionResult {
+  events: EventProcessingResult;
+  blockedAction: ActionRecord | null;
+}
+
+export class SimulationCoordinator {
+  private running = false;
+
+  constructor(readonly world: WorldState) {
+    const issues = validateWorld(world);
+    if (issues.length) throw new Error(issues.map(issue => issue.message).join(" "));
+  }
+
+  static fromSnapshot(snapshot: WorldSnapshot): SimulationCoordinator {
+    return new SimulationCoordinator(WorldState.fromSnapshot(snapshot));
+  }
+
+  checkpoint(): WorldSnapshot {
+    if (this.running) throw new Error("Cannot save during a simulation step.");
+    const issues = validateWorld(this.world);
+    if (issues.length) throw new Error(issues.map(issue => issue.message).join(" "));
+    return this.world.exportSnapshot();
+  }
+
+  registerEventHandler(type: string, handler: EventHandler): void {
+    this.world.events.registerHandler(type, handler);
+  }
+
+  submitAction(request: unknown): SimulationActionResult {
+    return this.step(() => {
+      if (this.world.actions.getPending()) {
+        return {
+          status: "rejected",
+          issue: { code: "action_pending", message: "Resolve or cancel the pending action first." }
+        };
+      }
+      const validation = validateActionRequest(request, this.world);
+      if (!validation.valid) return { status: "rejected", issue: validation.issue };
+
+      this.requireTurnCapacity();
+      return this.runAction(this.world.actions.begin(validation.request).id);
+    });
+  }
+
+  resumeAction(): ActionResult {
+    return this.step(() => {
+      const pending = this.world.actions.getPending();
+      if (!pending) throw new Error("There is no action to resume.");
+      this.requireTurnCapacity();
+      return this.runAction(pending.id);
+    });
+  }
+
+  cancelAction(): ActionRecord {
+    return this.step(() => {
+      const pending = this.world.actions.getPending();
+      if (!pending) throw new Error("There is no action to cancel.");
+      return this.world.actions.cancel(pending.id);
+    });
+  }
+
+  advanceTo(time: SimulationTime): EventProcessingResult {
+    return this.step(() => {
+      if (this.world.actions.getPending()) {
+        throw new Error("Resolve or cancel the pending action before advancing idle time.");
+      }
+      if (!canReachTime(this.world, time)) throw new Error("Invalid simulation target time.");
+      return this.world.events.processUntil(time, { interruptForPlayer: true });
+    });
+  }
+
+  acknowledgeEvent(id: string): DecisionResult {
+    return this.step(() => {
+      const time = this.world.getTime();
+      const event = this.world.events.getPending()[0];
+      if (!event || event.id !== id || event.dueAt > time || !requiresPlayerDecision(event)) {
+        throw new Error("This event is not awaiting a player decision.");
+      }
+
+      // Process one decision at a time, including simultaneous decisions.
+      const events = this.world.events.processUntil(time, {
+        interruptForPlayer: true,
+        acknowledgedEventId: id,
+        stopAfterEvent: () => true
+      });
+      const record = events.processed[0];
+      const failure = record?.outcome === "failed" ? `Event ${id} failed: ${record.reason}` : undefined;
+      const blockedAction = this.world.actions.recheckPending(failure);
+      return { events, blockedAction };
+    });
+  }
+
+  private requireTurnCapacity(): void {
+    if (this.world.getTurn() >= Number.MAX_SAFE_INTEGER) {
+      throw new Error("Simulation turn counter overflow.");
+    }
+  }
+
+  private runAction(id: string): ActionResult {
+    const result = this.world.actions.advance(id);
+    if (result.status === "succeeded" || result.status === "failed") {
+      this.world.incrementTurn();
+    }
+    return result;
+  }
+
+  private step<T>(operation: () => T): T {
+    if (this.running) throw new Error("A simulation step is already running.");
+    this.running = true;
+    try {
+      return operation();
+    } finally {
+      this.running = false;
+    }
+  }
+}
