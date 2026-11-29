@@ -303,6 +303,36 @@ for (const outcomeWorld of [agreementWorld, missedSimulation.world]) {
   console.log(`Promise ${current?.status} — caretaker's view of the researcher for companion care: ${view.reliability}`);
 }
 
+console.log("\n--- Wildlife at the Estuary ---");
+const wildlifeSimulation = SimulationCoordinator.fromSnapshot(snapshot);
+const wildlifeWorld = wildlifeSimulation.world;
+const pond = wildlifeWorld.entities.create({
+  name: "Freshwater Pond",
+  type: EntityType.HABITAT,
+  habitatProfileId: "freshwater-pond",
+  currentTime: wildlifeWorld.getTime()
+});
+const wildWooper = wildlifeWorld.entities.create({
+  name: "Wild Wooper", type: EntityType.POKEMON, locationId: estuary.id, currentTime: wildlifeWorld.getTime()
+});
+const wildKrabby = wildlifeWorld.entities.create({
+  name: "Wild Krabby", type: EntityType.POKEMON, locationId: estuary.id, currentTime: wildlifeWorld.getTime()
+});
+wildlifeWorld.wildlife.track(wildWooper.id, "wooper", [estuary.id, pond.id]);
+wildlifeWorld.wildlife.track(wildKrabby.id, "krabby", [estuary.id]);
+wildlifeWorld.wildlife.scheduleDisturbance(estuary.id, toSeconds(2, "hours"), toSeconds(1, "hours"));
+for (const elapsedHours of [1, 2, 3]) {
+  wildlifeSimulation.advanceTo(toSeconds(elapsedHours, "hours"));
+  for (const pokemon of [wildWooper, wildKrabby]) {
+    const behavior = wildlifeWorld.wildlife.getLastBehavior(pokemon.id);
+    if (!behavior) throw new Error("Missing demo wildlife behavior.");
+    const site = behavior.locationId ? wildlifeWorld.entities.get(behavior.locationId)?.name : undefined;
+    const time = wildlifeWorld.getCurrentDate().toISOString().slice(11, 16);
+    const direction = behavior.kind === "moving" ? "to" : "at";
+    console.log(`${time} — ${pokemon.name}: ${behavior.kind} ${direction} ${site}.`);
+  }
+}
+
 // ==========================================
 // Entity Validation Tests
 // ==========================================
