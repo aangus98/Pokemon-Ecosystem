@@ -245,3 +245,65 @@ test("a decision with no feasible choices records the result and keeps the NPC i
   assert.deepEqual(record?.result, { status: "no_feasible_activity" });
   assert.equal(world.entities.get(caretaker.id)?.locationId, office.id);
 });
+
+test("weekly activities follow the world calendar across a skipped weekend and reload", () => {
+  const { world, simulation, caretaker, office, habitat } = setup("2027-01-02T09:00:00Z");
+  world.humanRoutines.scheduleWeekly(caretaker.id, [
+    { dayOfWeek: 1, timeOfDay: 9 * TIME.HOUR, locationId: office.id, activity: "Review field reports" },
+    { dayOfWeek: 6, timeOfDay: 9 * TIME.HOUR, locationId: habitat.id, activity: "Lead a habitat survey" }
+  ]);
+  const notice = world.events.schedule({
+    type: "field-notice", kind: "scheduled", dueAt: TIME.DAY, priority: 3, requiresPlayer: true
+  });
+  simulation.advanceTo(2 * TIME.DAY);
+  assert.equal(world.getTime(), TIME.DAY);
+  assert.equal(world.humanRoutines.getStatus(caretaker.id).lastActivity?.at, 0);
+  assert.equal(world.humanRoutines.getStatus(caretaker.id).locationId, habitat.id);
+  assert.equal(world.humanRoutines.getStatus(caretaker.id).nextActivity?.at, 2 * TIME.DAY);
+
+  const restored = SimulationCoordinator.fromSnapshot(JSON.parse(world.toJSON()));
+  for (const run of [simulation, restored]) {
+    run.registerEventHandler("field-notice", { execute: () => {} });
+    run.acknowledgeEvent(notice.id);
+    const monday = run.advanceTo(2 * TIME.DAY);
+    assert.deepEqual(monday.processed.map(record => record.event.payload), ["Review field reports"]);
+    assert.equal(run.world.humanRoutines.getStatus(caretaker.id).locationId, office.id);
+    const saturday = run.advanceTo(TIME.WEEK);
+    assert.deepEqual(saturday.processed.map(record => record.event.payload), ["Lead a habitat survey"]);
+    assert.equal(run.world.humanRoutines.getStatus(caretaker.id).locationId, habitat.id);
+  }
+  assert.deepEqual(restored.checkpoint(), simulation.checkpoint());
+});
+
+test("a missed weekly slot keeps its weekday and time", () => {
+  const { world, simulation, caretaker, office, habitat } = setup("2027-01-02T10:00:00Z");
+  world.humanRoutines.scheduleWeekly(caretaker.id, [
+    { dayOfWeek: 6, timeOfDay: 9 * TIME.HOUR, locationId: habitat.id, activity: "Lead a habitat survey" }
+  ]);
+  const nextSaturday = TIME.WEEK - TIME.HOUR;
+  assert.equal(world.humanRoutines.getStatus(caretaker.id).nextActivity?.at, nextSaturday);
+  world.humanRoutines.scheduleUrgentCare(caretaker.id, {
+    dueAt: nextSaturday, durationSeconds: TIME.HOUR, locationId: office.id, activity: "Provide urgent care"
+  });
+
+  const missed = simulation.advanceTo(nextSaturday).processed.at(-1);
+  assert.equal(missed?.outcome, "skipped");
+  assert.match(missed.reason ?? "", /urgent care/);
+  assert.equal(world.humanRoutines.getStatus(caretaker.id).nextActivity?.at, nextSaturday + TIME.WEEK);
+  simulation.advanceTo(nextSaturday + TIME.WEEK);
+  assert.equal(world.humanRoutines.getStatus(caretaker.id).locationId, habitat.id);
+});
+
+test("weekly schedules reject invalid days, duplicate slots, and conflicting daily routines", () => {
+  const { world, caretaker, slots } = setup();
+  const slot = { ...slots[0]!, dayOfWeek: 1 };
+  const before = world.events.exportSnapshot();
+  assert.throws(() => world.humanRoutines.scheduleWeekly(caretaker.id, [slot, { ...slot, dayOfWeek: 7 }]), /day of the week/);
+  assert.throws(() => world.humanRoutines.scheduleWeekly(caretaker.id, [slot, slot]), /unique time within the week/);
+  assert.deepEqual(world.events.exportSnapshot(), before);
+
+  world.humanRoutines.scheduleDaily(caretaker.id, slots);
+  const daily = world.events.exportSnapshot();
+  assert.throws(() => world.humanRoutines.scheduleWeekly(caretaker.id, [slot]), /already has a routine/);
+  assert.deepEqual(world.events.exportSnapshot(), daily);
+});

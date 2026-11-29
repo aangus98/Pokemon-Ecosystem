@@ -27,6 +27,11 @@ export interface DailyRoutineSlot {
   activity: string;
 }
 
+export interface WeeklyRoutineSlot extends DailyRoutineSlot {
+  /** Day of the UTC week, from Sunday (0) through Saturday (6). */
+  dayOfWeek: number;
+}
+
 interface RoutineOccurrence {
   activity: string;
   locationId: LocationId;
@@ -105,12 +110,24 @@ export class HumanRoutines {
   }
 
   scheduleDaily(npcId: EntityId, slots: readonly DailyRoutineSlot[]): void {
-    if (!this.isActiveNpc(npcId)) throw new Error("Daily routines require an active human NPC.");
-    if (slots.length === 0) throw new Error("A daily routine needs at least one activity.");
+    this.scheduleRoutine(npcId, slots, "daily");
+  }
+
+  scheduleWeekly(npcId: EntityId, slots: readonly WeeklyRoutineSlot[]): void {
+    this.scheduleRoutine(npcId, slots, "weekly");
+  }
+
+  private scheduleRoutine(
+    npcId: EntityId,
+    slots: readonly (DailyRoutineSlot & { dayOfWeek?: number })[],
+    cadence: "daily" | "weekly"
+  ): void {
+    if (!this.isActiveNpc(npcId)) throw new Error("Routines require an active human NPC.");
+    if (slots.length === 0) throw new Error("A routine needs at least one activity.");
 
     const { pending, nextSequence } = this.world.events.exportSnapshot();
     if (pending.some(event => this.belongsTo(event, npcId))) {
-      throw new Error("This NPC already has a daily routine.");
+      throw new Error("This NPC already has a routine.");
     }
     if (slots.length > Number.MAX_SAFE_INTEGER - nextSequence) {
       throw new Error("Event sequence overflow.");
@@ -118,19 +135,27 @@ export class HumanRoutines {
 
     const now = this.world.getCurrentDate();
     const secondsToday = now.getUTCHours() * TIME.HOUR + now.getUTCMinutes() * TIME.MINUTE + now.getUTCSeconds();
+    const weekly = cadence === "weekly";
+    const cycle = weekly ? TIME.WEEK : TIME.DAY;
+    const elapsedInCycle = weekly ? now.getUTCDay() * TIME.DAY + secondsToday : secondsToday;
     const times = new Set<number>();
     const plan = slots.map(slot => {
       const { timeOfDay, locationId } = slot;
-      if (!Number.isSafeInteger(timeOfDay) || timeOfDay < 0 || timeOfDay >= TIME.DAY || times.has(timeOfDay)) {
-        throw new Error("Each routine slot needs a unique time within the day.");
+      if (!Number.isSafeInteger(timeOfDay) || timeOfDay < 0 || timeOfDay >= TIME.DAY) {
+        throw new Error("Each routine slot needs a valid time within the day.");
       }
-      times.add(timeOfDay);
+      const day = weekly ? slot.dayOfWeek : 0;
+      if (day === undefined || !Number.isInteger(day) || day < 0 || day > 6) {
+        throw new Error("Each weekly routine slot needs a day of the week from 0 to 6.");
+      }
+      const time = day * TIME.DAY + timeOfDay;
+      if (times.has(time)) throw new Error(`Each routine slot needs a unique time within the ${weekly ? "week" : "day"}.`);
+      times.add(time);
       const activity = slot.activity.trim();
       if (!activity) throw new Error("A routine activity cannot be empty.");
       if (!this.isOpenLocation(locationId)) throw new Error("Routine destination is unavailable.");
 
-      // A time already passed today begins recurring tomorrow.
-      const offset = (timeOfDay - secondsToday + TIME.DAY) % TIME.DAY;
+      const offset = (time - elapsedInCycle + cycle) % cycle;
       const dueAt = this.world.getTime() + offset;
       if (!canReachTime(this.world, dueAt)) throw new Error("Routine time is outside the world calendar.");
       return { dueAt, locationId, activity };
@@ -141,7 +166,7 @@ export class HumanRoutines {
         type: ROUTINE_EVENT,
         kind: "recurring",
         dueAt: slot.dueAt,
-        repeatEvery: TIME.DAY,
+        repeatEvery: cycle,
         entityIds: [npcId, slot.locationId],
         payload: slot.activity
       });

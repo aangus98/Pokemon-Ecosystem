@@ -410,6 +410,23 @@ for (const site of [surveyOffice, estuary, pond]) {
   console.log(`${arrival} — Arrived at ${site.name} after ${trip.elapsedSeconds / TIME.MINUTE} minutes.`);
 }
 
+console.log("\n--- Weekly Field Schedule ---");
+const fieldCoordinator = regionalWorld.entities.create({
+  name: "Field Coordinator", type: EntityType.HUMAN,
+  locationId: surveyOffice.id, currentTime: regionalWorld.getTime()
+});
+regionalWorld.humanRoutines.scheduleWeekly(fieldCoordinator.id, [
+  { dayOfWeek: 1, timeOfDay: 9 * TIME.HOUR, locationId: surveyOffice.id, activity: "Review field reports" },
+  { dayOfWeek: 6, timeOfDay: 9 * TIME.HOUR, locationId: pond.id, activity: "Lead a pond survey" }
+]);
+for (let visit = 0; visit < 2; visit++) {
+  const next = regionalWorld.humanRoutines.getStatus(fieldCoordinator.id).nextActivity;
+  if (!next) throw new Error("The field coordinator has no scheduled activity.");
+  regionalSimulation.advanceTo(next.at);
+  const location = regionalWorld.entities.get(next.locationId)?.name;
+  console.log(`${regionalWorld.getCurrentDate().toISOString().slice(0, 10)} — ${location}: ${next.activity}.`);
+}
+
 // ==========================================
 // Entity Validation Tests
 // ==========================================
