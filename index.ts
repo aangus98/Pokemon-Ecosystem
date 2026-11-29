@@ -250,6 +250,26 @@ for (const record of decisionSimulation.advanceTo(decisionTime).processed) {
   }
 }
 
+console.log("\n--- Delayed Survey Notice ---");
+const noticeSimulation = SimulationCoordinator.fromSnapshot(snapshot);
+const noticeWorld = noticeSimulation.world;
+const noticedAt = toSeconds(3, "hours");
+const surveyDelay = {
+  topic: "estuary-survey",
+  text: "The estuary survey has moved from 10:00 to 12:00."
+};
+const report = noticeWorld.knowledge.scheduleObservation(caretaker.id, surveyOffice.id, noticedAt, surveyDelay);
+noticeSimulation.advanceTo(noticedAt);
+console.log(`09:00 — Caretaker: ${noticeWorld.knowledge.getReports(caretaker.id, surveyDelay.topic)[0]?.text}`);
+noticeWorld.knowledge.sendNotice(caretaker.id, player.id, report, toSeconds(75, "minutes"));
+noticeSimulation.submitAction({
+  kind: "move", actorId: player.id, destinationId: estuary.id, durationSeconds: toSeconds(1, "hours")
+});
+console.log(`10:00 — Player at estuary: ${noticeWorld.knowledge.getReports(player.id, surveyDelay.topic).length ? "Notice received" : "No notice yet"}`);
+const restoredNotice = SimulationCoordinator.fromSnapshot(noticeSimulation.checkpoint());
+restoredNotice.advanceTo(noticedAt + toSeconds(75, "minutes"));
+console.log(`10:15 — Player: ${restoredNotice.world.knowledge.getReports(player.id, surveyDelay.topic)[0]?.text}`);
+
 // ==========================================
 // Entity Validation Tests
 // ==========================================
