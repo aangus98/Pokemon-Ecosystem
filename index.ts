@@ -397,6 +397,19 @@ for (let day = 0; day <= 2; day++) {
   console.log(`Day ${day + 1} — Estuary: ${sightings} Wooper sightings. Pond population: ${pondCount}.`);
 }
 
+console.log("\n--- Regional Travel ---");
+const regionalSimulation = SimulationCoordinator.fromSnapshot(wildlifeSnapshot);
+const regionalWorld = regionalSimulation.world;
+regionalWorld.routes.add({ originId: settlement.id, destinationId: surveyOffice.id, durationSeconds: 40 * TIME.MINUTE });
+regionalWorld.routes.add({ originId: surveyOffice.id, destinationId: estuary.id, durationSeconds: 25 * TIME.MINUTE });
+regionalWorld.routes.add({ originId: estuary.id, destinationId: pond.id, durationSeconds: 30 * TIME.MINUTE });
+for (const site of [surveyOffice, estuary, pond]) {
+  const trip = regionalSimulation.travelTo(player.id, site.id);
+  if (trip.status !== "succeeded") throw new Error(`Demo travel failed: ${trip.status}`);
+  const arrival = regionalWorld.getCurrentDate().toISOString().slice(11, 16);
+  console.log(`${arrival} — Arrived at ${site.name} after ${trip.elapsedSeconds / TIME.MINUTE} minutes.`);
+}
+
 // ==========================================
 // Entity Validation Tests
 // ==========================================

@@ -1,7 +1,7 @@
 import type { ActionRecord, ActionResult } from "./actions.js";
 import { requiresPlayerDecision } from "./events.js";
 import type { EventHandler, EventProcessingResult } from "./events.js";
-import type { SimulationTime } from "./types.js";
+import type { EntityId, LocationId, SimulationTime } from "./types.js";
 import { canReachTime, validateActionRequest, validateWorld } from "./validation.js";
 import type { ValidationIssue } from "./validation.js";
 import { WorldState } from "../saves/worldstate.js";
@@ -53,6 +53,20 @@ export class SimulationCoordinator {
       this.requireTurnCapacity();
       return this.runAction(this.world.actions.begin(validation.request).id);
     });
+  }
+
+  travelTo(actorId: EntityId, destinationId: LocationId): SimulationActionResult {
+    const actor = this.world.entities.get(actorId);
+    const durationSeconds = actor?.locationId
+      ? this.world.routes.getDuration(actor.locationId, destinationId)
+      : undefined;
+    if (durationSeconds === undefined) {
+      return {
+        status: "rejected",
+        issue: { code: "route_unavailable", message: "There is no direct route from the actor's current location." }
+      };
+    }
+    return this.submitAction({ kind: "move", actorId, destinationId, durationSeconds });
   }
 
   resumeAction(): ActionResult {
