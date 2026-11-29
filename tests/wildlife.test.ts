@@ -105,3 +105,26 @@ test("invalid wildlife registrations and disturbance windows leave the queue unc
   assert.throws(() => world.wildlife.track(krabby.id, "krabby", [estuary.id]), /already tracked/);
   assert.equal(world.events.getPending().length, 1);
 });
+
+test("wildlife relocates on its next behavior check when seasonal food disappears", () => {
+  const { world, estuary, pond, pokemon, simulation } = setup("2027-05-31T23:00:00Z");
+  const wooper = pokemon("Wooper", pond.id);
+  world.wildlife.track(wooper.id, "wooper", [pond.id, estuary.id]);
+  simulation.advanceTo(0);
+  assert.deepEqual(world.wildlife.getLastBehavior(wooper.id), {
+    at: 0, speciesId: "wooper", kind: "foraging", locationId: pond.id,
+    food: ["aquatic larvae", "freshwater snails"]
+  });
+
+  const restored = SimulationCoordinator.fromSnapshot(simulation.checkpoint());
+  restored.advanceTo(2 * TIME.HOUR);
+  assert.equal(restored.world.entities.get(wooper.id)?.locationId, estuary.id);
+  assert.equal(restored.world.wildlife.getLastBehavior(wooper.id)?.kind, "foraging");
+  assert.ok(restored.world.events.getHistory().some(record =>
+    record.processedAt === TIME.HOUR && record.event.entityIds[0] === wooper.id &&
+    typeof record.result === "object" && record.result !== null &&
+    !Array.isArray(record.result) && record.result.kind === "moving" && record.result.reason === "food"
+  ));
+  simulation.advanceTo(2 * TIME.HOUR);
+  assert.deepEqual(restored.checkpoint(), simulation.checkpoint());
+});

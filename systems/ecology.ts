@@ -19,6 +19,15 @@ export interface SpeciesProfile {
   diet: string[];
   habitats: string[];
   activeHours: ActiveHours[];
+  activeHoursBySeason?: Partial<Record<Season, ActiveHours[]>>;
+}
+
+export type Season = "winter" | "spring" | "summer" | "autumn";
+
+interface SeasonalHabitatConditions {
+  additionalFood?: string[];
+  unavailableFood?: string[];
+  cover?: string[];
 }
 
 export type TidePhase = "high" | "falling" | "low" | "rising";
@@ -28,6 +37,7 @@ export interface HabitatProfile {
   name: string;
   food: string[];
   cover: string[];
+  conditionsBySeason?: Partial<Record<Season, SeasonalHabitatConditions>>;
   tide?: {
     highTideHour: number;
     foodByPhase: Partial<Record<TidePhase, string[]>>;
@@ -37,6 +47,7 @@ export interface HabitatProfile {
 export interface FieldGuide {
   habitat: HabitatProfile;
   at: string;
+  season: Season;
   tide: TidePhase | null;
   availableFood: string[];
   species: {
@@ -58,6 +69,15 @@ export function hasHabitatProfile(id: string): boolean {
 function isActiveAt({ start, end }: ActiveHours, hour: number): boolean {
   if (start < end) return hour >= start && hour < end;
   return hour >= start || hour < end;
+}
+
+// The prototype uses Northern Hemisphere meteorological seasons on the UTC world calendar.
+function getSeason(at: Date): Season {
+  const month = at.getUTCMonth();
+  if (month < 2 || month === 11) return "winter";
+  if (month < 5) return "spring";
+  if (month < 8) return "summer";
+  return "autumn";
 }
 
 function getTidePhase(highTideHour: number, secondsOfDay: number): TidePhase {
@@ -126,7 +146,7 @@ export class EcologySystem {
     return structuredClone(habitatsById.get(id));
   }
 
-  // Planning clues combine the requested tide and hour with the site's current conditions.
+  // Planning clues combine the requested season, tide and hour with the site's current conditions.
   getFieldGuide(habitatId: LocationId, at = this.world.getCurrentDate()): FieldGuide | undefined {
     const site = this.world.entities.get(habitatId);
     if (site?.type !== EntityType.HABITAT || site.habitatProfileId === undefined) return undefined;
@@ -135,16 +155,18 @@ export class EcologySystem {
     if (!habitat) throw new Error(`Unknown habitat profile: ${site.habitatProfileId}.`);
     if (!Number.isFinite(at.getTime())) throw new Error("Invalid field guide date.");
 
+    const season = getSeason(at);
+    const seasonal = habitat.conditionsBySeason?.[season];
     const conditions = site.habitatConditions;
-    if (conditions) {
-      const unavailable = new Set(conditions.unavailableFood);
-      habitat.food = habitat.food.filter(food => !unavailable.has(food));
-      if (conditions.cover !== null) habitat.cover = conditions.cover;
-      const phases = habitat.tide?.foodByPhase;
-      if (phases) {
-        for (const phase of Object.keys(phases) as TidePhase[]) {
-          phases[phase] = phases[phase]?.filter(food => !unavailable.has(food)) ?? [];
-        }
+    const unavailable = new Set([...(seasonal?.unavailableFood ?? []), ...(conditions?.unavailableFood ?? [])]);
+    habitat.food = [...new Set([...habitat.food, ...(seasonal?.additionalFood ?? [])])]
+      .filter(food => !unavailable.has(food));
+    habitat.cover = conditions?.cover ?? seasonal?.cover ?? habitat.cover;
+
+    const phases = habitat.tide?.foodByPhase;
+    if (phases && unavailable.size > 0) {
+      for (const phase of Object.keys(phases) as TidePhase[]) {
+        phases[phase] = phases[phase]?.filter(food => !unavailable.has(food)) ?? [];
       }
     }
 
@@ -157,11 +179,13 @@ export class EcologySystem {
     return {
       habitat,
       at: at.toISOString(),
+      season,
       tide,
       availableFood,
       species: species.filter(profile => profile.habitats.includes(habitat.id)).map(profile => ({
         profile: structuredClone(profile),
-        withinActiveHours: profile.activeHours.some(window => isActiveAt(window, hour)),
+        withinActiveHours: (profile.activeHoursBySeason?.[season] ?? profile.activeHours)
+          .some(window => isActiveAt(window, hour)),
         matchingFood: profile.diet.filter(food => availableFood.includes(food))
       }))
     };

@@ -4,6 +4,9 @@
     "name": "Estuary",
     "food": ["small fish", "aquatic larvae"],
     "cover": ["reed beds", "rock crevices"],
+    "conditionsBySeason": {
+      "autumn": { "unavailableFood": ["shore invertebrates"] }
+    },
     "tide": {
       "highTideHour": 6,
       "foodByPhase": {
@@ -16,6 +19,10 @@
     "id": "freshwater-pond",
     "name": "Freshwater Pond",
     "food": ["aquatic larvae", "algae"],
-    "cover": ["submerged plants", "overhanging banks"]
+    "cover": ["submerged plants", "overhanging banks"],
+    "conditionsBySeason": {
+      "spring": { "additionalFood": ["freshwater snails"] },
+      "summer": { "unavailableFood": ["aquatic larvae"], "cover": ["overhanging banks"] }
+    }
   }
 ]

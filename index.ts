@@ -427,6 +427,13 @@ for (let visit = 0; visit < 2; visit++) {
   console.log(`${regionalWorld.getCurrentDate().toISOString().slice(0, 10)} — ${location}: ${next.activity}.`);
 }
 
+console.log("\n--- Seasonal Habitat Conditions ---");
+for (const date of ["2027-05-31T08:00:00Z", "2027-06-01T08:00:00Z"]) {
+  const guide = regionalWorld.ecology.getFieldGuide(pond.id, new Date(date));
+  if (!guide) throw new Error("The demo pond is missing its habitat profile.");
+  console.log(`${guide.season}: ${guide.availableFood.join(", ")}. Cover: ${guide.habitat.cover.join(", ")}.`);
+}
+
 // ==========================================
 // Entity Validation Tests
 // ==========================================
