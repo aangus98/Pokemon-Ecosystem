@@ -20,6 +20,8 @@ import { EventEngine } from "../engine/events.js";
 import type { EventSnapshot } from "../engine/events.js";
 
 import { EntityRegistry } from "../engine/entities.js";
+import { RouteNetwork } from "../engine/routes.js";
+import type { TravelRoute } from "../engine/routes.js";
 import { RandomEngine } from "../engine/random.js";
 import type { RandomSnapshot } from "../engine/random.js";
 
@@ -90,6 +92,7 @@ export interface WorldSnapshot {
   events: EventSnapshot;
   actions?: ActionSnapshot;
   relationships?: RelationshipSnapshot;
+  routes?: TravelRoute[];
 }
 
 // ==========================================
@@ -134,6 +137,7 @@ export class WorldState {
   private playerId: EntityId | null = null;
 
   public readonly entities: EntityRegistry;
+  public readonly routes: RouteNetwork;
 
   public readonly random: RandomEngine;
   public readonly events: EventEngine;
@@ -178,6 +182,7 @@ export class WorldState {
     };
 
     this.entities = new EntityRegistry();
+    this.routes = new RouteNetwork(this.entities);
     this.random = options.randomSnapshot
       ? RandomEngine.fromSnapshot(options.randomSnapshot)
       : new RandomEngine(options.seed);
@@ -285,6 +290,7 @@ export class WorldState {
   // ========================================
 
   exportSnapshot(): WorldSnapshot {
+    const routes = this.routes.exportSnapshot();
 
     return {
       metadata: structuredClone(this.metadata),
@@ -297,6 +303,7 @@ export class WorldState {
       playerId: this.playerId,
 
       entities: this.entities.export(),
+      ...(routes.length > 0 ? { routes } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -347,6 +354,11 @@ export class WorldState {
 
     for (const entity of snapshot.entities) {
       world.entities.register(entity);
+    }
+
+    if (snapshot.routes !== undefined) {
+      if (!Array.isArray(snapshot.routes)) throw new Error("Invalid saved routes.");
+      for (const route of snapshot.routes) world.routes.add(route);
     }
 
     if (snapshot.playerId !== null) {

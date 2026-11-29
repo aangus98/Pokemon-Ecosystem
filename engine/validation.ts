@@ -8,7 +8,7 @@ import { hasHabitatProfile, isHabitatConditions } from "../systems/ecology.js";
 export interface ValidationIssue {
   code: "invalid_action" | "invalid_duration" | "invalid_check" | "actor_unavailable" |
     "actor_relocated" | "destination_unavailable" | "already_at_destination" | "survey_site_unavailable" |
-    "action_pending" | "invalid_world" | "invalid_entity" | "invalid_player";
+    "action_pending" | "route_unavailable" | "invalid_world" | "invalid_entity" | "invalid_player";
   message: string;
 }
 
