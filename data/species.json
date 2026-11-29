@@ -9,7 +9,7 @@
   {
     "id": "wooper",
     "name": "Wooper",
-    "diet": ["aquatic larvae", "shore invertebrates"],
+    "diet": ["aquatic larvae", "shore invertebrates", "freshwater snails"],
     "habitats": ["estuary", "freshwater-pond"],
     "activeHours": [{ "start": 17, "end": 7 }]
   },
@@ -25,6 +25,9 @@
     "name": "Poliwag",
     "diet": ["aquatic larvae", "algae"],
     "habitats": ["freshwater-pond"],
-    "activeHours": [{ "start": 5, "end": 9 }, { "start": 16, "end": 20 }]
+    "activeHours": [{ "start": 5, "end": 9 }, { "start": 16, "end": 20 }],
+    "activeHoursBySeason": {
+      "summer": [{ "start": 5, "end": 8 }, { "start": 18, "end": 20 }]
+    }
   }
 ]
