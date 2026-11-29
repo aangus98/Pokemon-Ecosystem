@@ -29,7 +29,7 @@ interface ActionOptions {
 // feasibility beyond entity state, and any consequential check and stakes.
 export type ActionRequest =
   | (ActionOptions & { kind: "wait" })
-  | (ActionOptions & { kind: "survey" })
+  | (ActionOptions & { kind: "survey"; trackerId?: EntityId; station?: "blind"; supervisorId?: EntityId })
   | (ActionOptions & { kind: "care"; task: CareTask; companionId: EntityId })
   | (ActionOptions & { kind: "move"; destinationId: LocationId; viaRoute?: true; check?: ActionCheck });
 
@@ -43,6 +43,7 @@ export interface SurveyNotes {
   habitatId: LocationId;
   status: ActionRecord["status"] | "pending";
   intervals: SurveyInterval[];
+  station?: "blind";
 }
 
 export interface PendingAction {
@@ -85,7 +86,7 @@ interface ActionContext {
   routes?: RouteNetwork;
   wildlife: WildlifeSystem;
   getTime(): SimulationTime;
-  getCurrentDate?(): Date;
+  getCurrentDate(): Date;
 }
 
 export class ActionEngine {
@@ -175,15 +176,26 @@ export class ActionEngine {
             action, "blocked", `Event ${failedEvent.event.id} failed: ${failedEvent.reason}`
           );
         }
+        blocker ??= getActionBlocker(action.request, this.context, action.originId)?.message ?? null;
         if (blocker) return this.finish(action, "blocked", blocker);
         if (action.surveyIntervals && action.originId !== null && target > intervalStart) {
+          const tracker = action.request.kind === "survey" && target - intervalStart === TIME.QUARTER_HOUR
+            ? action.request.trackerId : undefined;
+          const evidence = this.context.wildlife.observeHabitat(
+            action.originId, tracker ? this.context.companions.getTrackDetectionWindow(tracker) : undefined
+          );
+          if (tracker) this.context.companions.finishTrackInterval(tracker, this.context.getCurrentDate());
           action.surveyIntervals.push({
             status: "completed",
             startedAt: intervalStart,
             endedAt: target,
             tide: this.context.ecology.getFieldGuide(action.originId)?.tide ?? null,
-            evidence: this.context.wildlife.observeHabitat(action.originId)
+            evidence
           });
+        }
+        if (this.context.getTime() < action.dueAt) {
+          blocker = getActionBlocker(action.request, this.context, action.originId)?.message ?? null;
+          if (blocker) return this.finish(action, "blocked", blocker);
         }
       } while (this.context.getTime() < action.dueAt);
 
@@ -231,7 +243,10 @@ export class ActionEngine {
     const notes: SurveyNotes[] = [];
     function add(action: PendingAction, status: SurveyNotes["status"]): void {
       if (action.request.actorId === observerId && action.surveyIntervals && action.originId !== null) {
-        notes.push({ actionId: action.id, habitatId: action.originId, status, intervals: action.surveyIntervals });
+        notes.push({
+          actionId: action.id, habitatId: action.originId, status, intervals: action.surveyIntervals,
+          ...(action.request.kind === "survey" && action.request.station && { station: action.request.station })
+        });
       }
     }
 

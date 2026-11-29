@@ -4,13 +4,17 @@ import { createInterface } from "node:readline";
 import { TIME } from "../engine/clock.js";
 import { requiresPlayerDecision } from "../engine/events.js";
 import type { SimulationActionResult } from "../engine/simulation.js";
-import type { WorldSnapshot } from "../saves/worldstate.js";
 import { Expedition } from "./expedition.js";
-import type { ExpeditionStop } from "./expedition.js";
+import type { ExpeditionSnapshot, ExpeditionStop } from "./expedition.js";
+import { STUDY_PAYOUT } from "./field-campaign.js";
+import type { StudyFinding } from "./field-study.js";
 
 const HELP = `status | go <store|office|estuary|pond> | wait <minutes>
 accept | deliver | buy <rations> | feed | rest
-survey [minutes] | log | report <hypothesis> | reports | notices
+survey [minutes] | track [minutes] | log | report <hypothesis> | reports | notices
+board | take-study | study | extend | submit-study
+plan <hypothesis> | <alternative>
+permit | blind | check-in | attend
 ack | resume | cancel | save [file] | load [file] | help | quit`;
 const QUESTION = "How does the tide change what wildlife can be observed at the estuary?";
 const DEFAULT_SAVE = "expedition-save.json";
@@ -22,7 +26,7 @@ function timestamp(date: Date): string {
 async function save(expedition: Expedition, path: string): Promise<void> {
   const temporaryPath = `${path}.${randomUUID()}.tmp`;
   try {
-    await writeFile(temporaryPath, JSON.stringify(expedition.simulation.checkpoint()), { flag: "wx" });
+    await writeFile(temporaryPath, JSON.stringify(expedition.checkpoint()), { flag: "wx" });
     await rename(temporaryPath, path);
   } finally {
     await rm(temporaryPath, { force: true });
@@ -30,7 +34,7 @@ async function save(expedition: Expedition, path: string): Promise<void> {
 }
 
 async function load(path: string): Promise<Expedition> {
-  const snapshot: WorldSnapshot = JSON.parse(await readFile(path, "utf8"));
+  const snapshot: ExpeditionSnapshot = JSON.parse(await readFile(path, "utf8"));
   return Expedition.fromSnapshot(snapshot);
 }
 
@@ -43,6 +47,7 @@ function printStatus(expedition: Expedition): void {
   const condition = world.companions.getCondition(companionId);
   console.log(`${timestamp(now)} | ${location?.name ?? "Unknown location"}${guide?.tide ? ` | ${guide.tide} tide` : ""}`);
   console.log(`Coins ${world.economy.getWallet(playerId).balance} | Rations ${world.economy.getItemQuantity(playerId, rationId)} | Turtwig nutrition ${condition?.nutrition}/100, energy ${condition?.energy}/100`);
+  if (condition?.trackPractice?.length) console.log(`Track search practice: ${condition.trackPractice.length}/3 days.`);
   const routes = locationId ? world.routes.getRoutesFrom(locationId) : [];
   const passage = routes.map(route => {
     const stop = Object.entries(stops).find(([, id]) => id === route.destinationId)?.[0];
@@ -52,6 +57,13 @@ function printStatus(expedition: Expedition): void {
   if (world.entities.get(expedition.reviewerId)?.locationId === locationId) console.log("Mara is here.");
   if (expedition.delivery) console.log(`Parcel: ${expedition.delivery.status}.`);
   else if (locationId === stops.store) console.log(expedition.deliveryOffer);
+  const assignment = expedition.campaign.assignment;
+  if (assignment) {
+    const deadline = timestamp(dateAt(expedition, assignment.promise.deadline));
+    console.log(`Follow-up study: ${assignment.promise.status}${assignment.promise.status === "pending" ? ` | due ${deadline}` : ""}.`);
+  } else if (locationId === stops.office && expedition.campaign.offerReady) {
+    console.log("The board has a post-storm research assignment.");
+  }
   const event = world.events.getPending()[0];
   if (event && event.dueAt <= world.getTime() && requiresPlayerDecision(event)) {
     console.log("A notice awaits acknowledgment. Use `notices` to read it, then `ack`.");
@@ -68,7 +80,7 @@ function printResult(expedition: Expedition, result: SimulationActionResult): vo
     console.log(result.issue.message);
   } else {
     console.log(`Action ${result.status} after ${result.elapsedSeconds / TIME.MINUTE} min.${result.reason ? ` ${result.reason}` : ""}`);
-    if (result.status === "succeeded" && result.action.request.kind === "survey") printLog(expedition, true);
+    if (result.action.request.kind === "survey" && result.action.surveyIntervals?.length) printLog(expedition, true);
   }
   printStatus(expedition);
 }
@@ -94,20 +106,63 @@ function printLog({ world, playerId }: Expedition, latestOnly = false): void {
         ? interval.reason
         : interval.evidence.map(entry => {
             const species = world.ecology.getSpeciesProfile(entry.speciesId)?.name ?? entry.speciesId;
-            return entry.kind === "sign" ? `${species} ${entry.sign}` : `${species} ${entry.behavior}`;
+            return entry.kind === "sign"
+              ? `${species} ${entry.sign}${entry.detectedBy === "companion" ? " found by Turtwig" : ""}`
+              : `${species} ${entry.behavior}`;
           }).join(", ") || "No sightings or signs";
       const tide = interval.status === "completed" && interval.tide ? ` (${interval.tide} tide)` : "";
-      console.log(`${date} | ${site}${tide} | ${description}`);
+      const station = note.station === "blind" ? " observation blind" : "";
+      console.log(`${date} | ${site}${station}${tide} | ${description}`);
     }
+  }
+}
+
+function dateAt({ world }: Expedition, time: number): Date {
+  return new Date(world.getCurrentDate().getTime() + (time - world.getTime()) * 1000);
+}
+
+function printFinding(finding: StudyFinding): void {
+  console.log(`${finding.outcome === "pattern_observed" ? "Pattern observed" : "Inconclusive"}. ${finding.feedback}`);
+  for (const sample of finding.samples) {
+    console.log(`${sample.date} | ${sample.station}, ${sample.tide} tide, ${sample.light} | Foraging: Wingull ${sample.wingull}, Wooper ${sample.wooper}`);
+  }
+}
+
+function printStudy(expedition: Expedition): void {
+  const { assignment, samples, reliability, permit, checkIn } = expedition.campaign;
+  if (assignment) {
+    console.log(`Post-storm study: ${assignment.promise.status}. Deadline ${timestamp(dateAt(expedition, assignment.promise.deadline))}.`);
+    console.log(`Hypothesis A — ${assignment.plan.interaction}
+Hypothesis B — ${assignment.plan.sharedTide}`);
+    for (const sample of samples) {
+      console.log(`${timestamp(dateAt(expedition, sample.startedAt))} | 15 min, ${sample.station}, ${sample.tide} tide, ${sample.light} | Foraging: Wingull ${sample.wingull}, Wooper ${sample.wooper}`);
+    }
+    if (assignment.finding) printFinding(assignment.finding);
+  } else {
+    console.log("Visit the survey office board from noon on May 30 to get the follow-up assignment.");
+  }
+  if (expedition.world.getPlayer()?.locationId === expedition.stops.office) {
+    console.log(`Mara's view of your fieldwork reliability: ${reliability}.`);
+  }
+  if (permit && (reliability === "uncertain" || reliability === "unreliable")) {
+    console.log("Blind permission is suspended. Speak with Mara about a check-in.");
+  } else if (permit?.kind === "independent") {
+    console.log("Blind permission: independent.");
+  } else if (permit?.kind === "supervised") {
+    console.log(`Supervised blind slot ${timestamp(dateAt(expedition, permit.opensAt))}–${timestamp(dateAt(expedition, permit.closesAt))}.`);
+  }
+  if (checkIn?.promise.status === "pending") {
+    console.log(`Office check-in ${timestamp(dateAt(expedition, checkIn.opensAt))}–${timestamp(dateAt(expedition, checkIn.promise.deadline))}.`);
   }
 }
 
 async function play(): Promise<void> {
   let expedition = process.argv[2] ? await load(process.argv[2]) : Expedition.start();
   const input = createInterface({ input: process.stdin, output: process.stdout, terminal: !!process.stdin.isTTY });
-  console.log("Saltmarsh Expedition");
+  console.log("Saltmarsh Expedition and Field Campaign");
   console.log("Survey briefing — Visit the estuary during falling tide on May 30 (09:00–10:00), then compare it with low tide on May 31 (12:00–15:00). Record at least 15 minutes in each condition.");
   console.log("Missed the planned window? Any two suitable observations at the same site can support a report. Mara reviews notes in person at the survey office.");
+  console.log("From noon after the storm, check the survey office board for a paid follow-up.");
   console.log(HELP);
   printStatus(expedition);
 
@@ -144,6 +199,43 @@ async function play(): Promise<void> {
         case "rest":
           printResult(expedition, simulation.careFor(playerId, companionId, command.toLowerCase() === "feed" ? "feed" : "rest"));
           break;
+        case "board": {
+          if (world.getPlayer()?.locationId !== expedition.stops.office) throw new Error("The assignment board is at the survey office.");
+          if (!expedition.campaign.offerReady || expedition.campaign.assignment) printStudy(expedition);
+          else {
+            console.log(`Post-storm estuary follow-up — ${STUDY_PAYOUT} coins. If accepted today, due ${timestamp(dateAt(expedition, expedition.campaign.offeredDeadline))}.`);
+            console.log("Compare Wingull and Wooper foraging in 15-minute surveys at the same station, UTC time, tide and light on two days. Quiet intervals count. Try 06:00 UTC at the estuary. Speak to Mara with `take-study`.");
+          }
+          break;
+        }
+        case "take-study":
+          expedition.campaign.accept();
+          printStudy(expedition);
+          break;
+        case "study": printStudy(expedition); break;
+        case "plan": {
+          const hypotheses = argument.split("|");
+          if (hypotheses.length !== 2) throw new Error("Enter two hypotheses separated by |.");
+          expedition.campaign.changePlan(hypotheses[0]!, hypotheses[1]!);
+          printStudy(expedition);
+          break;
+        }
+        case "extend": {
+          const promise = expedition.campaign.extend();
+          console.log(`Mara agrees. The new deadline is ${timestamp(dateAt(expedition, promise.deadline))}.`);
+          break;
+        }
+        case "submit-study": {
+          const alreadyPaid = expedition.campaign.assignment?.promise.status === "kept";
+          printFinding(expedition.campaign.submit());
+          console.log(alreadyPaid ? "Assignment already paid." : `Assignment complete. Received ${STUDY_PAYOUT} coins.`);
+          break;
+        }
+        case "permit": expedition.campaign.requestPermit(); printStudy(expedition); break;
+        case "blind": printResult(expedition, expedition.campaign.surveyBlind()); break;
+        case "check-in": expedition.campaign.bookCheckIn(); printStudy(expedition); break;
+        case "attend": expedition.campaign.attendCheckIn(); printStudy(expedition); break;
+        case "track": printResult(expedition, expedition.survey(Number(argument || "15"), true)); break;
         case "survey": printResult(expedition, expedition.survey(Number(argument || "15"))); break;
         case "wait": {
           const minutes = Number(argument);

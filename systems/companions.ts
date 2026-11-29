@@ -11,6 +11,7 @@ export interface Companion extends Pick<PhysicalCondition, "nutrition" | "energy
   handlerId: EntityId;
   rationId: EntityId;
   travelsWithHandler?: true;
+  trackPractice?: string[];
 }
 
 type CareWorld = Pick<WorldState, "entities" | "economy" | "getTime">;
@@ -35,24 +36,34 @@ export class CompanionSystem {
   }
 
   getBlocker(handlerId: EntityId, companionId: EntityId, task: CareTask): string | null {
-    const companion = this.companions.get(companionId);
-    if (!companion || companion.handlerId !== handlerId) return "This Pokémon is not your companion.";
-
-    const handler = this.world.entities.get(handlerId);
-    const pokemon = this.world.entities.get(companionId);
-    const site = handler?.locationId ? this.world.entities.get(handler.locationId) : undefined;
-    const now = this.world.getTime();
-    if (
-      handler?.status !== EntityStatus.ACTIVE || handler.updatedAt > now ||
-      pokemon?.status !== EntityStatus.ACTIVE || pokemon.updatedAt > now ||
-      site?.status !== EntityStatus.ACTIVE || site.updatedAt > now || pokemon.locationId !== site.id ||
-      (site.type !== EntityType.LOCATION && site.type !== EntityType.HABITAT)
-    ) return "The handler and companion must be together at an open site.";
-
+    const problem = this.getMeetingBlocker(handlerId, companionId);
+    if (problem) return problem;
+    const companion = this.companions.get(companionId)!;
     if (task === "rest") return companion.energy === 100 ? "The companion is already rested." : null;
     if (companion.nutrition === 100) return "The companion is already full.";
     if (this.world.economy.getItemQuantity(handlerId, companion.rationId) < 1) return "Feeding requires a ration.";
     return null;
+  }
+
+  getTrackingBlocker(handlerId: EntityId, companionId: EntityId): string | null {
+    const problem = this.getMeetingBlocker(handlerId, companionId);
+    if (problem) return problem;
+    const companion = this.companions.get(companionId)!;
+    if (companion.nutrition < 50) return "The companion declines to search while hungry.";
+    if (companion.energy < 45) return "The companion needs to rest before searching for tracks.";
+    return null;
+  }
+
+  getTrackDetectionWindow(companionId: EntityId): number {
+    return (this.companions.get(companionId)?.trackPractice?.length ?? 0) >= 3 ? 3 * TIME.HOUR : 2 * TIME.HOUR;
+  }
+
+  finishTrackInterval(companionId: EntityId, date: Date): void {
+    const companion = this.companions.get(companionId)!;
+    companion.energy -= 15;
+    const practice = companion.trackPractice ??= [];
+    const day = date.toISOString().slice(0, 10);
+    if (practice.length < 3 && !practice.includes(day)) practice.push(day);
   }
 
   finishCare(handlerId: EntityId, companionId: EntityId, task: CareTask): void {
@@ -90,6 +101,24 @@ export class CompanionSystem {
     this.companions = restored.companions;
   }
 
+  private getMeetingBlocker(handlerId: EntityId, companionId: EntityId): string | null {
+    const companion = this.companions.get(companionId);
+    if (!companion || companion.handlerId !== handlerId) return "This Pokémon is not your companion.";
+
+    const handler = this.world.entities.get(handlerId);
+    const pokemon = this.world.entities.get(companionId);
+    const site = handler?.locationId ? this.world.entities.get(handler.locationId) : undefined;
+    const now = this.world.getTime();
+    if (
+      handler?.status !== EntityStatus.ACTIVE || handler.updatedAt > now ||
+      pokemon?.status !== EntityStatus.ACTIVE || pokemon.updatedAt > now ||
+      site?.status !== EntityStatus.ACTIVE || site.updatedAt > now || pokemon.locationId !== site.id ||
+      (site.type !== EntityType.LOCATION && site.type !== EntityType.HABITAT)
+    ) return "The handler and companion must be together at an open site.";
+
+    return null;
+  }
+
   private validate(companion: Companion): void {
     const { entities } = this.world;
     if (
@@ -97,6 +126,11 @@ export class CompanionSystem {
       entities.get(companion.handlerId)?.type !== EntityType.HUMAN ||
       entities.get(companion.rationId)?.type !== EntityType.ITEM ||
       (companion.travelsWithHandler !== undefined && companion.travelsWithHandler !== true) ||
+      (companion.trackPractice !== undefined && (
+        !Array.isArray(companion.trackPractice) || companion.trackPractice.length > 3 ||
+        new Set(companion.trackPractice).size !== companion.trackPractice.length ||
+        companion.trackPractice.some(day => typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day))
+      )) ||
       !conditionInRange(companion.nutrition) || !conditionInRange(companion.energy)
     ) throw new Error("Invalid companion handler, ration, or condition.");
   }
