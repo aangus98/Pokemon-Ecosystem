@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { TIME } from "../engine/clock.js";
+import { chooseActivity, createNpcProfile } from "../systems/behavior.js";
+import type { ActivityOption } from "../systems/behavior.js";
 import { SimulationCoordinator } from "../engine/simulation.js";
 import { EntityStatus, EntityType } from "../engine/types.js";
 import { WorldState } from "../saves/worldstate.js";
@@ -169,4 +171,77 @@ test("invalid care tasks leave the queue unchanged", () => {
   assert.throws(() => world.humanRoutines.scheduleUrgentCare(caretaker.id, { ...task, durationSeconds: 0 }), /duration/);
   assert.throws(() => world.humanRoutines.scheduleUrgentCare(caretaker.id, { ...task, dueAt: -1 }), /time/);
   assert.deepEqual(world.events.exportSnapshot(), before);
+});
+
+test("two personalities select different tasks from the same options after reload", () => {
+  const { world, simulation, caretaker, office, habitat } = setup();
+  const other = world.entities.create({
+    name: "Volunteer", type: EntityType.HUMAN, currentTime: 0, locationId: office.id
+  });
+  const options: ActivityOption[] = [
+    { id: "care", activity: "Help with animal care", locationId: office.id, priority: "discretionary", trait: "compassion" },
+    { id: "survey", activity: "Scout the estuary", locationId: habitat.id, priority: "discretionary", trait: "openness" }
+  ];
+  world.humanRoutines.setProfile(caretaker.id, "caretaker", { compassion: 80, openness: 20 });
+  world.humanRoutines.setProfile(other.id, "volunteer", { compassion: 20, openness: 80 });
+  for (const id of [caretaker.id, other.id]) world.humanRoutines.scheduleDecision(id, TIME.HOUR, options);
+
+  const restored = SimulationCoordinator.fromSnapshot(JSON.parse(world.toJSON()));
+  const result = restored.advanceTo(TIME.HOUR);
+  assert.deepEqual(result.processed.map(record => record.result), [
+    { status: "selected", optionId: "care", activity: "Help with animal care", locationId: office.id,
+      priority: "discretionary", trait: "compassion", traitScore: 80 },
+    { status: "selected", optionId: "survey", activity: "Scout the estuary", locationId: habitat.id,
+      priority: "discretionary", trait: "openness", traitScore: 80 }
+  ]);
+  assert.equal(restored.world.entities.get(caretaker.id)?.locationId, office.id);
+  assert.equal(restored.world.entities.get(other.id)?.locationId, habitat.id);
+  assert.equal(restored.world.random.getDrawCount(), 0);
+  simulation.advanceTo(TIME.HOUR);
+  assert.deepEqual(restored.checkpoint(), simulation.checkpoint());
+  const completed = SimulationCoordinator.fromSnapshot(JSON.parse(restored.world.toJSON()));
+  assert.equal(completed.advanceTo(TIME.HOUR).processed.length, 0);
+});
+
+test("role, location and deadline filter options before ranking feasible choices", () => {
+  const profile = createNpcProfile("caretaker", { openness: 95, compassion: 25 });
+  const base = { activity: "Check the habitat", locationId: "habitat", priority: "commitment", trait: "compassion" } as const;
+  const options: ActivityOption[] = [
+    { ...base, id: "wrong-role", roles: ["reviewer"] },
+    { ...base, id: "closed", locationId: "closed" },
+    { ...base, id: "expired", deadline: 29 },
+    { ...base, id: "discretionary", priority: "discretionary", trait: "openness" },
+    { ...base, id: "later", deadline: 80, trait: "openness" },
+    { ...base, id: "early-flexible", deadline: 40, trait: "openness" },
+    { ...base, id: "early-fixed", deadline: 40, reschedulable: false },
+    { ...base, id: "continue", deadline: 40, reschedulable: false, continuing: true }
+  ];
+  assert.equal(chooseActivity(options, profile, 30, id => id !== "closed")?.id, "continue");
+});
+
+test("urgent care blocks a simultaneous personality decision", () => {
+  const { world, simulation, caretaker, office, habitat } = setup();
+  const decision = world.humanRoutines.scheduleDecision(caretaker.id, TIME.HOUR, [{
+    id: "survey", activity: "Scout the estuary", locationId: habitat.id, priority: "commitment", trait: "openness"
+  }]);
+  world.humanRoutines.scheduleUrgentCare(caretaker.id, {
+    dueAt: TIME.HOUR, durationSeconds: TIME.HOUR, locationId: office.id, activity: "Provide urgent care"
+  });
+  const result = simulation.advanceTo(TIME.HOUR).processed.find(record => record.event.id === decision.id);
+  assert.equal(result?.outcome, "skipped");
+  assert.match(result.reason ?? "", /urgent care/);
+  assert.equal(world.entities.get(caretaker.id)?.locationId, office.id);
+});
+
+test("a decision with no feasible choices records the result and keeps the NPC in place", () => {
+  const { world, simulation, caretaker, office, habitat, player } = setup();
+  assert.throws(() => world.humanRoutines.setProfile(player.id, "caretaker"), /active human NPC/);
+  assert.throws(() => world.humanRoutines.setProfile(caretaker.id, "caretaker", { openness: 101 }), /invalid personality/i);
+  world.humanRoutines.scheduleDecision(caretaker.id, TIME.HOUR, [{
+    id: "survey", activity: "Scout the estuary", locationId: habitat.id, priority: "routine", trait: "openness"
+  }]);
+  world.entities.setStatus(habitat.id, EntityStatus.INACTIVE, world.getTime());
+  const [record] = simulation.advanceTo(TIME.HOUR).processed;
+  assert.deepEqual(record?.result, { status: "no_feasible_activity" });
+  assert.equal(world.entities.get(caretaker.id)?.locationId, office.id);
 });

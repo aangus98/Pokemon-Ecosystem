@@ -1,10 +1,14 @@
 import { TIME } from "../engine/clock.js";
-import type { WorldEvent } from "../engine/events.js";
+import type { JsonValue, WorldEvent } from "../engine/events.js";
 import { EntityStatus, EntityType } from "../engine/types.js";
-import type { EntityId, LocationId, SimulationTime } from "../engine/types.js";
+import type { EntityId, LocationId, NpcProfile, Personality, SimulationTime } from "../engine/types.js";
 import { canReachTime } from "../engine/validation.js";
 import type { WorldState } from "../saves/worldstate.js";
 
+import { chooseActivity, createNpcProfile, defaultNpcProfile, validateOptions } from "./behavior.js";
+import type { ActivityOption } from "./behavior.js";
+
+const DECISION_EVENT = "human.activity-decision";
 const ROUTINE_EVENT = "human.daily-routine";
 const URGENT_CARE_START = "human.urgent-care-start";
 const URGENT_CARE_END = "human.urgent-care-end";
@@ -33,6 +37,10 @@ type RoutineWorld = Pick<WorldState, "entities" | "events" | "getTime" | "getCur
 
 export class HumanRoutines {
   constructor(private readonly world: RoutineWorld) {
+    world.events.registerHandler(DECISION_EVENT, {
+      condition: event => this.checkNpcAvailability(event.entityIds[0]),
+      execute: (event, reportResult) => reportResult(this.resolveDecision(event))
+    });
     world.events.registerHandler(ROUTINE_EVENT, {
       condition: event => this.checkAvailability(event),
       execute: event => this.moveNpc(event)
@@ -43,6 +51,34 @@ export class HumanRoutines {
     });
     // A pending end event marks the care assignment as active in the save.
     world.events.registerHandler(URGENT_CARE_END, { execute: () => {} });
+  }
+
+  setProfile(npcId: EntityId, role: string, traits: Partial<Personality> = {}): NpcProfile {
+    if (!this.isActiveNpc(npcId)) throw new Error("Profiles require an active human NPC.");
+    const npcProfile = createNpcProfile(role, traits);
+    this.world.entities.update(npcId, { npcProfile }, this.world.getTime());
+    return npcProfile;
+  }
+
+  scheduleDecision(npcId: EntityId, dueAt: SimulationTime, options: readonly ActivityOption[]): WorldEvent {
+    if (!this.isActiveNpc(npcId)) throw new Error("Activity decisions require an active human NPC.");
+    if (!canReachTime(this.world, dueAt)) throw new Error("Invalid NPC decision time.");
+    validateOptions(options, dueAt);
+    return this.world.events.schedule({
+      type: DECISION_EVENT,
+      kind: "scheduled",
+      dueAt,
+      // Care and scheduled arrivals run before an NPC considers new options.
+      priority: 0,
+      entityIds: [npcId],
+      payload: options.map(({ id, activity, locationId, priority, trait, deadline, reschedulable, continuing, roles }) => ({
+        id, activity, locationId, priority, trait,
+        deadline: deadline ?? null,
+        reschedulable: reschedulable ?? true,
+        continuing: continuing ?? false,
+        roles: roles ? [...roles] : null
+      }))
+    });
   }
 
   scheduleUrgentCare(npcId: EntityId, task: UrgentCareTask): WorldEvent {
@@ -142,14 +178,49 @@ export class HumanRoutines {
     );
   }
 
-  private checkAvailability(event: WorldEvent): true | string {
-    const [npcId, locationId] = event.entityIds;
+  private checkNpcAvailability(npcId: EntityId | undefined): true | string {
     if (!npcId || !this.isActiveNpc(npcId)) return "NPC is unavailable.";
     if (this.findActiveCare(npcId, this.world.events.getPending())) {
       return "NPC is attending to urgent care.";
     }
+    return true;
+  }
+
+  private checkAvailability(event: WorldEvent): true | string {
+    const [npcId, locationId] = event.entityIds;
+    const available = this.checkNpcAvailability(npcId);
+    if (available !== true) return available;
     if (!locationId || !this.isOpenLocation(locationId)) return "Destination is unavailable.";
     return true;
+  }
+
+  private resolveDecision(event: WorldEvent): JsonValue {
+    const npcId = event.entityIds[0];
+    if (!npcId || !Array.isArray(event.payload)) throw new Error("Invalid saved NPC decision.");
+
+    const options = event.payload.map(value => {
+      if (!value || typeof value !== "object" || Array.isArray(value)) {
+        throw new Error("Invalid saved NPC activity option.");
+      }
+      return { ...value, deadline: value.deadline ?? undefined, roles: value.roles ?? undefined } as unknown as ActivityOption;
+    });
+    validateOptions(options, event.dueAt);
+    const npc = this.world.entities.get(npcId);
+    const profile = npc?.npcProfile ?? defaultNpcProfile;
+    const now = this.world.getTime();
+    const choice = chooseActivity(options, profile, now, id => this.isOpenLocation(id));
+    if (!choice) return { status: "no_feasible_activity" };
+
+    if (npc?.locationId !== choice.locationId) this.world.entities.move(npcId, choice.locationId, now);
+    return {
+      status: "selected",
+      optionId: choice.id,
+      activity: choice.activity,
+      locationId: choice.locationId,
+      priority: choice.priority,
+      trait: choice.trait,
+      traitScore: profile.personality[choice.trait]
+    };
   }
 
   private startUrgentCare(event: WorldEvent): void {

@@ -13,6 +13,7 @@ import {
 } from "./engine/types.js";
 
 import { RandomEngine } from "./engine/random.js";
+import type { ActivityOption } from "./systems/behavior.js";
 
 console.log("================================");
 console.log("Pokemon Ecosystem");
@@ -221,6 +222,33 @@ for (const event of noonEvents.processed.filter(record => record.outcome === "sk
 careSimulation.advanceTo(toSeconds(9, "hours"));
 const afterCare = careSimulation.world.humanRoutines.getStatus(caretaker.id);
 console.log(`15:00 — ${afterCare.lastActivity?.activity}`);
+
+console.log("\n--- NPC Personality and Judgment ---");
+const decisionSimulation = SimulationCoordinator.fromSnapshot(snapshot);
+const decisionWorld = decisionSimulation.world;
+const volunteer = decisionWorld.entities.create({
+  name: "Field volunteer",
+  type: EntityType.HUMAN,
+  locationId: surveyOffice.id,
+  currentTime: decisionWorld.getTime()
+});
+decisionWorld.humanRoutines.setProfile(caretaker.id, "caretaker", { compassion: 85, openness: 35 });
+decisionWorld.humanRoutines.setProfile(volunteer.id, "volunteer", { compassion: 35, openness: 85 });
+const options: ActivityOption[] = [
+  { id: "help", activity: "Help with animal care", locationId: surveyOffice.id, priority: "discretionary", trait: "compassion" },
+  { id: "survey", activity: "Scout the estuary", locationId: estuary.id, priority: "discretionary", trait: "openness" }
+];
+const decisionTime = toSeconds(2, "hours");
+for (const npcId of [caretaker.id, volunteer.id]) {
+  decisionWorld.humanRoutines.scheduleDecision(npcId, decisionTime, options);
+}
+for (const record of decisionSimulation.advanceTo(decisionTime).processed) {
+  const result = record.result;
+  if (result && typeof result === "object" && !Array.isArray(result) && result.status === "selected") {
+    const npc = decisionWorld.entities.get(record.event.entityIds[0]!);
+    console.log(`${npc?.name}: ${result.activity}`);
+  }
+}
 
 // ==========================================
 // Entity Validation Tests

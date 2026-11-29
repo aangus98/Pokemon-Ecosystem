@@ -52,6 +52,7 @@ export interface BaseEntity {
   updatedAt: SimulationTime;
 
   simulationTier: SimulationTier;
+  npcProfile?: NpcProfile;
 }
 
 // Shared biological condition
@@ -86,6 +87,11 @@ export interface Personality {
   compassion: number;
   integrity: number;
   patience: number;
+}
+
+export interface NpcProfile {
+  role: string;
+  personality: Personality;
 }
 
 // Learned abilities
