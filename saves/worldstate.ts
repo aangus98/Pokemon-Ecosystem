@@ -8,6 +8,8 @@ import { randomUUID } from "node:crypto";
 
 import { HumanRoutines } from "../systems/human.js";
 import { KnowledgeSystem } from "../systems/knowledge.js";
+import { RelationshipSystem } from "../systems/relationships.js";
+import type { RelationshipSnapshot } from "../systems/relationships.js";
 
 import { ActionEngine } from "../engine/actions.js";
 import type { ActionSnapshot } from "../engine/actions.js";
@@ -85,6 +87,7 @@ export interface WorldSnapshot {
   random: RandomSnapshot;
   events: EventSnapshot;
   actions?: ActionSnapshot;
+  relationships?: RelationshipSnapshot;
 }
 
 // ==========================================
@@ -99,6 +102,7 @@ export interface CreateWorldOptions {
   randomSnapshot?: RandomSnapshot;
   eventSnapshot?: EventSnapshot;
   actionSnapshot?: ActionSnapshot;
+  relationshipSnapshot?: RelationshipSnapshot;
 }
 
 // ==========================================
@@ -134,6 +138,7 @@ export class WorldState {
   public readonly actions: ActionEngine;
   public readonly humanRoutines: HumanRoutines;
   public readonly knowledge: KnowledgeSystem;
+  public readonly relationships: RelationshipSystem;
 
   constructor(options: CreateWorldOptions) {
 
@@ -176,6 +181,7 @@ export class WorldState {
     this.actions = new ActionEngine(this, options.actionSnapshot);
     this.humanRoutines = new HumanRoutines(this);
     this.knowledge = new KnowledgeSystem(this);
+    this.relationships = new RelationshipSystem(this, options.relationshipSnapshot);
   }
 
   // ========================================
@@ -288,7 +294,8 @@ export class WorldState {
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
-      actions: this.actions.exportSnapshot()
+      actions: this.actions.exportSnapshot(),
+      relationships: this.relationships.exportSnapshot()
     };
   }
 
@@ -322,7 +329,8 @@ export class WorldState {
 
       randomSnapshot: snapshot.random,
       eventSnapshot: snapshot.events,
-      actionSnapshot: snapshot.actions
+      actionSnapshot: snapshot.actions,
+      relationshipSnapshot: snapshot.relationships
     });
 
     world.metadata = structuredClone(
