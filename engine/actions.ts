@@ -1,7 +1,10 @@
+import { TIME } from "./clock.js";
 import type { EntityRegistry } from "./entities.js";
 import type { EventEngine, WorldEvent } from "./events.js";
 import type { DiceResult, RandomEngine } from "./random.js";
 import type { EntityId, HumanAttributes, LocationId, SimulationTime } from "./types.js";
+import type { EcologySystem, TidePhase } from "../systems/ecology.js";
+import type { WildlifeEvidence, WildlifeSystem } from "../systems/pokemon.js";
 import {
   canReachTime, checkModifier, getActionBlocker, validateActionRequest, validateActionSnapshot
 } from "./validation.js";
@@ -24,7 +27,20 @@ interface ActionOptions {
 // feasibility beyond entity state, and any consequential check and stakes.
 export type ActionRequest =
   | (ActionOptions & { kind: "wait" })
+  | (ActionOptions & { kind: "survey" })
   | (ActionOptions & { kind: "move"; destinationId: LocationId; check?: ActionCheck });
+
+export type SurveyInterval = { startedAt: SimulationTime; endedAt: SimulationTime } & (
+  | { status: "completed"; tide: TidePhase | null; evidence: WildlifeEvidence[] }
+  | { status: "interrupted"; reason: string; eventId?: string }
+);
+
+export interface SurveyNotes {
+  actionId: string;
+  habitatId: LocationId;
+  status: ActionRecord["status"] | "pending";
+  intervals: SurveyInterval[];
+}
 
 export interface PendingAction {
   id: string;
@@ -32,6 +48,7 @@ export interface PendingAction {
   originId: LocationId | null;
   startedAt: SimulationTime;
   dueAt: SimulationTime;
+  surveyIntervals?: SurveyInterval[];
 }
 
 export interface ActionRecord {
@@ -60,6 +77,8 @@ interface ActionContext {
   entities: EntityRegistry;
   events: EventEngine;
   random: RandomEngine;
+  ecology: EcologySystem;
+  wildlife: WildlifeSystem;
   getTime(): SimulationTime;
   getCurrentDate?(): Date;
 }
@@ -100,6 +119,7 @@ export class ActionEngine {
       dueAt
     };
 
+    if (action.request.kind === "survey") action.surveyIntervals = [];
     this.nextSequence++;
     this.pending = action;
     return structuredClone(action);
@@ -119,31 +139,51 @@ export class ActionEngine {
         return this.finish(action, "blocked", "The action completion time is no longer reachable.");
       }
 
-      const events = this.context.events.processUntil(action.dueAt, {
-        interruptForPlayer: true,
-        stopAfterEvent: () => {
-          blocker = getActionBlocker(action.request, this.context, action.originId)?.message ?? null;
-          return blocker !== null;
+      do {
+        const intervalStart = this.surveyIntervalStart(action);
+        const target = action.surveyIntervals
+          ? Math.min(intervalStart + TIME.QUARTER_HOUR, action.dueAt)
+          : action.dueAt;
+        if (target < this.context.getTime()) {
+          return this.finish(action, "blocked", "Time advanced past the observation interval.");
         }
-      });
-      if (events.interruptedBy) {
-        return {
-          action: structuredClone(action),
-          status: "interrupted",
-          event: events.interruptedBy,
-          elapsedSeconds: events.reachedTime - action.startedAt
-        };
-      }
-      const failedEvent = events.processed.at(-1);
-      if (failedEvent?.outcome === "failed") {
-        return this.finish(
-          action, "blocked", `Event ${failedEvent.event.id} failed: ${failedEvent.reason}`
-        );
-      }
-      if (blocker) return this.finish(action, "blocked", blocker);
+        const events = this.context.events.processUntil(target, {
+          interruptForPlayer: true,
+          stopAfterEvent: () => {
+            blocker = getActionBlocker(action.request, this.context, action.originId)?.message ?? null;
+            return blocker !== null;
+          }
+        });
+        if (events.interruptedBy) {
+          this.interruptSurvey(action, `Paused for ${events.interruptedBy.type}.`, events.interruptedBy.id);
+          return {
+            action: structuredClone(action),
+            status: "interrupted",
+            event: events.interruptedBy,
+            elapsedSeconds: events.reachedTime - action.startedAt
+          };
+        }
+
+        const failedEvent = events.processed.at(-1);
+        if (failedEvent?.outcome === "failed") {
+          return this.finish(
+            action, "blocked", `Event ${failedEvent.event.id} failed: ${failedEvent.reason}`
+          );
+        }
+        if (blocker) return this.finish(action, "blocked", blocker);
+        if (action.surveyIntervals && action.originId !== null && target > intervalStart) {
+          action.surveyIntervals.push({
+            status: "completed",
+            startedAt: intervalStart,
+            endedAt: target,
+            tide: this.context.ecology.getFieldGuide(action.originId)?.tide ?? null,
+            evidence: this.context.wildlife.observeHabitat(action.originId)
+          });
+        }
+      } while (this.context.getTime() < action.dueAt);
 
       const request = action.request;
-      if (request.kind === "wait") return this.finish(action, "succeeded");
+      if (request.kind !== "move") return this.finish(action, "succeeded");
 
       const check = request.check;
       const roll = check ? this.context.random.dice(1, 20, checkModifier(check)) : null;
@@ -178,6 +218,19 @@ export class ActionEngine {
     return structuredClone(this.pending);
   }
 
+  getSurveyNotes(observerId: EntityId): SurveyNotes[] {
+    const notes: SurveyNotes[] = [];
+    function add(action: PendingAction, status: SurveyNotes["status"]): void {
+      if (action.request.actorId === observerId && action.surveyIntervals && action.originId !== null) {
+        notes.push({ actionId: action.id, habitatId: action.originId, status, intervals: action.surveyIntervals });
+      }
+    }
+
+    for (const record of this.history.values()) add(record.action, record.status);
+    if (this.pending) add(this.pending, "pending");
+    return structuredClone(notes);
+  }
+
   exportSnapshot(): ActionSnapshot {
     return structuredClone({
       nextSequence: this.nextSequence,
@@ -191,12 +244,32 @@ export class ActionEngine {
     return this.pending;
   }
 
+  private surveyIntervalStart(action: PendingAction): SimulationTime {
+    return action.surveyIntervals?.at(-1)?.endedAt ?? action.startedAt;
+  }
+
+  private interruptSurvey(action: PendingAction, reason: string, eventId?: string): void {
+    if (!action.surveyIntervals) return;
+    const prior = action.surveyIntervals.at(-1);
+    if (eventId !== undefined && prior?.status === "interrupted" && prior.eventId === eventId) return;
+
+    const startedAt = this.surveyIntervalStart(action);
+    const endedAt = this.context.getTime();
+    if (eventId === undefined && endedAt === startedAt && prior) return;
+    action.surveyIntervals.push({
+      status: "interrupted", startedAt, endedAt, reason, ...(eventId === undefined ? {} : { eventId })
+    });
+  }
+
   private finish(
     action: PendingAction,
     status: ActionRecord["status"],
     reason: string | null = null,
     roll: DiceResult | null = null
   ): ActionRecord {
+    if (status === "blocked" || status === "cancelled") {
+      this.interruptSurvey(action, reason ?? "Survey ended early.");
+    }
     const endedAt = this.context.getTime();
     const record = { action, status, endedAt, elapsedSeconds: endedAt - action.startedAt, reason, roll };
     this.history.set(action.id, record);

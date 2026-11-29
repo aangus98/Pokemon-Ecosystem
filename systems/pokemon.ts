@@ -29,6 +29,10 @@ type Activity =
 
 export type WildlifeBehavior = Activity & { at: SimulationTime; speciesId: string };
 
+export type WildlifeEvidence =
+  | { kind: "sighting"; speciesId: string; behavior: "foraging" | "resting" | "moving" }
+  | { kind: "sign"; speciesId: string; sign: "tracks" };
+
 export class WildlifeSystem {
   constructor(private readonly world: WorldState) {
     world.events.registerHandler(BEHAVIOR_EVENT, {
@@ -80,6 +84,46 @@ export class WildlifeSystem {
       entry => entry.outcome === "completed" && this.isBehaviorEvent(entry.event, pokemonId)
     );
     return record?.result as WildlifeBehavior | undefined;
+  }
+
+  observeHabitat(habitatId: LocationId): WildlifeEvidence[] {
+    const now = this.world.getTime();
+    const occupants = new Set(this.world.entities.getByLocation(habitatId)
+      .filter(entity => entity.type === EntityType.POKEMON && entity.status === EntityStatus.ACTIVE)
+      .map(entity => entity.id));
+    const seen = new Set<EntityId>();
+    const tracks = new Set<string>();
+    const evidence: WildlifeEvidence[] = [];
+
+    for (const record of this.world.events.getHistory().reverse()) {
+      if (record.event.type !== BEHAVIOR_EVENT || record.outcome !== "completed") continue;
+      const behavior = record.result as WildlifeBehavior | undefined;
+      const pokemonId = record.event.entityIds[0];
+      if (!behavior || pokemonId === undefined || behavior.at > now) continue;
+
+      if (
+        behavior.kind === "moving" && behavior.fromLocationId === habitatId &&
+        now - behavior.at < TIME.HOUR
+      ) {
+        tracks.add(behavior.speciesId);
+      }
+
+      if (seen.has(pokemonId)) continue;
+      seen.add(pokemonId);
+      if (!occupants.has(pokemonId) || behavior.locationId !== habitatId) continue;
+
+      // Cover hides resting wildlife. A movement check shows an arrival only at that instant.
+      const kind = behavior.kind;
+      if (
+        kind === "foraging" ||
+        (kind === "moving" && behavior.at === now) ||
+        (kind === "resting" && behavior.cover.length === 0)
+      ) {
+        evidence.push({ kind: "sighting", speciesId: behavior.speciesId, behavior: kind });
+      }
+    }
+    for (const speciesId of tracks) evidence.push({ kind: "sign", speciesId, sign: "tracks" });
+    return evidence;
   }
 
   private scheduleCheck(

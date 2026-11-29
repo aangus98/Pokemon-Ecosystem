@@ -321,6 +321,7 @@ const wildKrabby = wildlifeWorld.entities.create({
 wildlifeWorld.wildlife.track(wildWooper.id, "wooper", [estuary.id, pond.id]);
 wildlifeWorld.wildlife.track(wildKrabby.id, "krabby", [estuary.id]);
 wildlifeWorld.wildlife.scheduleDisturbance(estuary.id, toSeconds(2, "hours"), toSeconds(1, "hours"));
+const wildlifeSnapshot = wildlifeSimulation.checkpoint();
 for (const elapsedHours of [1, 2, 3]) {
   wildlifeSimulation.advanceTo(toSeconds(elapsedHours, "hours"));
   for (const pokemon of [wildWooper, wildKrabby]) {
@@ -330,6 +331,39 @@ for (const elapsedHours of [1, 2, 3]) {
     const time = wildlifeWorld.getCurrentDate().toISOString().slice(11, 16);
     const direction = behavior.kind === "moving" ? "to" : "at";
     console.log(`${time} — ${pokemon.name}: ${behavior.kind} ${direction} ${site}.`);
+  }
+}
+
+console.log("\n--- Estuary Field Notes ---");
+const fieldSimulation = SimulationCoordinator.fromSnapshot(wildlifeSnapshot);
+const fieldWorld = fieldSimulation.world;
+const visit = { kind: "survey", actorId: player.id, durationSeconds: toSeconds(15, "minutes") };
+fieldSimulation.submitAction({
+  kind: "move", actorId: player.id, destinationId: estuary.id, durationSeconds: 0
+});
+fieldSimulation.submitAction(visit);
+fieldSimulation.advanceTo(toSeconds(2, "hours"));
+fieldSimulation.submitAction(visit);
+fieldSimulation.advanceTo(toSeconds(3, "hours"));
+fieldWorld.events.schedule({
+  kind: "scheduled", type: "urgent-field-notice", dueAt: toSeconds(200, "minutes"),
+  priority: 3, requiresPlayer: true
+});
+fieldSimulation.submitAction({ ...visit, durationSeconds: toSeconds(30, "minutes") });
+const reloadedField = SimulationCoordinator.fromSnapshot(fieldSimulation.checkpoint());
+const fieldClock = new Date(reloadedField.world.getCurrentDate().getTime() - reloadedField.world.getTime() * 1000);
+for (const { intervals } of reloadedField.world.actions.getSurveyNotes(player.id)) {
+  for (const interval of intervals) {
+    const time = new Date(fieldClock.getTime() + interval.endedAt * 1000).toISOString().slice(11, 16);
+    if (interval.status === "interrupted") {
+      console.log(`${time} — Observation interrupted. ${interval.reason}`);
+      continue;
+    }
+    const findings = interval.evidence.map(evidence => {
+      const species = reloadedField.world.ecology.getSpeciesProfile(evidence.speciesId)?.name ?? evidence.speciesId;
+      return evidence.kind === "sighting" ? `${species} seen ${evidence.behavior}` : `${species} ${evidence.sign}`;
+    });
+    console.log(`${time} — ${findings.join(", ") || "No sightings or signs"} (${interval.tide} tide).`);
   }
 }
 
