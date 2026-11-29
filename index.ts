@@ -270,6 +270,26 @@ const restoredNotice = SimulationCoordinator.fromSnapshot(noticeSimulation.check
 restoredNotice.advanceTo(noticedAt + toSeconds(75, "minutes"));
 console.log(`10:15 — Player: ${restoredNotice.world.knowledge.getReports(player.id, surveyDelay.topic)[0]?.text}`);
 
+console.log("\n--- Relationships and Commitments ---");
+const agreementSimulation = SimulationCoordinator.fromSnapshot(snapshot);
+const agreementWorld = agreementSimulation.world;
+agreementWorld.entities.move(player.id, surveyOffice.id, agreementWorld.getTime());
+const promise = agreementWorld.relationships.makePromise(player.id, caretaker.id, {
+  scope: "companion care",
+  description: "Help the caretaker prepare the companion's meal",
+  locationId: surveyOffice.id,
+  deadline: toSeconds(2, "hours")
+});
+const missedSimulation = SimulationCoordinator.fromSnapshot(agreementSimulation.checkpoint());
+agreementSimulation.advanceTo(promise.deadline);
+agreementWorld.relationships.fulfillPromise(promise.id);
+missedSimulation.advanceTo(promise.deadline + 1);
+for (const outcomeWorld of [agreementWorld, missedSimulation.world]) {
+  const current = outcomeWorld.relationships.getPromise(promise.id);
+  const view = outcomeWorld.relationships.getRelationship(caretaker.id, player.id, promise.scope);
+  console.log(`Promise ${current?.status} — caretaker's view of the researcher for companion care: ${view.reliability}`);
+}
+
 // ==========================================
 // Entity Validation Tests
 // ==========================================
