@@ -6,6 +6,8 @@
 
 import { randomUUID } from "node:crypto";
 
+import { EconomySystem } from "../systems/economy.js";
+import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
 import { HumanRoutines } from "../systems/human.js";
 import { KnowledgeSystem } from "../systems/knowledge.js";
@@ -93,6 +95,7 @@ export interface WorldSnapshot {
   actions?: ActionSnapshot;
   relationships?: RelationshipSnapshot;
   routes?: TravelRoute[];
+  economy?: EconomySnapshot;
 }
 
 // ==========================================
@@ -146,6 +149,7 @@ export class WorldState {
   public readonly knowledge: KnowledgeSystem;
   public readonly relationships: RelationshipSystem;
   public readonly ecology: EcologySystem;
+  public readonly economy: EconomySystem;
   public readonly wildlife: WildlifeSystem;
 
   constructor(options: CreateWorldOptions) {
@@ -193,6 +197,7 @@ export class WorldState {
     this.ecology = new EcologySystem(this);
     this.wildlife = new WildlifeSystem(this);
     this.actions = new ActionEngine(this, options.actionSnapshot);
+    this.economy = new EconomySystem(this);
   }
 
   // ========================================
@@ -291,6 +296,7 @@ export class WorldState {
 
   exportSnapshot(): WorldSnapshot {
     const routes = this.routes.exportSnapshot();
+    const economy = this.economy.exportSnapshot();
 
     return {
       metadata: structuredClone(this.metadata),
@@ -304,6 +310,7 @@ export class WorldState {
 
       entities: this.entities.export(),
       ...(routes.length > 0 ? { routes } : {}),
+      ...(economy.wallets.length || economy.shops.length ? { economy } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -355,6 +362,8 @@ export class WorldState {
     for (const entity of snapshot.entities) {
       world.entities.register(entity);
     }
+
+    if (snapshot.economy !== undefined) world.economy.restore(snapshot.economy);
 
     if (snapshot.routes !== undefined) {
       if (!Array.isArray(snapshot.routes)) throw new Error("Invalid saved routes.");

@@ -427,6 +427,19 @@ for (let visit = 0; visit < 2; visit++) {
   console.log(`${regionalWorld.getCurrentDate().toISOString().slice(0, 10)} — ${location}: ${next.activity}.`);
 }
 
+console.log("\n--- Field Supplies ---");
+const shopWorld = SimulationCoordinator.fromSnapshot(snapshot).world;
+const generalStore = shopWorld.entities.create({
+  name: "General Store", type: EntityType.BUSINESS, locationId: settlement.id, currentTime: shopWorld.getTime()
+});
+const ration = shopWorld.entities.create({
+  name: "Companion ration", type: EntityType.ITEM, currentTime: shopWorld.getTime()
+});
+shopWorld.economy.openWallet(player.id, 60);
+shopWorld.economy.registerShop(generalStore.id, [{ itemId: ration.id, quantity: 5, unitPrice: 8 }]);
+const purchase = shopWorld.economy.purchase(player.id, generalStore.id, ration.id, 2);
+console.log(`Bought ${purchase.quantity} rations for ${purchase.total} coins. Balance: ${purchase.balance}. Store stock: ${purchase.stockRemaining}.`);
+
 // ==========================================
 // Entity Validation Tests
 // ==========================================
