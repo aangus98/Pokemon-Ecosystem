@@ -153,7 +153,8 @@ export class EntityRegistry {
         "name" |
         "locationId" |
         "simulationTier" |
-        "status"
+        "status" |
+        "npcProfile"
       >
     >,
     currentTime: SimulationTime
@@ -209,6 +210,10 @@ export class EntityRegistry {
       updatedAt: currentTime
     };
 
+    if (changes.npcProfile !== undefined) {
+      if (entity.type !== EntityType.HUMAN) throw new Error("NPC profiles require a human entity.");
+      updated.npcProfile = structuredClone(changes.npcProfile);
+    }
     this.entities.set(id, updated);
 
     return structuredClone(updated);

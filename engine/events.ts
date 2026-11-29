@@ -34,6 +34,7 @@ export interface EventRecord {
   outcome: EventOutcome;
   processedAt: SimulationTime;
   reason: string | null;
+  result?: JsonValue;
 }
 export interface EventSnapshot {
   nextSequence: number;
@@ -48,7 +49,7 @@ export interface EventContext {
 export interface EventHandler {
   /** Return true to proceed, false to skip, or a string explaining the skip. */
   condition?: (event: WorldEvent) => boolean | string;
-  execute: (event: WorldEvent) => void;
+  execute: (event: WorldEvent, reportResult: (value: JsonValue) => void) => void;
 }
 export interface EventProcessingResult {
   processed: EventRecord[];
@@ -124,8 +125,11 @@ export class EventEngine {
     this.record(event, 'cancelled', 'Cancelled before processing.');
     return true;
   }
-  private record(event: WorldEvent, outcome: EventOutcome, reason: string | null): EventRecord {
-    const record = { event: structuredClone(event), outcome, processedAt: this.context.getTime(), reason };
+  private record(
+    event: WorldEvent, outcome: EventOutcome, reason: string | null, result?: JsonValue
+  ): EventRecord {
+    const record: EventRecord = { event: structuredClone(event), outcome, processedAt: this.context.getTime(), reason };
+    if (result !== undefined) record.result = result;
     this.history.push(record);
     return structuredClone(record);
   }
@@ -160,6 +164,7 @@ export class EventEngine {
         this.pending.delete(event.id);
         let outcome: EventOutcome = 'completed';
         let reason: string | null = null;
+        let result: JsonValue | undefined;
         try {
           if (event.kind === 'conditional' && !handler.condition) throw new Error('Conditional event requires a condition handler.');
           const condition = handler.condition ? handler.condition(structuredClone(event)) : true;
@@ -169,12 +174,12 @@ export class EventEngine {
           } else if (!this.context.random.chance(event.probability)) {
             outcome = 'skipped'; reason = 'Probability check failed.';
           } else {
-            handler.execute(structuredClone(event));
+            handler.execute(structuredClone(event), value => { result = structuredClone(value); });
           }
         } catch (error) {
           outcome = 'failed'; reason = error instanceof Error ? error.message : String(error);
         }
-        processed.push(this.record(event, outcome, reason));
+        processed.push(this.record(event, outcome, reason, outcome === 'completed' ? result : undefined));
         // Failed handlers halt advancement: they may have partially mutated world state.
         if (outcome === 'failed') return { processed, interruptedBy: null, reachedTime: this.context.getTime() };
         if (event.repeatEvery !== null) {
