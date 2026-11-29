@@ -70,6 +70,10 @@ function validate(event: WorldEvent): void {
 function compare(a: WorldEvent, b: WorldEvent): number {
   return a.dueAt - b.dueAt || b.priority - a.priority || a.sequence - b.sequence;
 }
+export function requiresPlayerDecision(event: WorldEvent): boolean {
+  return event.requiresPlayer && event.priority >= 3;
+}
+
 export class EventEngine {
   private pending = new Map<string, WorldEvent>();
   private history: EventRecord[] = [];
@@ -126,6 +130,7 @@ export class EventEngine {
   }
   processUntil(target: SimulationTime, options: {
     interruptForPlayer?: boolean;
+    acknowledgedEventId?: string;
     maxEvents?: number;
     stopAfterEvent?: () => boolean;
   } = {}): EventProcessingResult {
@@ -142,7 +147,10 @@ export class EventEngine {
         if (!event || event.dueAt > target) break;
         if (processed.length >= maxEvents) throw new Error('Event processing limit reached; resume from current state.');
         this.context.setTime(Math.max(this.context.getTime(), event.dueAt));
-        if (options.interruptForPlayer && event.requiresPlayer && event.priority >= 3) {
+        if (
+          options.interruptForPlayer && requiresPlayerDecision(event) &&
+          event.id !== options.acknowledgedEventId
+        ) {
           return { processed, interruptedBy: event, reachedTime: this.context.getTime() };
         }
         const handler = this.handlers.get(event.type);

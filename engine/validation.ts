@@ -1,0 +1,254 @@
+import type { ActionCheck, ActionRequest, ActionSnapshot, PendingAction } from "./actions.js";
+import type { EntityRegistry } from "./entities.js";
+import { EntityStatus, EntityType, SimulationTier } from "./types.js";
+import type { LocationId } from "./types.js";
+
+export interface ValidationIssue {
+  code: "invalid_action" | "invalid_duration" | "invalid_check" | "actor_unavailable" |
+    "actor_relocated" | "destination_unavailable" | "already_at_destination" |
+    "action_pending" | "invalid_world" | "invalid_entity" | "invalid_player";
+  message: string;
+}
+
+interface ActionValidationContext {
+  entities: EntityRegistry;
+  getTime(): number;
+  getCurrentDate?(): Date;
+}
+
+export type ActionValidationResult =
+  | { valid: true; request: ActionRequest; originId: LocationId | null }
+  | { valid: false; issue: ValidationIssue };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function isTime(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isPlace(type: EntityType): boolean {
+  return type === EntityType.LOCATION || type === EntityType.HABITAT;
+}
+
+const attributes = new Set(["strength", "dexterity", "constitution", "intelligence", "wisdom", "charisma"]);
+
+function parseCheck(value: unknown): ActionCheck {
+  if (
+    !isRecord(value) || !isText(value.attribute) || !attributes.has(value.attribute) ||
+    typeof value.attributeModifier !== "number" || !isRecord(value.skill) ||
+    !isText(value.skill.id) || !isTime(value.skill.rank) ||
+    !Array.isArray(value.circumstances) || !isTime(value.difficulty) || value.difficulty === 0 ||
+    !isRecord(value.stakes) || !isText(value.stakes.success) || !isText(value.stakes.failure)
+  ) {
+    throw new Error("Invalid action check or stakes.");
+  }
+  const circumstances = value.circumstances.map((entry: unknown) => {
+    if (!isRecord(entry) || !isText(entry.source) || typeof entry.modifier !== "number") {
+      throw new Error("Invalid circumstance modifier.");
+    }
+    return { source: entry.source.trim(), modifier: entry.modifier };
+  });
+  const check: ActionCheck = {
+    attribute: value.attribute as ActionCheck["attribute"],
+    attributeModifier: value.attributeModifier,
+    skill: { id: value.skill.id, rank: value.skill.rank },
+    circumstances,
+    difficulty: value.difficulty,
+    stakes: { success: value.stakes.success, failure: value.stakes.failure }
+  };
+  checkModifier(check);
+  return check;
+}
+
+export function checkModifier(check: ActionCheck): number {
+  const sources = new Set<string>();
+  let total = BigInt(0);
+
+  for (const modifier of [check.attributeModifier, check.skill.rank]) {
+    if (!Number.isSafeInteger(modifier)) throw new Error("Invalid action check modifier.");
+    total += BigInt(modifier);
+  }
+  for (const circumstance of check.circumstances) {
+    if (sources.has(circumstance.source) || !Number.isSafeInteger(circumstance.modifier)) {
+      throw new Error("Invalid or duplicate circumstance modifier.");
+    }
+    sources.add(circumstance.source);
+    total += BigInt(circumstance.modifier);
+  }
+
+  if (!Number.isSafeInteger(Number(total)) || !Number.isSafeInteger(Number(total + 20n))) {
+    throw new Error("Action check modifier is out of range.");
+  }
+  return Number(total);
+}
+
+function readAction(
+  value: unknown, now: number
+): { request: ActionRequest } | { issue: ValidationIssue } {
+  if (!isRecord(value) || !isText(value.actorId) || (value.kind !== "wait" && value.kind !== "move")) {
+    return { issue: { code: "invalid_action", message: "Unknown action kind or missing actor." } };
+  }
+  if (!isTime(value.durationSeconds) || !isTime(now + value.durationSeconds)) {
+    return { issue: { code: "invalid_duration", message: "Invalid action duration." } };
+  }
+
+  const common = { actorId: value.actorId, durationSeconds: value.durationSeconds };
+  if (value.kind === "wait") {
+    if (value.check !== undefined) {
+      return { issue: { code: "invalid_check", message: "Waiting does not use an action check." } };
+    }
+    return { request: { ...common, kind: "wait" } };
+  }
+  if (!isText(value.destinationId)) {
+    return { issue: { code: "destination_unavailable", message: "The destination is unavailable." } };
+  }
+
+  const request: ActionRequest = { ...common, kind: "move", destinationId: value.destinationId };
+  if (value.check !== undefined) {
+    try {
+      request.check = parseCheck(value.check);
+    } catch (error) {
+      return { issue: { code: "invalid_check", message: (error as Error).message } };
+    }
+  }
+  return { request };
+}
+
+export function getActionBlocker(
+  request: ActionRequest, context: ActionValidationContext, originId: LocationId | null
+): ValidationIssue | null {
+  const actor = context.entities.get(request.actorId);
+  if (
+    !actor || actor.status !== EntityStatus.ACTIVE ||
+    (actor.type !== EntityType.HUMAN && actor.type !== EntityType.POKEMON) ||
+    actor.updatedAt > context.getTime()
+  ) {
+    return { code: "actor_unavailable", message: "The actor is unavailable." };
+  }
+  if (actor.locationId !== originId) {
+    return { code: "actor_relocated", message: "The actor's location changed." };
+  }
+  if (request.kind === "move") {
+    const destination = context.entities.get(request.destinationId);
+    if (!destination || destination.status !== EntityStatus.ACTIVE || !isPlace(destination.type)) {
+      return { code: "destination_unavailable", message: "The destination is unavailable." };
+    }
+    if (destination.id === originId) {
+      return { code: "already_at_destination", message: "The actor is already at the destination." };
+    }
+  }
+  return null;
+}
+
+export function canReachTime(context: ActionValidationContext, time: number): boolean {
+  const now = context.getTime();
+  if (!isTime(time) || time < now) return false;
+
+  const currentDate = context.getCurrentDate?.();
+  return !currentDate || Number.isFinite(
+    new Date(currentDate.getTime() + (time - now) * 1000).getTime()
+  );
+}
+
+export function validateActionRequest(value: unknown, context: ActionValidationContext): ActionValidationResult {
+  const now = context.getTime();
+  const parsed = readAction(value, now);
+  if ("issue" in parsed) return { valid: false, issue: parsed.issue };
+
+  const { request } = parsed;
+  if (!canReachTime(context, now + request.durationSeconds)) {
+    return { valid: false, issue: { code: "invalid_duration", message: "Invalid action duration." } };
+  }
+  const originId = context.entities.get(request.actorId)?.locationId ?? null;
+  const issue = getActionBlocker(request, context, originId);
+  return issue ? { valid: false, issue } : { valid: true, request, originId };
+}
+
+export function validateActionSnapshot(snapshot: ActionSnapshot): void {
+  if (!isTime(snapshot.nextSequence) || snapshot.nextSequence === 0 || !Array.isArray(snapshot.history)) {
+    throw new Error("Invalid saved action sequence or history.");
+  }
+  const ids = new Set<string>();
+  function validate(action: PendingAction): void {
+    if (!action || typeof action.id !== "string") {
+      throw new Error("Invalid saved action identity.");
+    }
+    const sequence = Number(action.id.slice(7));
+    if (
+      !isTime(sequence) || sequence === 0 || action.id !== `action-${sequence}` ||
+      sequence >= snapshot.nextSequence || ids.has(action.id) ||
+      !isTime(action.startedAt) || !isTime(action.dueAt) ||
+      (action.originId !== null && !isText(action.originId))
+    ) {
+      throw new Error("Invalid saved action identity or timing.");
+    }
+    const parsed = readAction(action.request, action.startedAt);
+    if ("issue" in parsed || action.dueAt !== action.startedAt + parsed.request.durationSeconds) {
+      throw new Error("Invalid saved action request or duration.");
+    }
+    ids.add(action.id);
+  }
+
+  for (const record of snapshot.history) {
+    if (!record) throw new Error("Invalid saved action outcome.");
+    validate(record.action);
+    if (
+      !["succeeded", "failed", "blocked", "cancelled"].includes(record.status) ||
+      !isTime(record.endedAt) || record.endedAt < record.action.startedAt ||
+      record.elapsedSeconds !== record.endedAt - record.action.startedAt
+    ) {
+      throw new Error("Invalid saved action outcome.");
+    }
+  }
+  if (snapshot.pending !== null) validate(snapshot.pending);
+}
+
+interface WorldValidationContext extends ActionValidationContext {
+  getCurrentDate(): Date;
+  getTurn(): number;
+  getPlayerId(): string | null;
+}
+
+export function validateWorld(world: WorldValidationContext): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const now = world.getTime();
+  if (!isTime(now) || !isTime(world.getTurn()) || !Number.isFinite(world.getCurrentDate().getTime())) {
+    issues.push({ code: "invalid_world", message: "The world clock or turn is invalid." });
+  }
+
+  const entities = world.entities.getAll();
+  const byId = new Map(entities.map(entity => [entity.id, entity]));
+  const entityTypes = new Set(Object.values(EntityType));
+  const entityStatuses = new Set(Object.values(EntityStatus));
+  for (const entity of entities) {
+    if (
+      !isText(entity.id) || !isText(entity.name) ||
+      !entityTypes.has(entity.type) || !entityStatuses.has(entity.status) ||
+      !Number.isInteger(entity.simulationTier) ||
+      entity.simulationTier < SimulationTier.ACTIVE || entity.simulationTier > SimulationTier.GLOBAL ||
+      !isTime(entity.createdAt) || !isTime(entity.updatedAt) ||
+      entity.createdAt > entity.updatedAt || entity.updatedAt > now
+    ) {
+      issues.push({ code: "invalid_entity", message: `Entity ${entity.id} has invalid data or timestamps.` });
+    }
+    if (entity.locationId !== null) {
+      const location = byId.get(entity.locationId);
+      // Locations and habitats can be nested, but a location cannot contain itself.
+      if (!location || !isPlace(location.type) || location.id === entity.id) {
+        issues.push({ code: "invalid_entity", message: `Entity ${entity.id} has an invalid location.` });
+      }
+    }
+  }
+
+  const playerId = world.getPlayerId();
+  if (playerId !== null && byId.get(playerId)?.type !== EntityType.HUMAN) {
+    issues.push({ code: "invalid_player", message: "The player must reference a human entity." });
+  }
+  return issues;
+}
