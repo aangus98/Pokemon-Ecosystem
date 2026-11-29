@@ -46,7 +46,8 @@ export interface EventContext {
   random: RandomEngine;
 }
 export interface EventHandler {
-  condition?: (event: WorldEvent) => boolean;
+  /** Return true to proceed, false to skip, or a string explaining the skip. */
+  condition?: (event: WorldEvent) => boolean | string;
   execute: (event: WorldEvent) => void;
 }
 export interface EventProcessingResult {
@@ -161,8 +162,10 @@ export class EventEngine {
         let reason: string | null = null;
         try {
           if (event.kind === 'conditional' && !handler.condition) throw new Error('Conditional event requires a condition handler.');
-          if (handler.condition && !handler.condition(structuredClone(event))) {
-            outcome = 'skipped'; reason = 'Condition not met.';
+          const condition = handler.condition ? handler.condition(structuredClone(event)) : true;
+          if (condition !== true) {
+            outcome = 'skipped';
+            reason = typeof condition === 'string' ? condition : 'Condition not met.';
           } else if (!this.context.random.chance(event.probability)) {
             outcome = 'skipped'; reason = 'Probability check failed.';
           } else {

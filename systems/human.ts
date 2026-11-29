@@ -6,6 +6,15 @@ import { canReachTime } from "../engine/validation.js";
 import type { WorldState } from "../saves/worldstate.js";
 
 const ROUTINE_EVENT = "human.daily-routine";
+const URGENT_CARE_START = "human.urgent-care-start";
+const URGENT_CARE_END = "human.urgent-care-end";
+
+export interface UrgentCareTask {
+  dueAt: SimulationTime;
+  durationSeconds: number;
+  locationId: LocationId;
+  activity: string;
+}
 
 export interface DailyRoutineSlot {
   /** Seconds after midnight on the world calendar. */
@@ -25,20 +34,37 @@ type RoutineWorld = Pick<WorldState, "entities" | "events" | "getTime" | "getCur
 export class HumanRoutines {
   constructor(private readonly world: RoutineWorld) {
     world.events.registerHandler(ROUTINE_EVENT, {
-      condition: event => {
-        const [npcId, locationId] = event.entityIds;
-        return npcId !== undefined && locationId !== undefined &&
-          this.isActiveNpc(npcId) && this.isOpenLocation(locationId);
-      },
-      execute: event => {
-        const [npcId, locationId] = event.entityIds;
-        if (npcId === undefined || locationId === undefined) {
-          throw new Error("Routine event is missing its NPC or destination.");
-        }
-        if (world.entities.get(npcId)?.locationId !== locationId) {
-          world.entities.move(npcId, locationId, world.getTime());
-        }
-      }
+      condition: event => this.checkAvailability(event),
+      execute: event => this.moveNpc(event)
+    });
+    world.events.registerHandler(URGENT_CARE_START, {
+      condition: event => this.checkAvailability(event),
+      execute: event => this.startUrgentCare(event)
+    });
+    // A pending end event marks the care assignment as active in the save.
+    world.events.registerHandler(URGENT_CARE_END, { execute: () => {} });
+  }
+
+  scheduleUrgentCare(npcId: EntityId, task: UrgentCareTask): WorldEvent {
+    if (!this.isActiveNpc(npcId)) throw new Error("Urgent care requires an active human NPC.");
+    if (!this.isOpenLocation(task.locationId)) throw new Error("Urgent care destination is unavailable.");
+    if (
+      !Number.isSafeInteger(task.durationSeconds) || task.durationSeconds <= 0 ||
+      !canReachTime(this.world, task.dueAt) ||
+      !canReachTime(this.world, task.dueAt + task.durationSeconds)
+    ) {
+      throw new Error("Invalid urgent care time or duration.");
+    }
+    const activity = task.activity.trim();
+    if (!activity) throw new Error("Urgent care activity cannot be empty.");
+
+    return this.world.events.schedule({
+      type: URGENT_CARE_START,
+      kind: "scheduled",
+      dueAt: task.dueAt,
+      priority: 2,
+      entityIds: [npcId, task.locationId],
+      payload: { activity, durationSeconds: task.durationSeconds }
     });
   }
 
@@ -90,6 +116,7 @@ export class HumanRoutines {
     locationId: LocationId | null;
     lastActivity: RoutineOccurrence | null;
     nextActivity: RoutineOccurrence | null;
+    urgentCare: { activity: string; locationId: LocationId; endsAt: SimulationTime } | null;
   } {
     const npc = this.world.entities.get(npcId);
     if (!npc || npc.type !== EntityType.HUMAN) throw new Error("Unknown human entity.");
@@ -97,12 +124,62 @@ export class HumanRoutines {
     const last = this.world.events.getHistory().reverse().find(
       record => record.outcome === "completed" && this.belongsTo(record.event, npcId)
     );
-    const next = this.world.events.getPending().find(event => this.belongsTo(event, npcId));
+    const pending = this.world.events.getPending();
+    const next = pending.find(event => this.belongsTo(event, npcId));
+    const care = this.findActiveCare(npcId, pending);
+    const active = care ? this.occurrence(care, care.dueAt) : null;
     return {
       locationId: npc.locationId,
       lastActivity: last ? this.occurrence(last.event, last.processedAt) : null,
-      nextActivity: next ? this.occurrence(next, next.dueAt) : null
+      nextActivity: next ? this.occurrence(next, next.dueAt) : null,
+      urgentCare: active ? { activity: active.activity, locationId: active.locationId, endsAt: active.at } : null
     };
+  }
+
+  private findActiveCare(npcId: EntityId, pending: readonly WorldEvent[]): WorldEvent | undefined {
+    return pending.find(event =>
+      event.type === URGENT_CARE_END && event.entityIds[0] === npcId && event.dueAt > this.world.getTime()
+    );
+  }
+
+  private checkAvailability(event: WorldEvent): true | string {
+    const [npcId, locationId] = event.entityIds;
+    if (!npcId || !this.isActiveNpc(npcId)) return "NPC is unavailable.";
+    if (this.findActiveCare(npcId, this.world.events.getPending())) {
+      return "NPC is attending to urgent care.";
+    }
+    if (!locationId || !this.isOpenLocation(locationId)) return "Destination is unavailable.";
+    return true;
+  }
+
+  private startUrgentCare(event: WorldEvent): void {
+    const payload = event.payload;
+    if (
+      !payload || typeof payload !== "object" || Array.isArray(payload) ||
+      typeof payload.activity !== "string" || typeof payload.durationSeconds !== "number" ||
+      !Number.isSafeInteger(payload.durationSeconds) || payload.durationSeconds <= 0
+    ) {
+      throw new Error("Invalid urgent care event.");
+    }
+    const endsAt = this.world.getTime() + payload.durationSeconds;
+    if (!canReachTime(this.world, endsAt)) throw new Error("Urgent care end is outside the world calendar.");
+    this.world.events.schedule({
+      type: URGENT_CARE_END,
+      kind: "scheduled",
+      dueAt: endsAt,
+      priority: 2,
+      entityIds: event.entityIds,
+      payload: payload.activity
+    });
+    this.moveNpc(event);
+  }
+
+  private moveNpc(event: WorldEvent): void {
+    const [npcId, locationId] = event.entityIds;
+    if (!npcId || !locationId) throw new Error("Activity is missing its NPC or destination.");
+    if (this.world.entities.get(npcId)?.locationId !== locationId) {
+      this.world.entities.move(npcId, locationId, this.world.getTime());
+    }
   }
 
   private isActiveNpc(id: EntityId): boolean {
@@ -124,7 +201,7 @@ export class HumanRoutines {
   private occurrence(event: WorldEvent, at: SimulationTime): RoutineOccurrence {
     const locationId = event.entityIds[1];
     if (!locationId || typeof event.payload !== "string") {
-      throw new Error("Invalid daily routine event.");
+      throw new Error("Invalid NPC activity event.");
     }
     return { activity: event.payload, locationId, at };
   }

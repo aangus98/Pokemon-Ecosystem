@@ -204,6 +204,24 @@ for (const elapsedHours of [1, 6, 9]) {
 }
 
 
+console.log("\n--- Urgent Care Interrupts the Routine ---");
+const careSimulation = SimulationCoordinator.fromSnapshot(snapshot);
+careSimulation.world.humanRoutines.scheduleUrgentCare(caretaker.id, {
+  dueAt: toSeconds(5 * 60 + 45, "minutes"),
+  durationSeconds: toSeconds(75, "minutes"),
+  activity: "Care for an injured animal",
+  locationId: surveyOffice.id
+});
+const noonEvents = careSimulation.advanceTo(toSeconds(6, "hours"));
+const care = careSimulation.world.humanRoutines.getStatus(caretaker.id).urgentCare;
+console.log(`12:00 — ${care?.activity} at the survey office`);
+for (const event of noonEvents.processed.filter(record => record.outcome === "skipped")) {
+  console.log(`Missed: ${event.event.payload} (${event.reason})`);
+}
+careSimulation.advanceTo(toSeconds(9, "hours"));
+const afterCare = careSimulation.world.humanRoutines.getStatus(caretaker.id);
+console.log(`15:00 — ${afterCare.lastActivity?.activity}`);
+
 // ==========================================
 // Entity Validation Tests
 // ==========================================
