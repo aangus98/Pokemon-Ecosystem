@@ -21,6 +21,22 @@ You start at the general store with 12 coins, one ration, and a hungry, tired Tu
 
 Use `save` to write `expedition-save.json` and `load` to restore it. Both commands accept a custom filename. You can also start from a save with `npm run expedition -- expedition-save.json`.
 
+## Continue the field campaign
+
+The survey office board opens the post-storm follow-up at noon on May 30. Older expedition saves can continue into the campaign.
+
+| Command | What it does |
+| --- | --- |
+| `board`, `take-study` | Check the terms at the survey office and accept with Mara present. The follow-up pays 32 coins for comparable evidence, including an inconclusive result. |
+| `study`, `plan <hypothesis> \| <alternative>` | Review the plan, qualifying observations, deadline, and findings, or write two competing explanations. |
+| `survey 15`, `submit-study` | Survey the estuary for 15 minutes at the same station, UTC time, tide, and light on two different days. Try 06:00 UTC on May 31 and June 1. Bring the comparison to Mara at the office. A completed quiet interval counts. |
+| `extend` | Ask Mara in person for one extra day before the deadline. |
+| `track 15` | Ask Turtwig to search for older signs at your current habitat. A full search uses 15 energy. Practice on three different days improves detection. |
+| `permit`, `blind` | Ask Mara for an observation blind appointment. After keeping the study commitment, request independent access. |
+| `check-in`, `attend` | Arrange and attend a dated office check-in to rebuild reliability after missing a commitment. |
+
+The study records a comparison of visible foraging and calls out a season change between the selected observations. The findings stay available through `study` after payment or reload.
+
 ## Verify
 
 ```sh

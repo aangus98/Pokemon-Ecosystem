@@ -6,6 +6,11 @@ import { WorldState } from "../saves/worldstate.js";
 import type { WorldSnapshot } from "../saves/worldstate.js";
 import type { ResearchReview } from "../systems/research.js";
 
+import { FieldCampaign } from "./field-campaign.js";
+import type { FieldCampaignSnapshot } from "./field-campaign.js";
+
+export type ExpeditionSnapshot = WorldSnapshot & { fieldCampaign?: FieldCampaignSnapshot };
+
 const WORLD_NAME = "Saltmarsh Expedition";
 const START_DATE = "2027-05-30T08:00:00Z";
 const JOB_ID = "survey-office-parcel";
@@ -33,8 +38,9 @@ export class Expedition {
   readonly rationId: string;
   readonly shopId: string;
   readonly reviewerId: string;
+  readonly campaign: FieldCampaign;
 
-  private constructor(readonly simulation: SimulationCoordinator) {
+  private constructor(readonly simulation: SimulationCoordinator, campaign?: FieldCampaignSnapshot) {
     const world = this.world;
     const player = world.getPlayer();
     if (world.getMetadata().name !== WORLD_NAME || !player) throw new Error("This save is not a Saltmarsh Expedition.");
@@ -55,6 +61,13 @@ export class Expedition {
     this.reviewerId = find(REVIEWER, EntityType.HUMAN);
     this.rationId = find(RATION, EntityType.ITEM);
     this.companionId = find(COMPANION, EntityType.POKEMON);
+    this.campaign = new FieldCampaign(this, campaign);
+    if (!entities.some(entity => entity.name === "Wild Wingull" && entity.type === EntityType.POKEMON)) {
+      const wingull = world.entities.create({
+        name: "Wild Wingull", type: EntityType.POKEMON, currentTime: world.getTime(), locationId: this.stops.estuary
+      });
+      world.wildlife.track(wingull.id, "wingull", [this.stops.estuary]);
+    }
   }
 
   static start(): Expedition {
@@ -121,8 +134,16 @@ export class Expedition {
     return new Expedition(new SimulationCoordinator(world));
   }
 
-  static fromSnapshot(snapshot: WorldSnapshot): Expedition {
-    return new Expedition(SimulationCoordinator.fromSnapshot(snapshot));
+  static fromSnapshot(snapshot: ExpeditionSnapshot): Expedition {
+    return new Expedition(SimulationCoordinator.fromSnapshot(snapshot), snapshot.fieldCampaign);
+  }
+
+  checkpoint(): ExpeditionSnapshot {
+    const fieldCampaign = this.campaign.checkpoint();
+    return {
+      ...this.simulation.checkpoint(),
+      ...(Object.keys(fieldCampaign).length > 0 && { fieldCampaign })
+    };
   }
 
   get world(): WorldState {
@@ -157,8 +178,11 @@ export class Expedition {
     return this.simulation.travelTo(this.playerId, this.stops[stop]);
   }
 
-  survey(minutes: number) {
-    return this.simulation.submitAction({ kind: "survey", actorId: this.playerId, durationSeconds: minutes * TIME.MINUTE });
+  survey(minutes: number, withCompanion = false) {
+    return this.simulation.submitAction({
+      kind: "survey", actorId: this.playerId, durationSeconds: minutes * TIME.MINUTE,
+      ...(withCompanion && { trackerId: this.companionId })
+    });
   }
 
   submitReport(question: string, hypothesis: string): ResearchReview {

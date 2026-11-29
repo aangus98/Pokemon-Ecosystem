@@ -5,6 +5,7 @@ import type { EntityRegistry } from "./entities.js";
 import { EntityStatus, EntityType, SimulationTier } from "./types.js";
 import type { LocationId } from "./types.js";
 import { CARE_DURATION } from "../systems/companions.js";
+import type { WildlifeSystem } from "../systems/pokemon.js";
 import type { CompanionSystem } from "../systems/companions.js";
 import { hasHabitatProfile, isHabitatConditions } from "../systems/ecology.js";
 
@@ -19,6 +20,7 @@ interface ActionValidationContext {
   entities: EntityRegistry;
   companions?: CompanionSystem;
   routes?: RouteNetwork;
+  wildlife?: WildlifeSystem;
   getTime(): number;
   getCurrentDate?(): Date;
 }
@@ -119,7 +121,20 @@ function readAction(
     if (value.kind === "survey" && value.durationSeconds === 0) {
       return { issue: { code: "invalid_duration", message: "A survey needs a positive duration." } };
     }
-    return { request: { ...common, kind: value.kind } };
+    if (value.kind === "wait") return { request: { ...common, kind: "wait" } };
+    const { trackerId, station, supervisorId } = value;
+    if (
+      (trackerId !== undefined && !isText(trackerId)) ||
+      (station !== undefined && station !== "blind") ||
+      (supervisorId !== undefined && (!isText(supervisorId) || station !== "blind"))
+    ) return { issue: { code: "invalid_action", message: "Invalid survey assistance or station." } };
+    if (trackerId !== undefined && value.durationSeconds % TIME.QUARTER_HOUR !== 0) {
+      return { issue: { code: "invalid_duration", message: "Tracking uses complete 15-minute search intervals." } };
+    }
+    return { request: {
+      ...common, kind: "survey", ...(trackerId && { trackerId }), ...(station && { station }),
+      ...(supervisorId && { supervisorId })
+    } };
   }
   if (value.kind === "care") {
     const { task, companionId } = value;
@@ -182,6 +197,23 @@ export function getActionBlocker(
       !hasHabitatProfile(habitat.habitatProfileId)
     ) {
       return { code: "survey_site_unavailable", message: "A human observer must be at an open, profiled habitat." };
+    }
+    if (request.supervisorId) {
+      const supervisor = context.entities.get(request.supervisorId);
+      if (
+        supervisor?.type !== EntityType.HUMAN || supervisor.id === actor.id ||
+        supervisor.status !== EntityStatus.ACTIVE || supervisor.locationId !== originId ||
+        supervisor.updatedAt > context.getTime()
+      ) return { code: "survey_site_unavailable", message: "The survey supervisor must be present." };
+    }
+    if (request.trackerId) {
+      const reason = context.companions
+        ? context.companions.getTrackingBlocker(actor.id, request.trackerId)
+        : "Companion tracking is unavailable.";
+      if (reason) return { code: "care_unavailable", message: reason };
+      if (originId !== null && context.wildlife?.isDisturbed(originId)) {
+        return { code: "care_unavailable", message: "The companion withdraws from the disturbance." };
+      }
     }
   }
   if (request.kind === "move") {
@@ -248,7 +280,8 @@ function validateSurveyIntervals(action: PendingAction, lastPossibleEnd: number)
         !Array.isArray(interval.evidence) || !interval.evidence.every(entry =>
           entry && isText(entry.speciesId) && (
             (entry.kind === "sighting" && ["foraging", "resting", "moving"].includes(entry.behavior)) ||
-            (entry.kind === "sign" && entry.sign === "tracks")
+            (entry.kind === "sign" && entry.sign === "tracks" &&
+              (entry.detectedBy === undefined || entry.detectedBy === "companion"))
           )
         )
       ) {

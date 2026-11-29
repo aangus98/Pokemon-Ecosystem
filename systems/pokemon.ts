@@ -45,7 +45,7 @@ export type MonthlyPopulationReview = {
 
 export type WildlifeEvidence =
   | { kind: "sighting"; speciesId: string; behavior: "foraging" | "resting" | "moving" }
-  | { kind: "sign"; speciesId: string; sign: "tracks" };
+  | { kind: "sign"; speciesId: string; sign: "tracks"; detectedBy?: "companion" };
 
 export class WildlifeSystem {
   constructor(private readonly world: WorldState) {
@@ -170,13 +170,17 @@ export class WildlifeSystem {
     return undefined;
   }
 
-  observeHabitat(habitatId: LocationId): WildlifeEvidence[] {
+  isDisturbed(habitatId: LocationId): boolean {
+    return disturbedHabitats(this.world.events.getPending(), this.world.getTime()).has(habitatId);
+  }
+
+  observeHabitat(habitatId: LocationId, trackWindow: number = TIME.HOUR): WildlifeEvidence[] {
     const now = this.world.getTime();
     const occupants = new Set(this.world.entities.getByLocation(habitatId)
       .filter(entity => entity.type === EntityType.POKEMON && entity.status === EntityStatus.ACTIVE)
       .map(entity => entity.id));
     const seen = new Set<EntityId>();
-    const tracks = new Set<string>();
+    const tracks = new Map<string, number>();
     const evidence: WildlifeEvidence[] = [];
 
     for (const entry of this.world.events.getHistory().reverse().flatMap(readBehaviors)) {
@@ -185,9 +189,9 @@ export class WildlifeSystem {
 
       if (
         behavior.kind === "moving" && behavior.fromLocationId === habitatId &&
-        now - behavior.at < TIME.HOUR
+        now - behavior.at < trackWindow && !tracks.has(behavior.speciesId)
       ) {
-        tracks.add(behavior.speciesId);
+        tracks.set(behavior.speciesId, now - behavior.at);
       }
 
       if (seen.has(pokemonId)) continue;
@@ -204,7 +208,9 @@ export class WildlifeSystem {
         evidence.push({ kind: "sighting", speciesId: behavior.speciesId, behavior: kind });
       }
     }
-    for (const speciesId of tracks) evidence.push({ kind: "sign", speciesId, sign: "tracks" });
+    for (const [speciesId, age] of tracks) {
+      evidence.push({ kind: "sign", speciesId, sign: "tracks", ...(age >= TIME.HOUR && { detectedBy: "companion" }) });
+    }
     return evidence;
   }
 

@@ -18,6 +18,7 @@ interface PromiseIdentity extends PromiseTerms {
   makerId: EntityId;
   recipientId: EntityId;
   agreedAt: SimulationTime;
+  expiryEventId?: string;
 }
 
 export type PromiseRecord = PromiseIdentity & (
@@ -65,10 +66,11 @@ export class RelationshipSystem {
 
     world.events.registerHandler(PROMISE_EXPIRY, {
       execute: (event, reportResult) => {
-        const promise = this.promises.get(event.id);
-        if (!promise || promise.status !== "pending") throw new Error("Invalid pending promise.");
-        this.promises.set(event.id, { ...promise, status: "missed", resolvedAt: world.getTime() });
-        reportResult({ promiseId: event.id, status: "missed" });
+        const id = typeof event.payload === "string" ? event.payload : event.id;
+        const promise = this.promises.get(id);
+        if (!promise || promise.status !== "pending" || (promise.expiryEventId ?? promise.id) !== event.id) throw new Error("Invalid pending promise.");
+        this.promises.set(promise.id, { ...promise, status: "missed", resolvedAt: world.getTime() });
+        reportResult({ promiseId: promise.id, status: "missed" });
       }
     });
   }
@@ -100,6 +102,29 @@ export class RelationshipSystem {
     return structuredClone(promise);
   }
 
+  extendPromise(id: string, deadline: SimulationTime): PromiseRecord {
+    const promise = this.promises.get(id);
+    if (!promise || promise.status !== "pending" || this.world.getTime() > promise.deadline) {
+      throw new Error("Only a current promise can be extended.");
+    }
+    this.requireMeeting(promise.makerId, promise.recipientId);
+    if (deadline <= promise.deadline || !canReachTime(this.world, deadline + 1)) {
+      throw new Error("The extension needs a later deadline.");
+    }
+    const oldEventId = promise.expiryEventId ?? promise.id;
+    if (!this.world.events.getPending().some(event => event.id === oldEventId && event.type === PROMISE_EXPIRY)) {
+      throw new Error("The promise is missing its deadline event.");
+    }
+    const event = this.world.events.schedule({
+      type: PROMISE_EXPIRY, kind: "scheduled", dueAt: deadline + 1,
+      entityIds: [promise.makerId, promise.recipientId], payload: promise.id
+    });
+    this.world.events.cancel(oldEventId);
+    const extended = { ...promise, deadline, expiryEventId: event.id };
+    this.promises.set(id, extended);
+    return structuredClone(extended);
+  }
+
   fulfillPromise(id: string): PromiseRecord {
     const promise = this.promises.get(id);
     if (!promise) throw new Error("Unknown promise.");
@@ -111,7 +136,7 @@ export class RelationshipSystem {
     if (this.requireMeeting(promise.makerId, promise.recipientId) !== promise.locationId) {
       throw new Error("The participants must meet at the agreed location.");
     }
-    if (!this.world.events.cancel(id)) throw new Error("The promise is missing its deadline event.");
+    if (!this.world.events.cancel(promise.expiryEventId ?? id)) throw new Error("The promise is missing its deadline event.");
 
     const kept: PromiseRecord = { ...promise, status: "kept", resolvedAt: now };
     this.promises.set(id, kept);
