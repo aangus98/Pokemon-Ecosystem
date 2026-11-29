@@ -79,3 +79,45 @@ test("world validation rejects broken habitat profile links", () => {
   site.type = EntityType.LOCATION;
   assert.throws(() => SimulationCoordinator.fromSnapshot(snapshot), /invalid habitat profile/);
 });
+
+test("seasonal habitat conditions and activity hours change at UTC month boundaries", () => {
+  const { world, estuary, pond, simulation } = setup();
+  const before = simulation.checkpoint();
+  const guide = (date: string) => world.ecology.getFieldGuide(pond.id, new Date(date))!;
+  assert.equal(guide("2028-02-29T23:59:59Z").season, "winter");
+  assert.equal(guide("2028-03-01T00:00:00Z").season, "spring");
+  assert.equal(guide("2027-12-01T00:00:00Z").season, "winter");
+  assert.equal(guide("2027-01-01T00:00:00Z").season, "winter");
+
+  const spring = guide("2027-05-31T08:00:00Z");
+  const summer = guide("2027-06-01T08:00:00Z");
+  assert.deepEqual(spring.availableFood, ["aquatic larvae", "algae", "freshwater snails"]);
+  assert.deepEqual(summer.availableFood, ["algae"]);
+  assert.deepEqual(summer.habitat.cover, ["overhanging banks"]);
+  assert.equal(spring.species.find(entry => entry.profile.id === "poliwag")?.withinActiveHours, true);
+  assert.equal(summer.species.find(entry => entry.profile.id === "poliwag")?.withinActiveHours, false);
+  assert.equal(guide("2027-06-01T00:00:00Z").season, "summer");
+
+  const autumn = world.ecology.getFieldGuide(estuary.id, new Date("2027-09-01T12:00:00Z"))!;
+  assert.equal(autumn.season, "autumn");
+  assert.equal(autumn.tide, "low");
+  assert.deepEqual(autumn.habitat.tide?.foodByPhase.low, ["algae"]);
+  assert.deepEqual(autumn.availableFood, ["small fish", "aquatic larvae", "algae"]);
+  assert.deepEqual(simulation.checkpoint(), before);
+});
+
+test("lasting site changes apply over seasonal conditions after reload", () => {
+  const { world, pond, simulation } = setup();
+  world.ecology.scheduleHabitatChange(pond.id, 0, {
+    unavailableFood: ["freshwater snails", "algae"],
+    cover: []
+  });
+  simulation.advanceTo(0);
+  const restored = SimulationCoordinator.fromSnapshot(simulation.checkpoint());
+  const spring = restored.world.ecology.getFieldGuide(pond.id, new Date("2027-04-01T00:00:00Z"))!;
+  const summer = restored.world.ecology.getFieldGuide(pond.id, new Date("2027-06-01T00:00:00Z"))!;
+  assert.deepEqual(spring.availableFood, ["aquatic larvae"]);
+  assert.deepEqual(summer.availableFood, []);
+  assert.deepEqual(spring.habitat.cover, []);
+  assert.deepEqual(summer.habitat.cover, []);
+});

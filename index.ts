@@ -440,6 +440,13 @@ shopWorld.economy.registerShop(generalStore.id, [{ itemId: ration.id, quantity: 
 const purchase = shopWorld.economy.purchase(player.id, generalStore.id, ration.id, 2);
 console.log(`Bought ${purchase.quantity} rations for ${purchase.total} coins. Balance: ${purchase.balance}. Store stock: ${purchase.stockRemaining}.`);
 
+console.log("\n--- Seasonal Habitat Conditions ---");
+for (const date of ["2027-05-31T08:00:00Z", "2027-06-01T08:00:00Z"]) {
+  const guide = regionalWorld.ecology.getFieldGuide(pond.id, new Date(date));
+  if (!guide) throw new Error("The demo pond is missing its habitat profile.");
+  console.log(`${guide.season}: ${guide.availableFood.join(", ")}. Cover: ${guide.habitat.cover.join(", ")}.`);
+}
+
 // ==========================================
 // Entity Validation Tests
 // ==========================================
