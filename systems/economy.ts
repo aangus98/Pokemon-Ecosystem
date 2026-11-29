@@ -54,6 +54,16 @@ export class EconomySystem {
     return structuredClone(this.wallets.get(actorId) ?? { balance: 0, inventory: [] });
   }
 
+  credit(actorId: EntityId, amount: number): void {
+    const wallet = this.wallets.get(actorId);
+    const balance = (wallet?.balance ?? 0) + amount;
+    if (!Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(balance)) {
+      throw new Error("Invalid credit amount or wallet balance overflow.");
+    }
+    if (wallet) wallet.balance = balance;
+    else this.openWallet(actorId, balance);
+  }
+
   getStock(shopId: EntityId): ShopStock[] {
     return structuredClone(this.shops.get(shopId) ?? []);
   }

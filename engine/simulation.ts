@@ -1,4 +1,4 @@
-import type { ActionRecord, ActionResult } from "./actions.js";
+import type { ActionCheck, ActionRecord, ActionResult } from "./actions.js";
 import { requiresPlayerDecision } from "./events.js";
 import type { EventHandler, EventProcessingResult } from "./events.js";
 import type { EntityId, LocationId, SimulationTime } from "./types.js";
@@ -55,7 +55,7 @@ export class SimulationCoordinator {
     });
   }
 
-  travelTo(actorId: EntityId, destinationId: LocationId): SimulationActionResult {
+  travelTo(actorId: EntityId, destinationId: LocationId, check?: ActionCheck): SimulationActionResult {
     const actor = this.world.entities.get(actorId);
     const durationSeconds = actor?.locationId
       ? this.world.routes.getDuration(actor.locationId, destinationId)
@@ -66,7 +66,7 @@ export class SimulationCoordinator {
         issue: { code: "route_unavailable", message: "There is no direct route from the actor's current location." }
       };
     }
-    return this.submitAction({ kind: "move", actorId, destinationId, durationSeconds });
+    return this.submitAction({ kind: "move", actorId, destinationId, durationSeconds, check });
   }
 
   resumeAction(): ActionResult {
