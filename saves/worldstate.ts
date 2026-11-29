@@ -6,6 +6,9 @@
 
 import { randomUUID } from "node:crypto";
 
+import { ActionEngine } from "../engine/actions.js";
+import type { ActionSnapshot } from "../engine/actions.js";
+
 import { EventEngine } from "../engine/events.js";
 import type { EventSnapshot } from "../engine/events.js";
 
@@ -78,6 +81,7 @@ export interface WorldSnapshot {
   entities: BaseEntity[];
   random: RandomSnapshot;
   events: EventSnapshot;
+  actions?: ActionSnapshot;
 }
 
 // ==========================================
@@ -91,6 +95,7 @@ export interface CreateWorldOptions {
   seed?: number | string;
   randomSnapshot?: RandomSnapshot;
   eventSnapshot?: EventSnapshot;
+  actionSnapshot?: ActionSnapshot;
 }
 
 // ==========================================
@@ -123,6 +128,7 @@ export class WorldState {
 
   public readonly random: RandomEngine;
   public readonly events: EventEngine;
+  public readonly actions: ActionEngine;
 
   constructor(options: CreateWorldOptions) {
 
@@ -162,6 +168,7 @@ export class WorldState {
       ? RandomEngine.fromSnapshot(options.randomSnapshot)
       : new RandomEngine(options.seed);
     this.events = new EventEngine(this, options.eventSnapshot);
+    this.actions = new ActionEngine(this, options.actionSnapshot);
   }
 
   // ========================================
@@ -273,7 +280,8 @@ export class WorldState {
       entities: this.entities.export(),
 
       random: this.random.exportSnapshot(),
-      events: this.events.exportSnapshot()
+      events: this.events.exportSnapshot(),
+      actions: this.actions.exportSnapshot()
     };
   }
 
@@ -306,7 +314,8 @@ export class WorldState {
       configuration: snapshot.configuration,
 
       randomSnapshot: snapshot.random,
-      eventSnapshot: snapshot.events
+      eventSnapshot: snapshot.events,
+      actionSnapshot: snapshot.actions
     });
 
     world.metadata = structuredClone(
