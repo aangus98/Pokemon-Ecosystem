@@ -6,12 +6,22 @@ import type { WorldState } from "../saves/worldstate.js";
 
 const OBSERVATION = "knowledge.observation";
 const DELIVERY = "knowledge.notice-delivery";
+const ALERT = "knowledge.player-alert";
 
-type KnowledgeWorld = Pick<WorldState, "entities" | "events" | "getTime" | "getCurrentDate">;
+type KnowledgeWorld = Pick<WorldState, "entities" | "events" | "getTime" | "getCurrentDate" | "getPlayerId">;
 
 interface Claim {
   topic: string;
   text: string;
+}
+
+interface NoticeOptions {
+  interruptPlayer?: boolean;
+}
+
+interface ForwardedNotice extends NoticeOptions {
+  recipientId: EntityId;
+  travelSeconds: number;
 }
 
 interface Report extends Claim {
@@ -36,22 +46,51 @@ export class KnowledgeSystem {
         }
         return true;
       },
-      execute: () => {}
+      execute: event => {
+        const payload = event.payload;
+        if (!payload || typeof payload !== "object" || Array.isArray(payload) || payload.recipientId === undefined) return;
+        const [senderId] = event.entityIds;
+        const { recipientId, travelSeconds, topic, text, interruptPlayer } = payload;
+        if (
+          !senderId || typeof recipientId !== "string" || typeof travelSeconds !== "number" ||
+          typeof topic !== "string" || typeof text !== "string"
+        ) throw new Error("Invalid forwarded observation.");
+        if (this.activeHuman(recipientId) && canReachTime(world, world.getTime() + travelSeconds)) {
+          this.scheduleDelivery(senderId, recipientId, { topic, text }, event.id, world.getTime() + travelSeconds, {
+            interruptPlayer: interruptPlayer === true
+          });
+        }
+      }
     });
     world.events.registerHandler(DELIVERY, {
       condition: event => {
         const recipientId = event.entityIds[0];
         return recipientId && this.activeHuman(recipientId) ? true : "The recipient is unavailable.";
       },
-      execute: () => {}
+      execute: event => {
+        const recipient = event.entityIds[0];
+        const payload = event.payload;
+        if (
+          recipient && recipient === world.getPlayerId() &&
+          payload && typeof payload === "object" && !Array.isArray(payload) && payload.interruptPlayer === true
+        ) {
+          // Record delivery before the separate acknowledgment can pause advancement.
+          world.events.schedule({
+            type: ALERT, kind: "scheduled", dueAt: world.getTime(), priority: 3, requiresPlayer: true,
+            entityIds: [recipient], payload: { noticeId: event.id }
+          });
+        }
+      }
     });
+    world.events.registerHandler(ALERT, { execute: () => {} });
   }
 
   scheduleObservation(
     observerId: EntityId,
     locationId: LocationId,
     dueAt: SimulationTime,
-    claim: Claim
+    claim: Claim,
+    forward?: ForwardedNotice
   ): string {
     if (!this.activeHuman(observerId)) throw new Error("Observation requires an active human.");
     if (!this.isOpenLocation(locationId)) throw new Error("Observation site is unavailable.");
@@ -60,34 +99,55 @@ export class KnowledgeSystem {
     const text = claim.text.trim();
     if (!topic || !text) throw new Error("An observation needs a topic and text.");
 
+    if (forward) this.validateDelivery(observerId, forward.recipientId, dueAt, forward.travelSeconds);
     return this.world.events.schedule({
       type: OBSERVATION,
       kind: "scheduled",
       dueAt,
       priority: 0,
       entityIds: [observerId, locationId],
-      payload: { topic, text }
+      payload: {
+        topic, text, ...(forward && {
+          recipientId: forward.recipientId, travelSeconds: forward.travelSeconds,
+          ...(forward.interruptPlayer && { interruptPlayer: true })
+        })
+      }
     }).id;
   }
 
-  sendNotice(senderId: EntityId, recipientId: EntityId, reportId: string, travelSeconds: number): string {
+  sendNotice(
+    senderId: EntityId, recipientId: EntityId, reportId: string, travelSeconds: number, options: NoticeOptions = {}
+  ): string {
     if (!this.activeHuman(senderId)) throw new Error("The sender is unavailable.");
+    const dueAt = this.validateDelivery(senderId, recipientId, this.world.getTime(), travelSeconds);
+    const report = this.getReports(senderId).find(entry => entry.id === reportId);
+    if (!report) throw new Error("The sender has not learned that report.");
+    return this.scheduleDelivery(senderId, recipientId, report, report.id, dueAt, options);
+  }
+
+  private validateDelivery(senderId: EntityId, recipientId: EntityId, sentAt: SimulationTime, travelSeconds: number): number {
     if (!this.activeHuman(recipientId) || recipientId === senderId) {
       throw new Error("A notice needs a different active recipient.");
     }
-    const dueAt = this.world.getTime() + travelSeconds;
+    const dueAt = sentAt + travelSeconds;
     if (!Number.isSafeInteger(travelSeconds) || travelSeconds <= 0 || !canReachTime(this.world, dueAt)) {
       throw new Error("Invalid notice travel time.");
     }
-    const report = this.getReports(senderId).find(entry => entry.id === reportId);
-    if (!report) throw new Error("The sender has not learned that report.");
+    return dueAt;
+  }
 
+  private scheduleDelivery(
+    senderId: EntityId, recipientId: EntityId, claim: Claim, sourceReportId: string,
+    dueAt: SimulationTime, options: NoticeOptions
+  ): string {
     return this.world.events.schedule({
       type: DELIVERY,
       kind: "scheduled",
       dueAt,
       entityIds: [recipientId, senderId],
-      payload: { topic: report.topic, text: report.text, sourceReportId: report.id }
+      payload: {
+        topic: claim.topic, text: claim.text, sourceReportId, ...(options.interruptPlayer && { interruptPlayer: true })
+      }
     }).id;
   }
 

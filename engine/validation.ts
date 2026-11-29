@@ -1,5 +1,6 @@
 import { TIME } from "./clock.js";
 import type { ActionCheck, ActionRequest, ActionSnapshot, PendingAction } from "./actions.js";
+import type { RouteNetwork } from "./routes.js";
 import type { EntityRegistry } from "./entities.js";
 import { EntityStatus, EntityType, SimulationTier } from "./types.js";
 import type { LocationId } from "./types.js";
@@ -17,6 +18,7 @@ export interface ValidationIssue {
 interface ActionValidationContext {
   entities: EntityRegistry;
   companions?: CompanionSystem;
+  routes?: RouteNetwork;
   getTime(): number;
   getCurrentDate?(): Date;
 }
@@ -137,6 +139,12 @@ function readAction(
   }
 
   const request: ActionRequest = { ...common, kind: "move", destinationId: value.destinationId };
+  if (value.viaRoute !== undefined) {
+    if (value.viaRoute !== true) {
+      return { issue: { code: "invalid_action", message: "Invalid route requirement." } };
+    }
+    request.viaRoute = true;
+  }
   if (value.check !== undefined) {
     try {
       request.check = parseCheck(value.check);
@@ -177,6 +185,11 @@ export function getActionBlocker(
     }
   }
   if (request.kind === "move") {
+    if (request.viaRoute && (
+      originId === null || context.routes?.getDuration(originId, request.destinationId) === undefined
+    )) {
+      return { code: "route_unavailable", message: "The direct trail is unavailable." };
+    }
     const destination = context.entities.get(request.destinationId);
     if (!destination || destination.status !== EntityStatus.ACTIVE || !isPlace(destination.type)) {
       return { code: "destination_unavailable", message: "The destination is unavailable." };

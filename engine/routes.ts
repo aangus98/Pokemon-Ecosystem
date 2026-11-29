@@ -1,17 +1,40 @@
-import type { EntityRegistry } from "./entities.js";
+import type { WorldEvent } from "./events.js";
+import type { WorldState } from "../saves/worldstate.js";
+import { canReachTime } from "./validation.js";
 import { EntityType } from "./types.js";
-import type { LocationId } from "./types.js";
+import type { LocationId, SimulationTime } from "./types.js";
+
+const ACCESS_EVENT = "routes.access-change";
+type RouteWorld = Pick<WorldState, "entities" | "events" | "getTime" | "getCurrentDate">;
 
 export interface TravelRoute {
   originId: LocationId;
   destinationId: LocationId;
   durationSeconds: number;
+  closed?: true;
 }
 
 export class RouteNetwork {
-  private readonly routes = new Map<LocationId, Map<LocationId, number>>();
+  private readonly routes = new Map<LocationId, Map<LocationId, TravelRoute>>();
 
-  constructor(private readonly entities: EntityRegistry) {}
+  constructor(private readonly world: RouteWorld) {
+    world.events.registerHandler(ACCESS_EVENT, {
+      execute: event => {
+        const [originId, destinationId] = event.entityIds;
+        const payload = event.payload;
+        if (
+          !originId || !destinationId || !payload || typeof payload !== "object" || Array.isArray(payload) ||
+          typeof payload.open !== "boolean" || typeof payload.bothDirections !== "boolean"
+        ) throw new Error("Invalid trail access change.");
+
+        const routes = this.accessRoutes(originId, destinationId, payload.bothDirections);
+        for (const route of routes) {
+          if (payload.open) delete route.closed;
+          else route.closed = true;
+        }
+      }
+    });
+  }
 
   add(route: TravelRoute): void {
     const { originId, destinationId, durationSeconds } = route;
@@ -22,22 +45,42 @@ export class RouteNetwork {
       throw new Error("A route needs a positive duration in whole seconds.");
     }
 
-    const destinations = this.routes.get(originId) ?? new Map<LocationId, number>();
+    const destinations = this.routes.get(originId) ?? new Map<LocationId, TravelRoute>();
     if (destinations.has(destinationId)) throw new Error("This route already exists.");
-    destinations.set(destinationId, durationSeconds);
+    if (route.closed !== undefined && route.closed !== true) throw new Error("Invalid saved route access.");
+    destinations.set(destinationId, { originId, destinationId, durationSeconds, ...(route.closed && { closed: true }) });
     this.routes.set(originId, destinations);
   }
 
   getDuration(originId: LocationId, destinationId: LocationId): number | undefined {
-    return this.routes.get(originId)?.get(destinationId);
+    const route = this.routes.get(originId)?.get(destinationId);
+    return route?.closed ? undefined : route?.durationSeconds;
   }
 
   getRoutesFrom(originId: LocationId): TravelRoute[] {
     const destinations = this.routes.get(originId);
     if (!destinations) return [];
-    return Array.from(destinations, ([destinationId, durationSeconds]) => ({
-      originId, destinationId, durationSeconds
-    }));
+    return Array.from(destinations.values(), route => ({ ...route }));
+  }
+
+  scheduleAccessChange(
+    originId: LocationId, destinationId: LocationId, dueAt: SimulationTime, open: boolean, bothDirections = false
+  ): WorldEvent {
+    this.accessRoutes(originId, destinationId, bothDirections);
+    if (!canReachTime(this.world, dueAt) || typeof open !== "boolean") throw new Error("Invalid trail access change.");
+    return this.world.events.schedule({
+      type: ACCESS_EVENT, kind: "scheduled", dueAt, priority: 2,
+      entityIds: [originId, destinationId], payload: { open, bothDirections }
+    });
+  }
+
+  private accessRoutes(origin: LocationId, destination: LocationId, bothDirections: boolean): TravelRoute[] {
+    const outbound = this.routes.get(origin)?.get(destination);
+    if (!outbound) throw new Error("Trail access requires an existing route.");
+    if (!bothDirections) return [outbound];
+    const inbound = this.routes.get(destination)?.get(origin);
+    if (!inbound) throw new Error("Two-way trail access requires a return route.");
+    return [outbound, inbound];
   }
 
   exportSnapshot(): TravelRoute[] {
@@ -45,7 +88,7 @@ export class RouteNetwork {
   }
 
   private isPlace(id: LocationId): boolean {
-    const type = this.entities.get(id)?.type;
+    const type = this.world.entities.get(id)?.type;
     return type === EntityType.LOCATION || type === EntityType.HABITAT;
   }
 }

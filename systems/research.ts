@@ -18,7 +18,7 @@ export interface ReportSubmission {
 
 type Observation = SurveyCitation & { habitatId: LocationId } & Extract<SurveyInterval, { status: "completed" }>;
 
-interface ResearchReview {
+export interface ResearchReview {
   reviewerId: EntityId;
   reviewedAt: SimulationTime;
   outcome: "approved" | "needs_revision";
