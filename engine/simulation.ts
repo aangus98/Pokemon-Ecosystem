@@ -6,6 +6,8 @@ import { canReachTime, validateActionRequest, validateWorld } from "./validation
 import type { ValidationIssue } from "./validation.js";
 import { WorldState } from "../saves/worldstate.js";
 import type { WorldSnapshot } from "../saves/worldstate.js";
+import { CARE_DURATION } from "../systems/companions.js";
+import type { CareTask } from "../systems/companions.js";
 
 export type SimulationActionResult =
   | ActionResult
@@ -67,6 +69,10 @@ export class SimulationCoordinator {
       };
     }
     return this.submitAction({ kind: "move", actorId, destinationId, durationSeconds, check });
+  }
+
+  careFor(actorId: EntityId, companionId: EntityId, task: CareTask): SimulationActionResult {
+    return this.submitAction({ kind: "care", actorId, companionId, task, durationSeconds: CARE_DURATION[task] });
   }
 
   resumeAction(): ActionResult {
