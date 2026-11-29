@@ -6,6 +6,7 @@
 
 import { randomUUID } from "node:crypto";
 
+import { EcologySystem } from "../systems/ecology.js";
 import { HumanRoutines } from "../systems/human.js";
 import { KnowledgeSystem } from "../systems/knowledge.js";
 import { RelationshipSystem } from "../systems/relationships.js";
@@ -139,6 +140,7 @@ export class WorldState {
   public readonly humanRoutines: HumanRoutines;
   public readonly knowledge: KnowledgeSystem;
   public readonly relationships: RelationshipSystem;
+  public readonly ecology: EcologySystem;
 
   constructor(options: CreateWorldOptions) {
 
@@ -182,6 +184,7 @@ export class WorldState {
     this.humanRoutines = new HumanRoutines(this);
     this.knowledge = new KnowledgeSystem(this);
     this.relationships = new RelationshipSystem(this, options.relationshipSnapshot);
+    this.ecology = new EcologySystem(this);
   }
 
   // ========================================

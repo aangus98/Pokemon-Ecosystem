@@ -81,6 +81,7 @@ const surveyOffice = world.entities.create({
 const estuary = world.entities.create({
   name: "Estuary",
   type: EntityType.HABITAT,
+  habitatProfileId: "estuary",
   currentTime: world.getTime()
 });
 const caretaker = world.entities.create({
@@ -118,6 +119,18 @@ console.log(
 console.log(
   `Date: ${world.getCurrentDate().toISOString()}`
 );
+
+console.log("\n--- Estuary field guide ---");
+for (const at of [world.getCurrentDate(), new Date("2027-01-01T12:00:00Z")]) {
+  const guide = world.ecology.getFieldGuide(estuary.id, at);
+  if (!guide) throw new Error("The demo estuary is missing its habitat profile.");
+  console.log(`${guide.at} — ${guide.tide} tide. Cover: ${guide.habitat.cover.join(", ")}.`);
+  console.log(`  Available food: ${guide.availableFood.join(", ")}.`);
+  for (const { profile, withinActiveHours, matchingFood } of guide.species) {
+    const activity = withinActiveHours ? "within active hours" : "outside active hours";
+    console.log(`  ${profile.name}: ${activity}. Matching food: ${matchingFood.join(", ") || "none"}.`);
+  }
+}
 
 // Wait one in-world hour while processing any scheduled events.
 

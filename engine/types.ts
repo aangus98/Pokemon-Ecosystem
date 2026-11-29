@@ -53,6 +53,7 @@ export interface BaseEntity {
 
   simulationTier: SimulationTier;
   npcProfile?: NpcProfile;
+  habitatProfileId?: string;
 }
 
 // Shared biological condition

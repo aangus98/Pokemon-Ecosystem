@@ -1,1 +1,30 @@
-[]
+[
+  {
+    "id": "wingull",
+    "name": "Wingull",
+    "diet": ["small fish", "shore invertebrates"],
+    "habitats": ["estuary"],
+    "activeHours": [{ "start": 6, "end": 18 }]
+  },
+  {
+    "id": "wooper",
+    "name": "Wooper",
+    "diet": ["aquatic larvae", "shore invertebrates"],
+    "habitats": ["estuary", "freshwater-pond"],
+    "activeHours": [{ "start": 17, "end": 7 }]
+  },
+  {
+    "id": "krabby",
+    "name": "Krabby",
+    "diet": ["algae", "shore invertebrates"],
+    "habitats": ["estuary"],
+    "activeHours": [{ "start": 7, "end": 19 }]
+  },
+  {
+    "id": "poliwag",
+    "name": "Poliwag",
+    "diet": ["aquatic larvae", "algae"],
+    "habitats": ["freshwater-pond"],
+    "activeHours": [{ "start": 5, "end": 9 }, { "start": 16, "end": 20 }]
+  }
+]

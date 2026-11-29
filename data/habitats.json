@@ -1,1 +1,21 @@
-[]
+[
+  {
+    "id": "estuary",
+    "name": "Estuary",
+    "food": ["small fish", "aquatic larvae"],
+    "cover": ["reed beds", "rock crevices"],
+    "tide": {
+      "highTideHour": 6,
+      "foodByPhase": {
+        "falling": ["shore invertebrates"],
+        "low": ["shore invertebrates", "algae"]
+      }
+    }
+  },
+  {
+    "id": "freshwater-pond",
+    "name": "Freshwater Pond",
+    "food": ["aquatic larvae", "algae"],
+    "cover": ["submerged plants", "overhanging banks"]
+  }
+]
