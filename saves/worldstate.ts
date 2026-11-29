@@ -7,6 +7,8 @@
 import { randomUUID } from "node:crypto";
 
 import { EntityRegistry } from "../engine/entities.js";
+import { RandomEngine } from "../engine/random.js";
+import type { RandomSnapshot } from "../engine/random.js";
 
 import {
   EntityType,
@@ -71,6 +73,7 @@ export interface WorldSnapshot {
   clock: WorldClockState;
   playerId: EntityId | null;
   entities: BaseEntity[];
+  random: RandomSnapshot;
 }
 
 // ==========================================
@@ -81,6 +84,8 @@ export interface CreateWorldOptions {
   name: string;
   startDate: string;
   configuration?: Partial<WorldConfiguration>;
+  seed?: number | string;
+  randomSnapshot?: RandomSnapshot;
 }
 
 // ==========================================
@@ -111,6 +116,8 @@ export class WorldState {
 
   public readonly entities: EntityRegistry;
 
+  public readonly random: RandomEngine;
+
   constructor(options: CreateWorldOptions) {
 
     const name = options.name.trim();
@@ -129,7 +136,7 @@ export class WorldState {
       worldId: randomUUID(),
       name,
       engineVersion: "0.1.0",
-      schemaVersion: 1,
+      schemaVersion: 2,
       createdAt: new Date().toISOString(),
       turn: 0
     };
@@ -145,6 +152,9 @@ export class WorldState {
     };
 
     this.entities = new EntityRegistry();
+    this.random = options.randomSnapshot
+      ? RandomEngine.fromSnapshot(options.randomSnapshot)
+      : new RandomEngine(options.seed);
   }
 
   // ========================================
@@ -253,7 +263,9 @@ export class WorldState {
 
       playerId: this.playerId,
 
-      entities: this.entities.export()
+      entities: this.entities.export(),
+
+      random: this.random.exportSnapshot()
     };
   }
 
@@ -274,7 +286,7 @@ export class WorldState {
     snapshot: WorldSnapshot
   ): WorldState {
 
-    if (snapshot.metadata.schemaVersion !== 1) {
+    if (snapshot.metadata.schemaVersion !== 2) {
       throw new Error("Unsupported save schema.");
     }
 
@@ -283,7 +295,9 @@ export class WorldState {
 
       startDate: snapshot.clock.startDate,
 
-      configuration: snapshot.configuration
+      configuration: snapshot.configuration,
+
+      randomSnapshot: snapshot.random
     });
 
     world.metadata = structuredClone(
@@ -312,3 +326,4 @@ export class WorldState {
     return world;
   }
 }
+

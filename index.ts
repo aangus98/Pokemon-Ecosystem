@@ -11,6 +11,8 @@ import {
   SimulationTier
 } from "./engine/types.js";
 
+import { RandomEngine } from "./engine/random.js";
+
 console.log("================================");
 console.log("Pokemon Ecosystem");
 console.log("Version: 0.1.0");
@@ -437,3 +439,262 @@ console.log(clock.formatDate());
 
 console.log("\n--- Clock Tests Complete ---");
 
+
+// ==========================================
+// Randomness Engine Tests
+// ==========================================
+
+console.log("\n--- Randomness Engine Tests ---");
+
+const random = new RandomEngine(12345);
+
+runTest("Deterministic numeric seed", () => {
+
+  const first = new RandomEngine(12345);
+  const second = new RandomEngine(12345);
+
+  for (let i = 0; i < 100; i++) {
+
+    if (first.next() !== second.next()) {
+      throw new Error("Random sequence mismatch.");
+    }
+  }
+});
+
+runTest("Deterministic text seed", () => {
+
+  const first = new RandomEngine("Pokemon World");
+  const second = new RandomEngine("Pokemon World");
+
+  if (first.next() !== second.next()) {
+    throw new Error("Text seeds do not match.");
+  }
+});
+
+runTest("Different seeds produce different sequences", () => {
+
+  const first = new RandomEngine(123);
+  const second = new RandomEngine(456);
+
+  const a = Array.from(
+    { length: 10 },
+    () => first.next()
+  );
+
+  const b = Array.from(
+    { length: 10 },
+    () => second.next()
+  );
+
+  if (JSON.stringify(a) === JSON.stringify(b)) {
+    throw new Error("Random sequences match.");
+  }
+});
+
+runTest("Random values remain in range", () => {
+
+  for (let i = 0; i < 1000; i++) {
+
+    const value = random.next();
+
+    if (value < 0 || value >= 1) {
+      throw new Error("Random value out of range.");
+    }
+  }
+});
+
+runTest("Integer range validation", () => {
+
+  for (let i = 0; i < 1000; i++) {
+
+    const value = random.integer(1, 20);
+
+    if (
+      !Number.isInteger(value) ||
+      value < 1 ||
+      value > 20
+    ) {
+      throw new Error("Invalid random integer.");
+    }
+  }
+});
+
+runTest("Decimal range validation", () => {
+
+  for (let i = 0; i < 100; i++) {
+
+    const value = random.decimal(10, 20);
+
+    if (value < 10 || value > 20) {
+      throw new Error("Invalid random decimal.");
+    }
+  }
+});
+
+runTest("Guaranteed probability outcomes", () => {
+
+  if (
+    random.chance(0) !== false ||
+    random.chance(1) !== true
+  ) {
+    throw new Error("Probability boundary failure.");
+  }
+});
+
+runTest("D20 rolling", () => {
+
+  for (let i = 0; i < 100; i++) {
+
+    const result = random.roll(20);
+
+    if (result < 1 || result > 20) {
+      throw new Error("Invalid D20 result.");
+    }
+  }
+});
+
+runTest("Multiple dice and modifier", () => {
+
+  const result = random.dice(3, 6, 2);
+
+  if (
+    result.rolls.length !== 3 ||
+    result.total < 5 ||
+    result.total > 20 ||
+    result.total !== result.subtotal + 2
+  ) {
+    throw new Error("Invalid dice calculation.");
+  }
+});
+
+runTest("Random collection selection", () => {
+
+  const options = ["Turtwig", "Chimchar", "Piplup"];
+
+  const selected = random.pick(options);
+
+  if (!options.includes(selected)) {
+    throw new Error("Invalid selection.");
+  }
+});
+
+runTest("Weighted selection", () => {
+
+  const selected = random.weighted([
+    { value: "Starly", weight: 100 },
+    { value: "Bidoof", weight: 0 }
+  ]);
+
+  if (selected !== "Starly") {
+    throw new Error("Invalid weighted selection.");
+  }
+});
+
+runTest("Shuffle preserves original collection", () => {
+
+  const original = [1, 2, 3, 4, 5];
+
+  const shuffled = random.shuffle(original);
+
+  if (
+    JSON.stringify(original) !== "[1,2,3,4,5]" ||
+    shuffled.length !== original.length ||
+    JSON.stringify([...shuffled].sort()) !==
+      JSON.stringify(original)
+  ) {
+    throw new Error("Shuffle corrupted collection.");
+  }
+});
+
+runTest("Normal distribution with zero deviation", () => {
+
+  if (random.normal(50, 0) !== 50) {
+    throw new Error("Incorrect normal distribution.");
+  }
+});
+
+runTest("Reject invalid probability", () => {
+  random.chance(1.5);
+}, true);
+
+runTest("Reject invalid integer range", () => {
+  random.integer(20, 1);
+}, true);
+
+runTest("Reject empty selection", () => {
+  random.pick([]);
+}, true);
+
+runTest("Reject zero total weight", () => {
+
+  random.weighted([
+    { value: "Turtwig", weight: 0 }
+  ]);
+
+}, true);
+
+runTest("Random snapshot restoration", () => {
+
+  const original = new RandomEngine(98765);
+
+  original.next();
+  original.next();
+  original.next();
+
+  const restored = RandomEngine.fromSnapshot(
+    original.exportSnapshot()
+  );
+
+  for (let i = 0; i < 100; i++) {
+
+    if (original.next() !== restored.next()) {
+      throw new Error("Random restoration mismatch.");
+    }
+  }
+});
+
+runTest("World random state persistence", () => {
+
+  const randomWorld = new WorldState({
+    name: "Random Test World",
+    startDate: "2027-01-01T06:00:00Z",
+    seed: "Test Campaign"
+  });
+
+  randomWorld.random.roll(20);
+
+  const restored = WorldState.fromSnapshot(
+    JSON.parse(randomWorld.toJSON())
+  );
+
+  for (let i = 0; i < 100; i++) {
+
+    if (
+      randomWorld.random.next() !==
+      restored.random.next()
+    ) {
+      throw new Error("World random state mismatch.");
+    }
+  }
+});
+
+runTest("Random draw counter", () => {
+
+  const engine = new RandomEngine(12345);
+
+  engine.next();
+  engine.next();
+  engine.next();
+
+  if (engine.getDrawCount() !== 3) {
+    throw new Error("Incorrect random draw count.");
+  }
+});
+
+console.log("\nExample D20 roll:");
+console.log(random.roll(20));
+
+console.log("\nExample 3d6 + 2:");
+console.log(random.dice(3, 6, 2));
+
+console.log("\n--- Randomness Engine Tests Complete ---");
