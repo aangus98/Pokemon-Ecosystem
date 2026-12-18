@@ -2,7 +2,7 @@
  * Storage-facing contract. The simulation does not depend on a database driver.
  * Revisions are storage versions, independent of the simulation turn counter.
  */
-export const PERSISTENCE_SCHEMA_VERSION = 2;
+export const PERSISTENCE_SCHEMA_VERSION = 3;
 export const WORLD_SNAPSHOT_SCHEMA_VERSION = 3;
 
 export interface TimelineRef {
@@ -47,11 +47,20 @@ export interface InitializeCampaign extends TimelineRef {
   readonly snapshot: SnapshotEnvelope;
 }
 
+/** Source IDs are scoped to the campaign of the commit. */
+export interface SourceDraft {
+  readonly sourceId: string;
+  readonly locator: string;
+  readonly contentDigest?: string;
+  readonly sourceJson?: string;
+}
+
 export interface CommitCheckpoint extends TimelineRef {
   readonly expectedRevision: number;
   readonly commandId: string;
   readonly snapshot: SnapshotEnvelope;
   readonly history: readonly HistoryDraft[];
+  readonly sources?: readonly SourceDraft[];
 }
 
 export type CommitResult =
