@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "id": "pokemon-official-pokedex",
+      "title": "Pokédex",
+      "medium": "official_reference",
+      "creator": "The Pokémon Company International",
+      "locator": "https://www.pokemon.com/us/pokedex",
+      "review": "identified"
+    },
+    {
+      "id": "pokemon-mainline-games",
+      "title": "Pokémon core-series video games (source family; individual editions to be pinned)",
+      "medium": "game",
+      "creator": "Nintendo / Game Freak / The Pokémon Company",
+      "locator": "https://www.pokemon.com/us/pokemon-video-games",
+      "review": "identified"
+    },
+    {
+      "id": "pokemon-animated-series",
+      "title": "Pokémon animated series (source family; episodes to be pinned)",
+      "medium": "anime",
+      "creator": "The Pokémon Company",
+      "locator": "https://www.pokemon.com/us/animation",
+      "review": "identified"
+    },
+    {
+      "id": "living-world-design-register",
+      "title": "Pokémon Living World RPG — Product Vision and Design Decision Register v1.0",
+      "medium": "original_worldbuilding",
+      "creator": "Project design register",
+      "locator": "project:product-vision-and-design-decision-register-v1.0",
+      "review": "identified"
+    }
+  ],
+  "claims": []
+}
