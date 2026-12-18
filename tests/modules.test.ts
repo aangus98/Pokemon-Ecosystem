@@ -174,3 +174,20 @@ test("gateway projects only enabled features and rejects disabled intents; modul
     assert.equal(w.isModuleEnabled("economy"),false);
   }finally{db.close();}
 });
+
+test("core routines recur only during explicit bounded advancement and protect disabled care",async()=>{
+  const {w,p,s,npc}=make([]);
+  const {advanceRoutine}=await import("../engine/player-routines.js");
+  assert.throws(()=>w.playerRoutines.set(w,{id:"care",name:"Care",steps:[{minuteOfDay:0,action:{kind:"care",companionId:npc.id,task:"feed"}}]}));
+  w.playerRoutines.set(w,{id:"daily",name:"Daily pause",steps:[{minuteOfDay:0,action:{kind:"wait",requestedSeconds:60}}]});
+  assert.equal(advanceRoutine(s,p.id,"daily",86400).status,"succeeded");
+  assert.equal(w.actions.exportSnapshot().history.length,1);
+  const saved=s.checkpoint(),loaded=SimulationCoordinator.fromSnapshot(saved);
+  assert.equal(advanceRoutine(loaded,p.id,"daily",60).status,"succeeded");
+  assert.equal(loaded.world.actions.exportSnapshot().history.length,2);
+  assert.equal(loaded.world.playerRoutines.get("daily")?.lastAttemptedAt,86400);
+  // Ordinary time advancement does not trigger routine actions.
+  loaded.advanceTo(3*86400);
+  assert.equal(loaded.world.actions.exportSnapshot().history.length,2);
+  assert.equal(w.actions.exportSnapshot().history.length,1);
+});
