@@ -74,6 +74,10 @@ The dry-run candidate carries a legacy chronicle: the records the player was par
 
 Non-player characters have values, needs, goals, dated memories of what actually happened to them, and beliefs and emotions worked out from those memories. `world.psychology.consider(npc, request)` gives an in-character answer, with the reasons behind it. Conversations are remembered word for word but win no favor by themselves. Players see only an NPC's outward bearing. See [the NPC psychology guide](docs/phase-II.6.1-npc-psychology.md).
 
+## Simulation tiers (Phase II.6.2)
+
+Each person gets the detail their situation needs. That depends on where they are relative to the player, plus floors set by their responsibilities and any pins. Officials keep holding duty sessions and deciding matters in character while the player is elsewhere. Every promotion and demotion is logged, and no memories are lost. See [the simulation tiers guide](docs/phase-II.6.2-simulation-tiers.md).
+
 ## Verify
 
 ```sh

@@ -73,6 +73,12 @@ export function createEntity(
 // Entity registry
 export class EntityRegistry {
   private entities = new Map<EntityId, BaseEntity>();
+  private observer?: (id: EntityId, time: SimulationTime) => void;
+
+  /** Told whenever an entity appears, moves or changes status, with the time it happened. */
+  observe(observer: (id: EntityId, time: SimulationTime) => void): void {
+    this.observer = observer;
+  }
 
   // Register an entity
   register(entity: BaseEntity): void {
@@ -83,6 +89,7 @@ export class EntityRegistry {
     }
 
     this.entities.set(entity.id, structuredClone(entity));
+    this.observer?.(entity.id, entity.updatedAt);
   }
 
   // Create and register an entity
@@ -224,6 +231,7 @@ export class EntityRegistry {
       updated.habitatConditions = structuredClone(changes.habitatConditions);
     }
     this.entities.set(id, updated);
+    if (updated.locationId !== entity.locationId || updated.status !== entity.status) this.observer?.(id, currentTime);
 
     return structuredClone(updated);
   }
@@ -276,6 +284,16 @@ move(
       { simulationTier: tier },
       currentTime
     );
+  }
+
+  /** Simulation bookkeeping only: how much detail the engine spends on an entity.
+   * Not a change in the world, so the entity's update time is left alone. */
+  retier(id: EntityId, tier: SimulationTier): BaseEntity {
+    const entity = this.entities.get(id);
+    if (!entity) throw new Error(`Entity ${id} does not exist.`);
+    if (!Number.isInteger(tier) || tier < SimulationTier.ACTIVE || tier > SimulationTier.GLOBAL) throw new Error("Invalid simulation tier.");
+    entity.simulationTier = tier;
+    return structuredClone(entity);
   }
 
   // Change lifecycle status

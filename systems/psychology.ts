@@ -44,7 +44,7 @@ export interface Feeling {
   readonly durationSeconds: number;
   readonly targetId: EntityId | null;
 }
-export type MemoryKind = "conversation" | "witnessed" | "told" | "agreement" | "kept_promise" | "broken_promise" | "favor" | "authored";
+export type MemoryKind = "conversation" | "witnessed" | "told" | "agreement" | "kept_promise" | "broken_promise" | "favor" | "decision" | "authored";
 export interface Memory {
   readonly id: string;
   /** When it happened, in simulation seconds. Authored history may be negative. */
@@ -226,6 +226,15 @@ export class PsychologySystem {
     return structuredClone(this.form(mind, { at: memory.at, kind: "authored", summary: memory.summary, participantIds: participants,
       locationId: memory.locationId ?? null, sourceRef, appraisals: memory.appraisals ?? [], ...(memory.claim && { claim: memory.claim }),
       salience: memory.salience ?? 60 }));
+  }
+
+  /** A decision the person made in their own role, remembered now. Neutral: deciding wins or loses no one's regard. */
+  recordDecision(npcId: EntityId, d: { sourceRef: string; summary: string; participantIds: readonly EntityId[]; locationId: LocationId | null }): Memory {
+    if (!this.isNpc(npcId) || !text(d.sourceRef, 300) || !text(d.summary)) throw new Error("Invalid decision memory.");
+    const mind = this.mind(npcId);
+    if (mind.sources.has(d.sourceRef)) throw new Error("That decision is already remembered.");
+    return structuredClone(this.form(mind, { at: this.world.getTime(), kind: "decision", summary: d.summary, participantIds: [...d.participantIds],
+      locationId: d.locationId, sourceRef: d.sourceRef, appraisals: [], salience: 50 }));
   }
 
   /** Mark a need as met, now. Trusted code calls this when an activity satisfies it. */
@@ -430,7 +439,7 @@ export class PsychologySystem {
       let last = Number.MIN_SAFE_INTEGER;
       for (const m of r.memories) {
         if (!object(m) || !text(m.id, 160) || !Number.isSafeInteger(m.at) || m.at > this.world.getTime() || m.at < last || !text(m.summary, 8000) ||
-          !["conversation", "witnessed", "told", "agreement", "kept_promise", "broken_promise", "favor", "authored"].includes(m.kind) ||
+          !["conversation", "witnessed", "told", "agreement", "kept_promise", "broken_promise", "favor", "decision", "authored"].includes(m.kind) ||
           !Array.isArray(m.participantIds) || !text(m.sourceRef, 300) || mind.sources.has(m.sourceRef) || !score(m.salience) ||
           !Array.isArray(m.appraisals) || !object(m.regard) || (m.feeling !== null && (!object(m.feeling) || !(EMOTIONS as readonly string[]).includes(m.feeling.emotion) ||
           !score(m.feeling.intensity) || !Number.isSafeInteger(m.feeling.durationSeconds) || m.feeling.durationSeconds <= 0)) ||
