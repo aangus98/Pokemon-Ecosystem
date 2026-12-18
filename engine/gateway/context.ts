@@ -62,6 +62,12 @@ class PlayerProjection {
       {subjectId:player.id,text:`Your character: ${player.name}.`,provenance:"Current player state"},
       {text:`In-world date: ${this.world.getCurrentDate().toISOString()}.`,provenance:"Current player state"}
     ];
+    const origin=this.world.getCharacterProfile();
+    if(origin?.entityId===this.playerId){
+      facts.push({subjectId:player.id,topic:"character",text:`Your chosen occupation: ${origin.occupation.slice(0,200)}.`,provenance:"Your self-authored history; not independently verified"});
+      facts.push({subjectId:player.id,topic:"character",text:`Your upbringing: ${origin.upbringing.slice(0,400)}.`,provenance:"Your self-authored history; not independently verified"});
+      for(const goal of origin.ambitions.slice(0,3))facts.push({subjectId:player.id,topic:"character",text:`Your personal ambition: ${goal.slice(0,200)}.`,provenance:"Your declared aspiration"});
+    }
     if(player.locationId){
       const location=this.world.entities.get(player.locationId);
       if(location)facts.push({subjectId:location.id,text:`Current location: ${location.name}.`,provenance:"Current player state"});

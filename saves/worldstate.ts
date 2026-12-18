@@ -1,3 +1,5 @@
+import { validateCharacterProfile } from "../engine/character-creation.js";
+import type { CharacterProfile } from "../engine/character-creation.js";
 import { CausalEventSystem } from "../engine/causal-events.js";
 import { PlayerRoutineBook } from "../engine/player-routines.js";
 import type { SavedRoutine } from "../engine/player-routines.js";
@@ -106,6 +108,7 @@ export interface WorldSnapshot {
   entities: BaseEntity[];
   canonRegistry?: CanonSnapshot;
   playerRoutines?: SavedRoutine[];
+  characterProfile?: CharacterProfile;
   random: RandomSnapshot;
   events: EventSnapshot;
   actions?: ActionSnapshot;
@@ -169,6 +172,13 @@ export class WorldState {
   private playerId: EntityId | null = null;
   private canonRegistry?: CanonSnapshot;
   readonly playerRoutines=new PlayerRoutineBook();
+  private characterProfile?:CharacterProfile;
+  getCharacterProfile():CharacterProfile|undefined{return this.characterProfile===undefined?undefined:structuredClone(this.characterProfile);}
+  /** Only use while initializing a new world. A campaign cannot rewrite its origin through normal gameplay. */
+  setCharacterProfile(profile:CharacterProfile):void{
+    if(this.characterProfile!==undefined)throw new Error("Player character origin is already established.");
+    this.characterProfile=validateCharacterProfile(profile,this);
+  }
 
   public readonly entities: EntityRegistry;
   public readonly routes: RouteNetwork;
@@ -391,6 +401,7 @@ export class WorldState {
 
       entities,
       ...(this.playerRoutines.list().length>0&&{playerRoutines:this.playerRoutines.list()}),
+      ...(this.characterProfile!==undefined&&{characterProfile:structuredClone(this.characterProfile)}),
       ...(this.canonRegistry!==undefined&&{canonRegistry:structuredClone(this.canonRegistry)}),
       ...(routes.length > 0 ? { routes } : {}),
       ...(economy&&(economy.wallets.length || economy.shops.length) ? { economy } : {}),
@@ -481,6 +492,7 @@ export class WorldState {
     }
 
     if(snapshot.playerRoutines!==undefined)world.playerRoutines.restore(snapshot.playerRoutines,world);
+    if(snapshot.characterProfile!==undefined)world.setCharacterProfile(snapshot.characterProfile);
     return world;
   }
 }
