@@ -1,5 +1,5 @@
 import { TIME } from "./clock.js";
-import type { RouteNetwork } from "./routes.js";
+import type { RouteNetwork,TransportMode } from "./routes.js";
 import type { EntityRegistry } from "./entities.js";
 import type { EventEngine, WorldEvent } from "./events.js";
 import type { DiceResult, RandomEngine } from "./random.js";
@@ -32,7 +32,7 @@ export type ActionRequest =
   | (ActionOptions & { kind: "dialogue"; npcId: EntityId; playerWords: string; npcWords: string })
   | (ActionOptions & { kind: "survey"; trackerId?: EntityId; station?: "blind"; supervisorId?: EntityId })
   | (ActionOptions & { kind: "care"; task: CareTask; companionId: EntityId })
-  | (ActionOptions & { kind: "move"; destinationId: LocationId; viaRoute?: true; check?: ActionCheck });
+  | (ActionOptions & { kind: "move"; destinationId: LocationId; viaRoute?: true; transportMode?:TransportMode; check?: ActionCheck });
 
 export type SurveyInterval = { startedAt: SimulationTime; endedAt: SimulationTime } & (
   | { status: "completed"; tide: TidePhase | null; evidence: WildlifeEvidence[] }
