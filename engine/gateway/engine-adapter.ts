@@ -4,6 +4,7 @@ import type { WorldSnapshot } from "../../saves/worldstate.js";
 import { Expedition, EXPEDITION_DELIVERY_JOB_ID } from "../../scenarios/expedition.js";
 import type { ExpeditionSnapshot } from "../../scenarios/expedition.js";
 import { DIALOGUE_DURATION, dialogueTranscript } from "../../systems/dialogue.js";
+import { canonBaseline,extendCanon } from "../canon.js";
 import { draftCreation } from "./creation.js";
 import { CARE_DURATION } from "../../systems/companions.js";
 import { SimulationCoordinator } from "../simulation.js";
@@ -15,7 +16,7 @@ import { requiresPlayerDecision } from "../events.js";
 import type { AuthorizedIntent, EngineFeasibility, EngineResolution, GatewayFailure, PublicOutcome, TrustedEngineAdapter, VisibleFact } from "./contracts.js";
 
 const source={sourceId:"gateway-engine-v1",locator:"engine:gateway-v1"};
-const worldKeys=["metadata","configuration","clock","playerId","entities","random","events","actions","relationships","routes","economy","deliveries","companions","researchReports","fieldCampaign"];
+const worldKeys=["metadata","configuration","clock","playerId","entities","random","events","actions","relationships","routes","economy","deliveries","companions","researchReports","fieldCampaign","canonRegistry"];
 function reject(code:GatewayFailure["code"],message:string):GatewayFailure{return {status:"rejected",code,message};}
 const infeasible=()=>reject("infeasible","The declared action is not currently feasible.");
 const unsupported=()=>reject("unsupported","This action is not supported by the current scenario.");
@@ -122,7 +123,7 @@ function historyDelta(before:WorldSnapshot,after:WorldSnapshot,a:AuthorizedInten
   if(createdId!==undefined){
     for(const entity of after.entities){
       if(entity.id!==createdId)continue;
-      rows.push({...common,kind:"state_change",topic:"creation",simulationTime:entity.createdAt,actorId:a.playerId,entityIds:[entity.id],payloadJson:JSON.stringify({type:"entity_created",entity})});
+      rows.push({...common,kind:"state_change",topic:"creation",simulationTime:entity.createdAt,actorId:a.playerId,entityIds:[entity.id],payloadJson:JSON.stringify({type:"entity_created",entity,canon:after.canonRegistry?.identities.find(r=>r.entityId===entity.id)})});
     }
   }
   const oldWallet=before.economy?.wallets.find(w=>w.actorId===a.playerId);
@@ -198,6 +199,7 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
       const outcome=result?actionOutcome(result,w,a.playerId,elapsedSeconds):{status,elapsedSeconds,facts,...(visibleNotice(w,a.playerId)&&{pendingDecision:visibleNotice(w,a.playerId)!})};
       if("code" in outcome)return outcome;
       const after=snapshot(prepared);
+      after.canonRegistry=extendCanon(raw.canonRegistry??canonBaseline(raw.entities,raw.clock.currentTime),after.entities,after.clock.currentTime,a.commandId);
       return {status:"resolved",snapshot:inspectSnapshot(JSON.stringify(after)),history:historyDelta(raw,after,a,createdId),sources:[source],outcome};
     }catch{return infeasible();}
   }

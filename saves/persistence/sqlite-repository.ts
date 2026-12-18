@@ -1,3 +1,4 @@
+import { assertCanonContinuity } from "../../engine/canon.js";
 import { createHash } from "node:crypto";
 import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import { SimulationCoordinator } from "../../engine/simulation.js";
@@ -267,6 +268,8 @@ export class SqliteCampaignRepository implements CampaignRepository {
       const previousIndex = new CheckpointIdentityIndex(latest);
       const nextIndex = this.validateCheckpoint(next);
       assertIdentityContinuity(previousIndex, nextIndex);
+      const oldWorld=JSON.parse(latest.snapshot.json) as WorldSnapshot,newWorld=JSON.parse(snapshot.json) as WorldSnapshot;
+      assertCanonContinuity(oldWorld.canonRegistry,newWorld.canonRegistry,oldWorld.entities,newWorld.entities,latest.snapshot.simulationTime,snapshot.simulationTime,request.commandId);
       for (const entry of request.history) {
         if (entry.simulationTime < latest.snapshot.simulationTime || entry.simulationTime > snapshot.simulationTime) {
           throw new Error("Ledger time is outside the committed simulation interval.");

@@ -1,3 +1,4 @@
+import { canonBaseline } from "../canon.js";
 import { chmodSync,mkdirSync,writeFileSync } from "node:fs";
 import { dirname,join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -18,7 +19,9 @@ export async function setupLocalDemo(directory:string):Promise<{dbPath:string;au
   try{
     chmodSync(dbPath,0o600);
     const repository=new SqliteCampaignRepository(db);
-    await repository.initialize({...scope,name:"Saltmarsh local gateway demo",snapshot:inspectSnapshot(JSON.stringify(e.checkpoint()))});
+    const snapshot=e.checkpoint();
+    snapshot.canonRegistry=canonBaseline(snapshot.entities,snapshot.clock.currentTime,new Map(Object.values(e.stops).map(id=>[id,"scenario:expedition-v1"])));
+    await repository.initialize({...scope,name:"Saltmarsh local gateway demo",snapshot:inspectSnapshot(JSON.stringify(snapshot))});
   }finally{db.close();}
   const credentials=(["model","player","admin"] as const).map(role=>{
     const {token,tokenDigest}=generateCredential();

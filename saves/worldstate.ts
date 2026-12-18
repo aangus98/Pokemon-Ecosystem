@@ -27,6 +27,8 @@ import type { ActionSnapshot } from "../engine/actions.js";
 import { EventEngine } from "../engine/events.js";
 import type { EventSnapshot } from "../engine/events.js";
 
+import { extendCanon,validateCanon } from "../engine/canon.js";
+import type { CanonSnapshot } from "../engine/canon.js";
 import { EntityRegistry } from "../engine/entities.js";
 import { RouteNetwork } from "../engine/routes.js";
 import type { TravelRoute } from "../engine/routes.js";
@@ -96,6 +98,7 @@ export interface WorldSnapshot {
   clock: WorldClockState;
   playerId: EntityId | null;
   entities: BaseEntity[];
+  canonRegistry?: CanonSnapshot;
   random: RandomSnapshot;
   events: EventSnapshot;
   actions?: ActionSnapshot;
@@ -147,6 +150,7 @@ export class WorldState {
   private clock: WorldClockState;
 
   private playerId: EntityId | null = null;
+  private canonRegistry?: CanonSnapshot;
 
   public readonly entities: EntityRegistry;
   public readonly routes: RouteNetwork;
@@ -310,6 +314,8 @@ export class WorldState {
   // ========================================
 
   exportSnapshot(): WorldSnapshot {
+    const entities = this.entities.export();
+    if(this.canonRegistry!==undefined)this.canonRegistry=extendCanon(this.canonRegistry,entities,this.getTime());
     const routes = this.routes.exportSnapshot();
     const economy = this.economy.exportSnapshot();
     const deliveries = this.jobs.exportSnapshot();
@@ -326,7 +332,8 @@ export class WorldState {
 
       playerId: this.playerId,
 
-      entities: this.entities.export(),
+      entities,
+      ...(this.canonRegistry!==undefined&&{canonRegistry:structuredClone(this.canonRegistry)}),
       ...(routes.length > 0 ? { routes } : {}),
       ...(economy.wallets.length || economy.shops.length ? { economy } : {}),
       ...(deliveries.length > 0 ? { deliveries } : {}),
@@ -382,6 +389,11 @@ export class WorldState {
 
     for (const entity of snapshot.entities) {
       world.entities.register(entity);
+    }
+
+    if(snapshot.canonRegistry!==undefined){
+      validateCanon(snapshot.canonRegistry,snapshot.entities,snapshot.clock.currentTime);
+      world.canonRegistry=structuredClone(snapshot.canonRegistry);
     }
 
     if (snapshot.economy !== undefined) world.economy.restore(snapshot.economy);
