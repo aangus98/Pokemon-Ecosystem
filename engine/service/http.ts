@@ -1,0 +1,135 @@
+import { createServer } from "node:http";
+import type { IncomingMessage,ServerResponse,Server } from "node:http";
+import { randomUUID } from "node:crypto";
+import { TextDecoder } from "node:util";
+import type { CampaignRepository,TimelineRef } from "../../saves/persistence/contracts.js";
+import type { SqliteProposalStore } from "../../saves/persistence/sqlite-proposals.js";
+import type { TrustedPlayerContext,GatewayFailure } from "../gateway/contracts.js";
+import { TransactionalGateway } from "../gateway/executor.js";
+import type { AdminInspector } from "../gateway/admin-inspection.js";
+import { parseTransportRequest } from "./requests.js";
+import type { Principal,TokenAuthenticator } from "./auth.js";
+
+const paths={query:"query",assemble:"assemble",propose:"propose",execute:"execute",review:"review",approve:"approve","admin/checkpoint":"admin_checkpoint","admin/history":"admin_history"} as const;
+const errors={malformed:400,scope_mismatch:403,revision_conflict:409,approval_required:409,approval_mismatch:409,proposal_mismatch:409,player_unavailable:403,infeasible:422,unsupported:422,not_found:404,command_conflict:409,storage_failure:503} satisfies Record<GatewayFailure["code"],number>;
+const fail=(code:string,message:string)=>({status:"rejected",code,message});
+const same=(a:TimelineRef,b:TimelineRef)=>a.campaignId===b.campaignId&&a.timelineId===b.timelineId;
+const MAX_BODY=65536;
+class TransportError extends Error{
+  constructor(readonly status:number,readonly code:string,message:string){super(message);}
+}
+async function jsonBody(req:IncomingMessage):Promise<unknown>{
+  if(!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers["content-type"]??""))throw new TransportError(415,"unsupported_media_type","Use application/json.");
+  if(req.headers["content-encoding"]&&req.headers["content-encoding"]!=="identity")throw new TransportError(415,"unsupported_media_type","Compressed requests are not supported.");
+  if(req.headers["content-length"]&&Number(req.headers["content-length"])>MAX_BODY)throw new TransportError(413,"payload_too_large","Request exceeds the byte limit.");
+  const chunks:Buffer[]=[];let size=0;
+  for await(const chunk of req.iterator({destroyOnReturn:false})){
+    const buffer=Buffer.isBuffer(chunk)?chunk:Buffer.from(chunk);
+    size+=buffer.length;
+    if(size>MAX_BODY){req.pause();throw new TransportError(413,"payload_too_large","Request exceeds the byte limit.");}
+    chunks.push(buffer);
+  }
+  try{return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Buffer.concat(chunks)));}
+  catch{throw new TransportError(400,"malformed","Request must be valid UTF-8 JSON.");}
+}
+function send(res:ServerResponse,id:string,status:number,result:unknown){
+  res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","X-Request-Id":id});
+  res.end(JSON.stringify({version:1,requestId:id,result}));
+}
+function finish(res:ServerResponse,id:string,result:{status:string;code?:string}){
+  const status=result.status==="rejected"?(errors[result.code as GatewayFailure["code"]]??500):200;
+  send(res,id,status,result);
+}
+interface ServiceOptions{
+  readonly repository:Pick<CampaignRepository,"load"|"loadCommand"|"commit">;
+  readonly proposals:SqliteProposalStore;
+  readonly auth:TokenAuthenticator;
+  readonly inspector?:AdminInspector;
+  readonly requestsPerMinute?:number;
+}
+/** Local bounded transport. Authentication is server-side, before parsing any
+ * body, and all endpoint authorization is checked even if IDs are guessed. */
+export function createGatewayServer(options:ServiceOptions):Server{
+  const gateway=new TransactionalGateway(options.repository,options.proposals);
+  const quota=options.requestsPerMinute??120;
+  if(!Number.isSafeInteger(quota)||quota<1||quota>10000)throw new Error("Invalid request limit.");
+  const counts=new Map<string,{resetAt:number;count:number}>();
+  async function playerContext(p:Exclude<Principal,{role:"admin"}>):Promise<TrustedPlayerContext|undefined>{
+    const head=await options.repository.load({campaignId:p.campaignId,timelineId:p.timelineId});
+    if(!head||!same(head,p))return undefined;
+    const snapshot=JSON.parse(head.snapshot.json);
+    if(snapshot.playerId!==p.playerId||!snapshot.entities.some((e:{id:string;type:string;status:string})=>e.id===p.playerId&&e.type==="human"&&e.status==="active"))return undefined;
+    return {campaignId:p.campaignId,timelineId:p.timelineId,playerId:p.playerId,currentRevision:head.revision,playerAvailable:true};
+  }
+  async function dispatch(req:IncomingMessage,res:ServerResponse,id:string){
+    const principal=req.headersDistinct.authorization?.length===1?options.auth.authenticate(req.headers.authorization):null;
+    if(!principal){res.setHeader("WWW-Authenticate","Bearer");res.setHeader("Connection","close");return send(res,id,401,fail("unauthenticated","Valid service credentials are required."));}
+    const now=performance.now();
+    const entry=counts.get(principal.principalId);
+    const active=entry&&entry.resetAt>now?entry:{resetAt:now+60000,count:0};
+    active.count++;counts.set(principal.principalId,active);
+    if(active.count>quota){res.setHeader("Retry-After",String(Math.ceil((active.resetAt-now)/1000)));res.setHeader("Connection","close");return send(res,id,429,fail("rate_limited","Request limit reached; retry later."));}
+    // No CORS exposure or cookie-based authentication. Remote transport is a later deployment concern.
+    if(req.headers.origin!==undefined){res.setHeader("Connection","close");return send(res,id,403,fail("forbidden","Cross-origin browser requests are not enabled."));}
+    if(req.url==="/v1/session"){
+      if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,id,405,fail("method_not_allowed","Use GET."));}
+      if(req.headers["transfer-encoding"]||Number(req.headers["content-length"]??0)!==0){res.setHeader("Connection","close");return send(res,id,400,fail("malformed","GET session does not accept a body."));}
+      if(principal.role==="admin")return send(res,id,200,{status:"available",role:principal.role,campaignId:principal.campaignId,timelineId:principal.timelineId});
+      const context=await playerContext(principal);
+      return context?send(res,id,200,{status:"available",role:principal.role,campaignId:context.campaignId,timelineId:context.timelineId,playerId:context.playerId,revision:context.currentRevision}):send(res,id,403,fail("player_unavailable","Player context is unavailable."));
+    }
+    const path=req.url?.startsWith("/v1/")?req.url.slice(4):"";
+    if(!Object.hasOwn(paths,path)){res.setHeader("Connection","close");return send(res,id,404,fail("not_found","Service endpoint not found."));}
+    const kind=paths[path as keyof typeof paths];
+    if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,id,405,fail("method_not_allowed","Use POST."));}
+    const admin=kind==="admin_checkpoint"||kind==="admin_history";
+    if((admin&&principal.role!=="admin")||(!admin&&principal.role==="admin")||
+      ((kind==="approve"||kind==="review")&&principal.role!=="player")){
+      res.setHeader("Connection","close");return send(res,id,403,fail("forbidden","This credential cannot access that operation."));
+    }
+    const request=parseTransportRequest(await jsonBody(req));
+    if(!request||request.kind!==kind)return send(res,id,400,fail("malformed","Request does not match the endpoint contract."));
+    if(!same(request,principal))return send(res,id,403,fail("scope_mismatch","Request is outside the authorized timeline."));
+    if(principal.role==="admin"){
+      if(!options.inspector)return send(res,id,404,fail("not_found","Admin inspection is disabled."));
+      const context={campaignId:principal.campaignId,timelineId:principal.timelineId,adminId:principal.principalId,canInspect:true as const};
+      if(request.kind==="admin_checkpoint")return finish(res,id,await options.inspector.checkpoint(request,context));
+      if(request.kind==="admin_history")return finish(res,id,options.inspector.inspectHistory(request.query,context));
+      return send(res,id,403,fail("forbidden","Admin credentials cannot play the campaign."));
+    }
+    const context=await playerContext(principal);
+    if(!context)return send(res,id,403,fail("player_unavailable","Player context is unavailable."));
+    switch(request.kind){
+      case "query":return finish(res,id,await gateway.query(request,context));
+      case "assemble":return finish(res,id,await gateway.assemble(request,context));
+      case "propose":return finish(res,id,await options.proposals.register(request,context));
+      case "execute":{
+        if(!await options.proposals.loadForPlayer(request,request.proposalId,context.playerId))return send(res,id,404,fail("not_found","No matching proposal is available."));
+        return finish(res,id,await gateway.execute(request,context));
+      }
+      case "review":{
+        const proposal=await options.proposals.loadForPlayer(request,request.proposalId,context.playerId);
+        if(!proposal)return send(res,id,404,fail("not_found","No matching proposal is available."));
+        const approved=await options.proposals.loadApproval(request,request.proposalId,context.playerId);
+        return send(res,id,200,{status:"available",proposal,approved:approved!==null,currentRevision:context.currentRevision});
+      }
+      case "approve":{
+        // Only the independent player-role request can create trusted consent.
+        // Exact words and intent are submitted explicitly, never inferred from stored proposal.
+        const p=request.proposal;
+        return finish(res,id,await options.proposals.recordApproval(p,p.proposalId,{...context,approval:{campaignId:p.campaignId,timelineId:p.timelineId,playerId:context.playerId,proposalId:p.proposalId,expectedRevision:p.expectedRevision,intent:p.intent}}));
+      }
+      default:return send(res,id,403,fail("forbidden","Operation is not available to this credential."));
+    }
+  }
+  return createServer({maxHeaderSize:8192,requestTimeout:15000,headersTimeout:10000,keepAliveTimeout:5000},(req,res)=>{
+    const supplied=req.headers["x-request-id"];
+    const id=typeof supplied==="string"&&/^[A-Za-z0-9_-]{1,80}$/.test(supplied)?supplied:randomUUID();
+    void dispatch(req,res,id).catch((error:unknown)=>{
+      if(res.headersSent){res.destroy();return;}
+      res.setHeader("Connection","close");
+      if(error instanceof TransportError)send(res,id,error.status,fail(error.code,error.message));
+      else send(res,id,503,fail("storage_failure","The service could not safely complete the request."));
+    });
+  });
+}
