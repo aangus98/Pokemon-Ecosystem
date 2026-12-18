@@ -2,7 +2,7 @@
  * Storage-facing contract. The simulation does not depend on a database driver.
  * Revisions are storage versions, independent of the simulation turn counter.
  */
-export const PERSISTENCE_SCHEMA_VERSION = 3;
+export const PERSISTENCE_SCHEMA_VERSION = 4;
 export const WORLD_SNAPSHOT_SCHEMA_VERSION = 3;
 
 export interface TimelineRef {
@@ -40,6 +40,9 @@ export interface HistoryDraft {
   readonly sourceId: string;
   readonly correlationId: string;
   readonly correctionOf?: HistoryRef;
+  readonly entityIds?: readonly string[];
+  readonly eventId?: string;
+  readonly topic?: string;
 }
 
 export interface InitializeCampaign extends TimelineRef {
@@ -68,6 +71,22 @@ export type CommitResult =
   | { readonly status: "revision_conflict"; readonly currentRevision: number }
   | { readonly status: "command_conflict" | "not_found" };
 
+export interface ForkTimeline extends TimelineRef {
+  readonly parentTimelineId: string;
+  readonly forkRevision: number;
+}
+
+export interface LegacyImport extends TimelineRef {
+  readonly name: string;
+  readonly json: string;
+  readonly locator: string;
+}
+
+export interface ReplayPage {
+  readonly checkpoints: readonly Checkpoint[];
+  readonly nextAfterRevision: number | null;
+}
+
 export interface CampaignRepository {
   /** Create revision zero; fail if the campaign or root timeline already exists. */
   initialize(request: InitializeCampaign): Promise<Checkpoint>;
@@ -80,6 +99,9 @@ export interface CampaignRepository {
    * A failed commit must publish neither state nor history.
    */
   commit(request: CommitCheckpoint): Promise<CommitResult>;
+  fork(request: ForkTimeline): Promise<Checkpoint>;
+  importLegacy(request: LegacyImport): Promise<Checkpoint>;
+  replay(ref: TimelineRef, afterRevision?: number, limit?: number): Promise<ReplayPage>;
 }
 
 function record(value: unknown): value is Record<string, unknown> {
