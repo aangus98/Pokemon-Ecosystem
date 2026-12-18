@@ -87,6 +87,12 @@ export interface ReplayPage {
   readonly nextAfterRevision: number | null;
 }
 
+/** Trusted receipt lookup; never expose raw ledger payloads directly to the player. */
+export interface CommandReceipt {
+  readonly checkpoint:Checkpoint;
+  readonly records:readonly {readonly kind:HistoryKind;readonly actorId:string|null;readonly payloadJson:string;readonly correlationId:string|null}[];
+}
+
 export interface CampaignRepository {
   /** Create revision zero; fail if the campaign or root timeline already exists. */
   initialize(request: InitializeCampaign): Promise<Checkpoint>;
@@ -99,6 +105,7 @@ export interface CampaignRepository {
    * A failed commit must publish neither state nor history.
    */
   commit(request: CommitCheckpoint): Promise<CommitResult>;
+  loadCommand(ref:TimelineRef,commandId:string):Promise<CommandReceipt|null>;
   fork(request: ForkTimeline): Promise<Checkpoint>;
   importLegacy(request: LegacyImport): Promise<Checkpoint>;
   replay(ref: TimelineRef, afterRevision?: number, limit?: number): Promise<ReplayPage>;
