@@ -302,3 +302,96 @@ test("dialogue has no transcript after cancellation and successful transcript su
     assert.equal(JSON.parse(rows[0]!.payload_json as string).npcWords,"Second reply");
   }finally{db.close();}
 });
+
+test("approved routines save, perform only selected timed actions, and retry without duplication",async()=>{
+  const db=new DatabaseSync(":memory:");
+  try{
+    const repository=new SqliteCampaignRepository(db),e=Expedition.start(),h=harness(repository,e.playerId);
+    const root=await initialize(repository,e);
+    const plan=h.declare({kind:"set_routine",routine:{id:"morning",name:"Morning care and travel",steps:[
+      {minuteOfDay:480,action:{kind:"care",companionId:e.companionId,task:"feed"}},
+      {minuteOfDay:490,action:{kind:"travel",destinationId:e.stops.pond}},
+      {minuteOfDay:520,action:{kind:"wait",requestedSeconds:60}}
+    ]}},0,"set");
+    assert.equal((await h.gateway.execute(plan.request,{...plan.context,approval:undefined})).status,"rejected");
+    assert.deepEqual(await repository.load(scope),root);
+    committed(await plan.run());
+    const advance=h.declare({kind:"advance_routine",routineId:"morning",requestedSeconds:3600},1,"advance");
+    assert.equal((await h.gateway.execute(advance.request,{...advance.context,approval:undefined})).status,"rejected");
+    const receipt=committed(await advance.run());
+    assert.equal(receipt.outcome.elapsedSeconds,3600);
+    assert.equal(receipt.outcome.status,"succeeded");
+    assert.equal(receipt.outcome.facts.filter(f=>f.topic==="action").length,3);
+    const loaded=await restore(repository);
+    assert.equal(loaded.world.getPlayer()?.locationId,e.stops.pond);
+    assert.equal(loaded.world.economy.getItemQuantity(e.playerId,e.rationId),0);
+    assert.equal(loaded.world.playerRoutines.get("morning")?.lastAttemptedAt,2400);
+    assert.equal(loaded.world.actions.exportSnapshot().history.length,3);
+    assert.equal((await advance.run()).status,"already_committed");
+    assert.equal((await restore(repository)).world.actions.exportSnapshot().history.length,3);
+    const records=(await repository.loadCommand(scope,"advance"))!.records;
+    assert.equal(records.filter(r=>r.kind==="action").length,3);
+    assert.equal(records.filter(r=>r.kind==="state_change"&&JSON.parse(r.payloadJson).intent?.kind==="advance_routine").length,1);
+    committed(await h.declare({kind:"remove_routine",routineId:"morning"},2,"remove").run());
+    assert.equal((await restore(repository)).checkpoint().playerRoutines,undefined);
+  }finally{db.close();}
+});
+
+test("routine stops at delivered urgent notice, persists pending action and never auto acknowledges",async()=>{
+  const db=new DatabaseSync(":memory:");
+  try{
+    const repository=new SqliteCampaignRepository(db),e=Expedition.start(),h=harness(repository,e.playerId);
+    e.world.knowledge.scheduleObservation(e.reviewerId,e.stops.office,60,{topic:"private",text:"PRIVATE_ONLY"});
+    await initialize(repository,e);
+    committed(await h.declare({kind:"set_routine",routine:{id:"long",name:"Quiet morning",steps:[{minuteOfDay:480,action:{kind:"wait",requestedSeconds:7200}}]}},0,"set").run());
+    const result=committed(await h.declare({kind:"advance_routine",routineId:"long",requestedSeconds:7200},1,"run").run());
+    assert.equal(result.outcome.status,"interrupted");
+    assert.equal(result.outcome.elapsedSeconds,4800);
+    assert.ok(result.outcome.pendingDecision);
+    assert.ok(result.outcome.facts.some(f=>f.text.includes("Storm runoff")));
+    assert.ok(!JSON.stringify(result).includes("PRIVATE_ONLY"));
+    const loaded=await restore(repository);
+    assert.equal(loaded.world.playerRoutines.get("long")?.lastAttemptedAt,0);
+    assert.ok(loaded.world.actions.getPending());
+    assert.equal((await h.declare({kind:"advance_routine",routineId:"long",requestedSeconds:120},2,"blocked").run()).status,"rejected");
+    committed(await h.declare({kind:"acknowledge_event",eventId:result.outcome.pendingDecision!.id},2,"ack").run());
+    committed(await h.declare({kind:"cancel_action",actionId:loaded.world.actions.getPending()!.id},3,"cancel").run());
+    const later=committed(await h.declare({kind:"advance_routine",routineId:"long",requestedSeconds:60},4,"later").run());
+    assert.equal(later.outcome.elapsedSeconds,60);
+    assert.equal(later.outcome.facts.filter(f=>f.topic==="action").length,0);
+  }finally{db.close();}
+});
+
+test("routine cannot override major action permissions, commitments or approved time horizon",async()=>{
+  const db=new DatabaseSync(":memory:");
+  try{
+    const repository=new SqliteCampaignRepository(db),e=Expedition.start(),h=harness(repository,e.playerId);
+    await initialize(repository,e);
+    const invalid=h.declare({kind:"set_routine",routine:{id:"bad",name:"Bad",steps:[{minuteOfDay:480,action:{kind:"accept_job",jobId:EXPEDITION_DELIVERY_JOB_ID} as never}]}},0,"bad");
+    assert.equal((await invalid.run()).status,"rejected");
+    committed(await h.declare({kind:"set_routine",routine:{id:"trip",name:"Trip",steps:[{minuteOfDay:480,action:{kind:"travel",destinationId:e.stops.office}}]}},0,"set").run());
+    const short=committed(await h.declare({kind:"advance_routine",routineId:"trip",requestedSeconds:60},1,"short").run());
+    assert.equal(short.outcome.status,"blocked");
+    assert.equal(short.outcome.elapsedSeconds,0);
+    assert.equal((await restore(repository)).world.playerRoutines.get("trip")?.lastAttemptedAt,null);
+    committed(await h.declare({kind:"accept_job",jobId:EXPEDITION_DELIVERY_JOB_ID},2,"job").run());
+    committed(await h.declare({kind:"set_routine",routine:{id:"idle",name:"Afternoon",steps:[{minuteOfDay:720,action:{kind:"wait",requestedSeconds:60}}]}},3,"idle").run());
+    const deadline=committed(await h.declare({kind:"advance_routine",routineId:"idle",requestedSeconds:7200},4,"deadline").run());
+    assert.equal(deadline.outcome.status,"blocked");
+    assert.equal(deadline.outcome.elapsedSeconds,2700);
+    assert.equal((await restore(repository)).world.jobs.getDelivery(EXPEDITION_DELIVERY_JOB_ID)?.status,"accepted");
+  }finally{db.close();}
+});
+
+test("routine snapshots reject invalid owners and markers and keep legacy snapshots unchanged",()=>{
+  const e=Expedition.start();
+  assert.equal(e.checkpoint().playerRoutines,undefined);
+  e.world.playerRoutines.set(e.world,{id:"wait",name:"Wait",steps:[{minuteOfDay:480,action:{kind:"wait",requestedSeconds:60}}]});
+  const saved=e.checkpoint();
+  assert.deepEqual(Expedition.fromSnapshot(saved).checkpoint(),saved);
+  const invalid=structuredClone(saved);
+  invalid.playerRoutines![0]!.playerId="not-player";
+  assert.throws(()=>Expedition.fromSnapshot(invalid));
+  invalid.playerRoutines![0]!.playerId=e.playerId;invalid.playerRoutines![0]!.lastAttemptedAt=1;
+  assert.throws(()=>Expedition.fromSnapshot(invalid));
+});
