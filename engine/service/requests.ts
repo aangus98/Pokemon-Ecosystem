@@ -1,0 +1,64 @@
+import type { GatewayProposal, GatewayRequest } from "../gateway/contracts.js";
+import { parseGatewayRequest } from "../gateway/validation.js";
+import type { HistoryQuery } from "../../saves/persistence/retrieval.js";
+import type { HistoryKind,TimelineRef } from "../../saves/persistence/contracts.js";
+
+const object=(v:unknown):v is Record<string,unknown>=>typeof v==="object"&&v!==null&&!Array.isArray(v);
+const id=(x:unknown):x is string=>typeof x==="string"&&x.trim().length>0&&x.length<=256&&!x.includes("\0");
+const integer=(x:unknown):x is number=>typeof x==="number"&&Number.isSafeInteger(x)&&x>=0;
+function exact(v:Record<string,unknown>,required:string[],optional:string[]=[]):boolean{
+  return required.every(k=>Object.hasOwn(v,k))&&Object.keys(v).every(k=>required.includes(k)||optional.includes(k));
+}
+const base=["version","kind","campaignId","timelineId"];
+function scope(v:Record<string,unknown>):TimelineRef|undefined{
+  if(v.version!==1||!id(v.campaignId)||!id(v.timelineId))return undefined;
+  return {campaignId:v.campaignId,timelineId:v.timelineId};
+}
+export type TransportRequest=GatewayRequest|
+  (TimelineRef&{kind:"review";proposalId:string})|
+  (TimelineRef&{kind:"approve";proposal:GatewayProposal})|
+  (TimelineRef&{kind:"admin_checkpoint";revision?:number})|
+  (TimelineRef&{kind:"admin_history";query:HistoryQuery});
+const historyKinds:readonly HistoryKind[]=["command","outcome","action","event","roll","dialogue","state_change","knowledge","transaction","correction"];
+function historyQuery(v:unknown,s:TimelineRef):HistoryQuery|undefined{
+  if(!object(v)||!exact(v,[],["entityId","eventId","topic","kind","fromTime","throughTime","fromDate","throughDate","limit","after","includeAncestors"]))return undefined;
+  for(const key of ["entityId","eventId","topic","fromDate","throughDate"] as const)if(Object.hasOwn(v,key)&&!id(v[key]))return undefined;
+  if(Object.hasOwn(v,"kind")&&!historyKinds.includes(v.kind as HistoryKind))return undefined;
+  for(const key of ["fromTime","throughTime"] as const)if(Object.hasOwn(v,key)&&!integer(v[key]))return undefined;
+  if(Object.hasOwn(v,"limit")&&(!integer(v.limit)||v.limit<1||v.limit>100))return undefined;
+  if(Object.hasOwn(v,"includeAncestors")&&typeof v.includeAncestors!=="boolean")return undefined;
+  if(Object.hasOwn(v,"after")){
+    const a=v.after;
+    if(!object(a)||!exact(a,["campaignId","timelineId","queryKey","throughRevision","depth","revision","ordinal"])||
+       a.campaignId!==s.campaignId||a.timelineId!==s.timelineId||
+       typeof a.queryKey!=="string"||!/^[0-9a-f]{64}$/.test(a.queryKey)||
+       !integer(a.throughRevision)||!integer(a.depth)||!integer(a.revision)||!integer(a.ordinal))return undefined;
+  }
+  return {...s,...v} as HistoryQuery;
+}
+export function parseTransportRequest(input:unknown):TransportRequest|undefined{
+  if(!object(input))return undefined;
+  const s=scope(input);
+  if(!s)return undefined;
+  switch(input.kind){
+    case "review":
+      return exact(input,[...base,"proposalId"])&&id(input.proposalId)?{...s,kind:"review",proposalId:input.proposalId}:undefined;
+    case "approve":{
+      if(!exact(input,[...base,"proposalId","expectedRevision","intent"]))return undefined;
+      const parsed=parseGatewayRequest({...input,kind:"propose"});
+      return parsed.status==="parsed"&&parsed.request.kind==="propose"?{...s,kind:"approve",proposal:parsed.request}:undefined;
+    }
+    case "admin_checkpoint":
+      if(!exact(input,base,["revision"])||(Object.hasOwn(input,"revision")&&!integer(input.revision)))return undefined;
+      return {...s,kind:"admin_checkpoint",...(integer(input.revision)&&{revision:input.revision})};
+    case "admin_history":{
+      if(!exact(input,[...base,"query"]))return undefined;
+      const q=historyQuery(input.query,s);
+      return q?{...s,kind:"admin_history",query:q}:undefined;
+    }
+    default:{
+      const parsed=parseGatewayRequest(input);
+      return parsed.status==="parsed"?parsed.request:undefined;
+    }
+  }
+}

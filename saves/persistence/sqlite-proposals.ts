@@ -103,6 +103,10 @@ export class SqliteProposalStore implements ProposalStore {
     });}catch{return storage();}
   }
   async load(scope:TimelineRef,id:string):Promise<GatewayProposal|null>{return this.read(scope,id)?.proposal??null;}
+  async loadForPlayer(scope:TimelineRef,id:string,playerId:string):Promise<GatewayProposal|null>{
+    const prior=this.read(scope,id);
+    return prior&&prior.playerId===playerId?prior.proposal:null;
+  }
   private readApproval(prior:Stored):PlayerApproval|null{
     const p=prior.proposal;
     const row=this.db.prepare("SELECT approval_json FROM gateway_approvals WHERE campaign_id=? AND timeline_id=? AND proposal_id=?").get(p.campaignId,p.timelineId,p.proposalId);
