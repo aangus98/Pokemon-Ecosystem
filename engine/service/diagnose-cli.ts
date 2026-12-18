@@ -11,7 +11,7 @@ try{
   if(!campaignId||!timelineId||extra.length||!process.env.RPG_DB_PATH)throw new Error("Invalid arguments.");
   const path=resolve(process.env.RPG_DB_PATH),stat=statSync(path);
   if(!stat.isFile()||(process.platform!=="win32"&&(stat.mode&0o077)!==0))throw new Error("Unsafe database permissions.");
-  db=new DatabaseSync(path,{readOnly:true});
+  db=new DatabaseSync(path);
   const report=await diagnoseTimeline(new SqliteCampaignRepository(db),{campaignId,timelineId});
   console.log(JSON.stringify(report,null,2));
   if(!report.ready)process.exitCode=1;
