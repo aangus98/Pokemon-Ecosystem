@@ -1,3 +1,4 @@
+import { CausalEventSystem } from "../engine/causal-events.js";
 import { PlayerRoutineBook } from "../engine/player-routines.js";
 import type { SavedRoutine } from "../engine/player-routines.js";
 
@@ -176,6 +177,7 @@ export class WorldState {
   public readonly events: EventEngine;
   public readonly actions: ActionEngine;
   public readonly knowledge: KnowledgeSystem;
+  public readonly causalEvents: CausalEventSystem;
   readonly #modulePlan:ModulePlan;
   readonly #instances:Partial<ModuleInstances>={};
   getModuleManifest():ModuleManifest{return this.#modulePlan.manifest();}
@@ -240,6 +242,7 @@ export class WorldState {
     this.events = new EventEngine(this, options.eventSnapshot);
     this.routes = new RouteNetwork(this);
     this.knowledge = new KnowledgeSystem(this);
+    this.causalEvents = new CausalEventSystem(this);
     // Core action infrastructure has optional hooks, installed below in
     // dependency order. Existing typed system accessors remain fail-closed.
     const factories:{[K in OptionalModuleId]:()=>ModuleInstances[K]}={
