@@ -27,11 +27,11 @@ Turn the archived legacy campaign (II.5.1) into structured, queryable history: c
 - **Story time:** keeps the source's own wording (`label`). A `date`, and a `time` only with a date, are added only when stated or justified. Appointments must have a story time.
 - **Typed fields per kind:** unknown or missing fields are rejected. References must point to a record of the right kind: a Pokémon's `keeperRef` must be a character; a `locationRef` must be a location.
 - **Dialogue:** the `utterance` must appear in its own quoted evidence.
-- **Historical game mechanics:** levels, XP and stats go in a Pokémon's `recordedMechanics` as verbatim archival text. II.5.4 proposes conversions; nothing is imported as current rules here.
+- **Historical game mechanics:** levels, XP, stats and talents go in a character's or Pokémon's `recordedMechanics` as verbatim archival text. II.5.4 proposes conversions; nothing is imported as current rules here.
 
 | Kind | Required fields | Optional fields |
 | --- | --- | --- |
-| character | name | aliases, role, description |
+| character | name | aliases, role, description, recordedMechanics |
 | pokemon | species | nickname, aliases, keeperRef, sex, description, recordedMechanics |
 | location | name | aliases, region, withinRef, description |
 | event | summary | participantRefs, locationRef |
