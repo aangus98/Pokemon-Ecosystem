@@ -1,3 +1,4 @@
+import { playerChoices } from "./choices.js";
 import { assembleVisibleContext } from "./context-assembly.js";
 import { dialogueTranscript } from "../../systems/dialogue.js";
 import { createHash } from "node:crypto";
@@ -6,7 +7,7 @@ import type { WorldSnapshot } from "../../saves/worldstate.js";
 import { SimulationCoordinator } from "../simulation.js";
 import { EntityStatus, EntityType } from "../types.js";
 import { requiresPlayerDecision } from "../events.js";
-import type { ContextAssemblyResult, GatewayFailure, GatewayQuery, GatewayQueryResult, TrustedPlayerContext, VisibleFact } from "./contracts.js";
+import type { ContextAssemblyResult, GatewayFailure, GatewayQuery, GatewayQueryResult, TrustedPlayerContext, VisibleFact, PlayerChoice } from "./contracts.js";
 import { parseGatewayRequest } from "./validation.js";
 
 function failure(code:GatewayFailure["code"],message:string):GatewayFailure {
@@ -237,12 +238,17 @@ export class PlayerContextReader {
         return failure("player_unavailable","Player context is unavailable.");
       const projection=new PlayerProjection(world,player.id);
       const q=request.query;
-      let page:{facts:VisibleFact[];continuation?:string};
+      let page:{facts:VisibleFact[];continuation?:string;choices?:PlayerChoice[]};
       switch(q.kind){
         case "status":{
           const facts=projection.status();
           // Keep status bounded; longer personal records are separately paginable.
           page={facts:facts.length<=100?facts:[...facts.slice(0,99),{text:"Additional personal records omitted; query your known history.",provenance:"Context limit"}]};
+          break;
+        }
+        case "choices":{
+          const status=projection.status();
+          page={facts:[],choices:playerChoices(world,player.id,status)};
           break;
         }
         case "known_entity":

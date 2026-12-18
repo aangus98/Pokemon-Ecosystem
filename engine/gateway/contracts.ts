@@ -27,6 +27,7 @@ interface GatewayScope extends TimelineRef {
 }
 export type ContextQuery =
   | { readonly kind:"status" }
+  | { readonly kind:"choices" }
   | { readonly kind:"known_entity"; readonly entityId:string }
   | { readonly kind:"knowledge"; readonly topic?:string; readonly limit?:number; readonly after?:string }
   | { readonly kind:"known_history"; readonly topic?:string; readonly limit?:number; readonly after?:string };
@@ -128,11 +129,17 @@ export interface AssembledPlayerContext extends TimelineRef {
   readonly contextDigest:string;
 }
 export type ContextAssemblyResult=GatewayFailure|AssembledPlayerContext;
+/** Visible candidate, not feasibility, approval or a promised outcome. */
+export interface PlayerChoice {
+  readonly label:string;
+  readonly intent:PlayerIntent;
+}
 export interface PlayerView {
   readonly playerId:string;
   readonly inWorldTime:number;
   readonly facts:readonly VisibleFact[];
   readonly continuation?:string;
+  readonly choices?:readonly PlayerChoice[];
 }
 export type GatewayQueryResult = GatewayFailure | {
   readonly status:"available";

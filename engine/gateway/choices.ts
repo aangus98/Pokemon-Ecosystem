@@ -1,0 +1,58 @@
+import { EntityStatus,EntityType } from "../types.js";
+import type { WorldState } from "../../saves/worldstate.js";
+import { EXPEDITION_DELIVERY_JOB_ID,EXPEDITION_DELIVERY_DEADLINE,EXPEDITION_DELIVERY_PAYOUT,EXPEDITION_STOPS } from "../../scenarios/expedition.js";
+import type { PlayerChoice,VisibleFact } from "./contracts.js";
+
+/** Current observable choices. The fixed Saltmarsh trail signs are public
+ * local scenario information, not discovery of arbitrary world routes. Do not
+ * expose actual remote access status, future events, or hidden occupants. */
+export function playerChoices(w:WorldState,playerId:string,status:readonly VisibleFact[]):PlayerChoice[]{
+  const player=w.getPlayer();
+  if(!player||player.id!==playerId)return [];
+  const out:PlayerChoice[]=[];
+  const decision=status.find(f=>f.topic==="decision"&&f.factId);
+  if(decision?.factId)out.push({label:"Acknowledge the delivered notice",intent:{kind:"acknowledge_event",eventId:decision.factId}});
+  const pending=w.actions.getPending();
+  if(pending?.request.actorId===playerId){
+    if(!decision)out.push({label:"Resume your paused action",intent:{kind:"resume_action",actionId:pending.id}});
+    out.push({label:"Cancel your paused action",intent:{kind:"cancel_action",actionId:pending.id}});
+    return out;
+  }
+  if(decision)return out;
+  out.push({label:"Wait 15 minutes",intent:{kind:"wait",requestedSeconds:900}},{label:"Wait one hour",intent:{kind:"wait",requestedSeconds:3600}});
+  if(player.locationId===null)return out;
+  const place=w.entities.get(player.locationId);
+  if(!place||place.status!==EntityStatus.ACTIVE)return out;
+  if(place.type===EntityType.HABITAT&&place.habitatProfileId)out.push({label:"Survey for 15 minutes",intent:{kind:"survey",requestedMinutes:15}});
+  // These routes were established as the expedition's public local travel map.
+  const publicStops:readonly string[]=Object.values(EXPEDITION_STOPS);
+  // Fixed signposted paths and advertised durations; never enumerate live route
+  // access or expose a newly created route that happens to use familiar names.
+  const signs:readonly [string,string,number][]=[
+    [EXPEDITION_STOPS.store,EXPEDITION_STOPS.office,35],[EXPEDITION_STOPS.store,EXPEDITION_STOPS.pond,25],
+    [EXPEDITION_STOPS.office,EXPEDITION_STOPS.estuary,55],[EXPEDITION_STOPS.office,EXPEDITION_STOPS.pond,50],
+    [EXPEDITION_STOPS.pond,EXPEDITION_STOPS.estuary,45]
+  ];
+  if(w.getMetadata().name==="Saltmarsh Expedition"&&publicStops.includes(place.name)){
+    for(const [a,b,minutes] of signs){
+      const name=place.name===a?b:place.name===b?a:undefined;
+      if(!name)continue;
+      const matches=w.entities.getAll().filter(e=>e.name===name&&(e.type===EntityType.HABITAT||e.type===EntityType.LOCATION));
+      if(matches.length===1)out.push({label:`Trail sign: ${name} (nominal ${minutes} min; access checked on declaration)`,intent:{kind:"travel",destinationId:matches[0]!.id}});
+    }
+    if(place.name===EXPEDITION_STOPS.store&&!w.jobs.getDelivery(EXPEDITION_DELIVERY_JOB_ID)&&w.getTime()<EXPEDITION_DELIVERY_DEADLINE)
+      out.push({label:`Parcel delivery offer at the store (${EXPEDITION_DELIVERY_PAYOUT} coins; deadline 09:00)`,intent:{kind:"accept_job",jobId:EXPEDITION_DELIVERY_JOB_ID}});
+  }
+  for(const job of w.jobs.exportSnapshot()){
+    if(job.courierId===playerId&&job.status==="accepted"&&job.destinationId===place.id)
+      out.push({label:"Attempt to complete your accepted delivery",intent:{kind:"complete_job",jobId:job.id}});
+  }
+  for(const c of w.companions.exportSnapshot()){
+    if(c.handlerId!==playerId)continue;
+    const companion=w.entities.get(c.companionId);
+    if(companion?.status!==EntityStatus.ACTIVE||companion.locationId!==place.id)continue;
+    out.push({label:`Feed ${companion.name}`,intent:{kind:"care",companionId:companion.id,task:"feed"}},
+      {label:`Rest with ${companion.name}`,intent:{kind:"care",companionId:companion.id,task:"rest"}});
+  }
+  return out.slice(0,64);
+}

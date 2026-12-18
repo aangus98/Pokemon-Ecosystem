@@ -17,18 +17,21 @@ export const EXPEDITION_DELIVERY_JOB_ID = "survey-office-parcel";
 const JOB_ID = EXPEDITION_DELIVERY_JOB_ID;
 export const TRAIL_NOTICE_TOPIC = "estuary-trail";
 
-const STOPS = {
+export const EXPEDITION_STOPS = {
   store: "General Store",
   office: "Survey Office",
   estuary: "Estuary",
   pond: "Freshwater Pond"
 } as const;
+const STOPS = EXPEDITION_STOPS;
 const SHOP = "General Store Counter";
 const REVIEWER = "Mara, field coordinator";
 const COMPANION = "Turtwig";
 const RATION = "Companion ration";
-const DELIVERY_DEADLINE = TIME.HOUR;
-const DELIVERY_PAYOUT = 24;
+export const EXPEDITION_DELIVERY_DEADLINE = TIME.HOUR;
+export const EXPEDITION_DELIVERY_PAYOUT = 24;
+const DELIVERY_DEADLINE = EXPEDITION_DELIVERY_DEADLINE;
+const DELIVERY_PAYOUT = EXPEDITION_DELIVERY_PAYOUT;
 
 export type ExpeditionStop = keyof typeof STOPS;
 
