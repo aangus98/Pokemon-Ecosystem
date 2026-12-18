@@ -1,3 +1,5 @@
+import { advanceRoutine } from "../player-routines.js";
+import { canReachTime } from "../validation.js";
 import type { Checkpoint, HistoryDraft } from "../../saves/persistence/contracts.js";
 import { inspectSnapshot } from "../../saves/persistence/contracts.js";
 import type { WorldSnapshot } from "../../saves/worldstate.js";
@@ -16,7 +18,7 @@ import { requiresPlayerDecision } from "../events.js";
 import type { AuthorizedIntent, EngineFeasibility, EngineResolution, GatewayFailure, PublicOutcome, TrustedEngineAdapter, VisibleFact } from "./contracts.js";
 
 const source={sourceId:"gateway-engine-v1",locator:"engine:gateway-v1"};
-const worldKeys=["metadata","configuration","clock","playerId","entities","random","events","actions","relationships","routes","economy","deliveries","companions","researchReports","fieldCampaign","canonRegistry"];
+const worldKeys=["metadata","configuration","clock","playerId","entities","random","events","actions","relationships","routes","economy","deliveries","companions","researchReports","fieldCampaign","canonRegistry","playerRoutines"];
 function reject(code:GatewayFailure["code"],message:string):GatewayFailure{return {status:"rejected",code,message};}
 const infeasible=()=>reject("infeasible","The declared action is not currently feasible.");
 const unsupported=()=>reject("unsupported","This action is not supported by the current scenario.");
@@ -68,6 +70,11 @@ function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailu
 
   let engineRequest:ActionRequest|undefined;
   switch(i.kind){
+    case "set_routine":
+      if(!w.playerRoutines.canSet(w,i.routine))return infeasible();break;
+    case "remove_routine":case "advance_routine":
+      if(w.playerRoutines.get(i.routineId)?.playerId!==a.playerId)return infeasible();
+      if(i.kind==="advance_routine"&&!canReachTime(w,w.getTime()+i.requestedSeconds))return infeasible();break;
     case "dialogue":
       engineRequest={kind:"dialogue",actorId:a.playerId,npcId:i.npcId,playerWords:i.playerWords,npcWords:i.npcWords,durationSeconds:DIALOGUE_DURATION};break;
     case "create_entity":
@@ -105,7 +112,7 @@ function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailu
   return {simulation,expedition,raw,engineRequest};
 }
 
-function historyDelta(before:WorldSnapshot,after:WorldSnapshot,a:AuthorizedIntent,createdId?:string):HistoryDraft[]{
+function historyDelta(before:WorldSnapshot,after:WorldSnapshot,a:AuthorizedIntent,createdId?:string,outcome?:PublicOutcome):HistoryDraft[]{
   const rows:HistoryDraft[]=[];
   const common={sourceId:source.sourceId,correlationId:a.commandId};
   const oldEvents=new Set(before.events.history.map(r=>r.event.id));
@@ -134,6 +141,10 @@ function historyDelta(before:WorldSnapshot,after:WorldSnapshot,a:AuthorizedInten
   const newWallet=after.economy?.wallets.find(w=>w.actorId===a.playerId);
   if(JSON.stringify(oldWallet)!==JSON.stringify(newWallet)){
     rows.push({...common,kind:"transaction",simulationTime:after.clock.currentTime,actorId:a.playerId,payloadJson:JSON.stringify({before:oldWallet??null,after:newWallet??null})});
+  }
+  if(a.intent.kind==="set_routine"||a.intent.kind==="remove_routine"||a.intent.kind==="advance_routine"){
+    rows.push({...common,kind:"state_change",topic:"routine",simulationTime:after.clock.currentTime,actorId:a.playerId,
+      payloadJson:JSON.stringify({intent:a.intent,outcome})});
   }
   return rows.sort((a,b)=>a.simulationTime-b.simulationTime);
 }
@@ -168,6 +179,21 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
       let createdId:string|undefined;
       if(engineRequest)result=simulation.submitAction(engineRequest);
       else switch(i.kind){
+        case "set_routine":
+          w.playerRoutines.set(w,i.routine);
+          facts=[{factId:i.routine.id,topic:"routine",text:`Saved your routine: ${i.routine.name}.`,provenance:"Your approved routine"}];break;
+        case "remove_routine":
+          w.playerRoutines.remove(i.routineId);
+          facts=[{factId:i.routineId,topic:"routine",text:"Removed your routine.",provenance:"Your approved routine"}];break;
+        case "advance_routine":{
+          const prior=new Set(w.knowledge.getReports(a.playerId).map(r=>r.id));
+          const run=advanceRoutine(simulation,a.playerId,i.routineId,i.requestedSeconds);
+          status=run.status;
+          facts=[{factId:i.routineId,topic:"routine",text:`Routine advanced ${w.getTime()-start} seconds. ${run.reason}`,provenance:"Committed simulation outcome"},
+            ...run.steps.map(s=>({factId:s.actionId,topic:"action",text:`${s.kind}: ${s.status} (${s.elapsedSeconds} seconds).`,provenance:"Simulation action outcome"})),
+            ...w.knowledge.getReports(a.playerId).filter(r=>!prior.has(r.id)&&r.learnedAt<=w.getTime()).slice(0,32).map(r=>({factId:r.id,topic:r.topic,text:r.text,provenance:r.kind==="reported"?"Notice received; claim unverified":"Your observation",learnedAt:r.learnedAt}))];
+          break;
+        }
         case "create_entity":{
           const entity=draftCreation(i,a,w,reservedCreationIds(expedition));
           if(!entity)return infeasible();
@@ -204,7 +230,7 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
       if("code" in outcome)return outcome;
       const after=snapshot(prepared);
       after.canonRegistry=extendCanon(raw.canonRegistry??canonBaseline(raw.entities,raw.clock.currentTime),after.entities,after.clock.currentTime,a.commandId);
-      return {status:"resolved",snapshot:inspectSnapshot(JSON.stringify(after)),history:historyDelta(raw,after,a,createdId),sources:[source],outcome};
+      return {status:"resolved",snapshot:inspectSnapshot(JSON.stringify(after)),history:historyDelta(raw,after,a,createdId,outcome),sources:[source],outcome};
     }catch{return infeasible();}
   }
 }

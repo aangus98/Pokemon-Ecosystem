@@ -23,6 +23,7 @@ export function intentFocus(intent?:PlayerIntent):{ids:string[];topics:string[]}
     case "accept_job":case "complete_job":return {ids:[],topics:["job"]};
     case "resume_action":case "cancel_action":return {ids:[],topics:["action","decision"]};
     case "acknowledge_event":return {ids:[],topics:["decision"]};
+    case "set_routine":case "remove_routine":case "advance_routine":return {ids:[],topics:["routine","decision"]};
     case "wait":return {ids:[],topics:["decision","action"]};
   }
 }

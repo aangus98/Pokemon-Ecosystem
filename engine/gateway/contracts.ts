@@ -1,3 +1,4 @@
+import type { RoutineDefinition } from "../player-routines.js";
 import type { Checkpoint, HistoryDraft, SnapshotEnvelope, SourceDraft, TimelineRef } from "../../saves/persistence/contracts.js";
 
 export const GATEWAY_VERSION = 1 as const;
@@ -7,6 +8,9 @@ export type GatewayVersion = typeof GATEWAY_VERSION;
  * Wait and survey duration are requested player choices, not an assertion of elapsed time.
  */
 export type PlayerIntent =
+  | { readonly kind:"set_routine"; readonly routine:RoutineDefinition }
+  | { readonly kind:"remove_routine"; readonly routineId:string }
+  | { readonly kind:"advance_routine"; readonly routineId:string; readonly requestedSeconds:number }
   | { readonly kind:"travel"; readonly destinationId:string }
   | { readonly kind:"wait"; readonly requestedSeconds:number }
   | { readonly kind:"survey"; readonly requestedMinutes:number; readonly trackerId?:string; readonly station?:"blind" }

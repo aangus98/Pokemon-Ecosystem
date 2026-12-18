@@ -1,3 +1,5 @@
+import { PlayerRoutineBook } from "../engine/player-routines.js";
+import type { SavedRoutine } from "../engine/player-routines.js";
 
 // ==========================================
 // Pokemon Ecosystem
@@ -102,6 +104,7 @@ export interface WorldSnapshot {
   playerId: EntityId | null;
   entities: BaseEntity[];
   canonRegistry?: CanonSnapshot;
+  playerRoutines?: SavedRoutine[];
   random: RandomSnapshot;
   events: EventSnapshot;
   actions?: ActionSnapshot;
@@ -164,6 +167,7 @@ export class WorldState {
 
   private playerId: EntityId | null = null;
   private canonRegistry?: CanonSnapshot;
+  readonly playerRoutines=new PlayerRoutineBook();
 
   public readonly entities: EntityRegistry;
   public readonly routes: RouteNetwork;
@@ -383,6 +387,7 @@ export class WorldState {
       playerId: this.playerId,
 
       entities,
+      ...(this.playerRoutines.list().length>0&&{playerRoutines:this.playerRoutines.list()}),
       ...(this.canonRegistry!==undefined&&{canonRegistry:structuredClone(this.canonRegistry)}),
       ...(routes.length > 0 ? { routes } : {}),
       ...(economy&&(economy.wallets.length || economy.shops.length) ? { economy } : {}),
@@ -472,6 +477,7 @@ export class WorldState {
       world.playerId = snapshot.playerId;
     }
 
+    if(snapshot.playerRoutines!==undefined)world.playerRoutines.restore(snapshot.playerRoutines,world);
     return world;
   }
 }

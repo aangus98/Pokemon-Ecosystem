@@ -19,6 +19,7 @@ export function playerChoices(w:WorldState,playerId:string,status:readonly Visib
     return out;
   }
   if(decision)return out;
+  for(const r of w.playerRoutines.list())if(r.playerId===playerId)out.push({label:`Advance routine: ${r.name} (one hour)`,intent:{kind:"advance_routine",routineId:r.id,requestedSeconds:3600}});
   out.push({label:"Wait 15 minutes",intent:{kind:"wait",requestedSeconds:900}},{label:"Wait one hour",intent:{kind:"wait",requestedSeconds:3600}});
   if(player.locationId===null)return out;
   const place=w.entities.get(player.locationId);
