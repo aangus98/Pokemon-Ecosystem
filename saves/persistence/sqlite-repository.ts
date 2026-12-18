@@ -4,7 +4,7 @@ import { SimulationCoordinator } from "../../engine/simulation.js";
 import type { WorldSnapshot } from "../worldstate.js";
 import type {
   CampaignRepository, Checkpoint, CommitCheckpoint, CommitResult, InitializeCampaign,
-  SnapshotEnvelope, SourceDraft, TimelineRef, ForkTimeline, LegacyImport, ReplayPage
+  SnapshotEnvelope, SourceDraft, TimelineRef, ForkTimeline, LegacyImport, ReplayPage, CommandReceipt, HistoryKind
 } from "./contracts.js";
 import { inspectSnapshot } from "./contracts.js";
 import { assertIdentityContinuity, CheckpointIdentityIndex, validateTimelineRef } from "./identity.js";
@@ -216,6 +216,23 @@ export class SqliteCampaignRepository implements CampaignRepository {
       return;
     }
     insertLedgerSource(this.db, { ...source, campaignId });
+  }
+
+  async loadCommand(ref:TimelineRef,commandId:string):Promise<CommandReceipt|null>{
+    validateTimelineRef(ref);
+    text(commandId,"command ID");
+    const receipt=this.db.prepare("SELECT committed_revision FROM commands WHERE campaign_id=? AND timeline_id=? AND command_id=?").get(ref.campaignId,ref.timelineId,commandId);
+    if(!receipt)return null;
+    revision(receipt.committed_revision);
+    const checkpoint=this.read(ref,receipt.committed_revision);
+    if(!checkpoint)throw new Error("Command receipt has no published checkpoint.");
+    const records=this.db.prepare("SELECT kind,actor_id,payload_json,correlation_id FROM history WHERE campaign_id=? AND timeline_id=? AND revision=? ORDER BY ordinal")
+      .all(ref.campaignId,ref.timelineId,checkpoint.revision).map(row=>{
+        if(typeof row.kind!=="string"||typeof row.payload_json!=="string"||
+          (row.actor_id!==null&&typeof row.actor_id!=="string")||(row.correlation_id!==null&&typeof row.correlation_id!=="string"))throw new Error("Invalid stored command history.");
+        return {kind:row.kind as HistoryKind,actorId:row.actor_id,payloadJson:row.payload_json,correlationId:row.correlation_id};
+      });
+    return {checkpoint,records};
   }
 
   async commit(request: CommitCheckpoint): Promise<CommitResult> {
