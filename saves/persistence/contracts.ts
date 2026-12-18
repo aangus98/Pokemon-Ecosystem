@@ -2,7 +2,7 @@
  * Storage-facing contract. The simulation does not depend on a database driver.
  * Revisions are storage versions, independent of the simulation turn counter.
  */
-export const PERSISTENCE_SCHEMA_VERSION = 4;
+export const PERSISTENCE_SCHEMA_VERSION = 5;
 export const WORLD_SNAPSHOT_SCHEMA_VERSION = 3;
 
 export interface TimelineRef {

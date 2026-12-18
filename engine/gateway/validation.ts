@@ -31,6 +31,15 @@ function optionalInt(value:RecordValue,key:string,min:number,max:number):number|
   return Object.hasOwn(value,key)?integer(value[key],min,max):undefined;
 }
 
+function optionalList(value:RecordValue,key:string):string[]|undefined {
+  if(!Object.hasOwn(value,key))return undefined;
+  const items=value[key];
+  if(!Array.isArray(items)||items.length>8)throw new Error("Invalid focus list.");
+  const result=items.map(value=>text(value));
+  if(new Set(result).size!==result.length)throw new Error("Duplicate focus value.");
+  return result;
+}
+
 /** Reject rather than strip unexpected fields (including dice, modifiers, balances or canon mutations). */
 export function parsePlayerIntent(input:unknown):PlayerIntent {
   const value=object(input);
@@ -108,6 +117,13 @@ export function parseGatewayRequest(input:unknown):ParsedRequest {
       case "query":
         exact(value,[...base,"requestId","query"]);
         return {status:"parsed",request:{...scope,kind:"query",requestId:text(value.requestId),query:parseQuery(value.query)}};
+      case "assemble":{
+        exact(value,[...base,"requestId","expectedRevision"],["intent","entityIds","topics"]);
+        const entityIds=optionalList(value,"entityIds"),topics=optionalList(value,"topics");
+        return {status:"parsed",request:{...scope,kind:"assemble",requestId:text(value.requestId),expectedRevision:integer(value.expectedRevision),
+          ...(Object.hasOwn(value,"intent")&&{intent:parsePlayerIntent(value.intent)}),
+          ...(entityIds!==undefined&&{entityIds}),...(topics!==undefined&&{topics})}};
+      }
       case "propose":
         exact(value,[...base,"proposalId","expectedRevision","intent"]);
         return {status:"parsed",request:{...scope,kind:"propose",proposalId:text(value.proposalId),expectedRevision:integer(value.expectedRevision),intent:parsePlayerIntent(value.intent)}};

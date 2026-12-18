@@ -48,7 +48,16 @@ export interface GatewayExecute extends GatewayScope {
   readonly proposalId:string;
   readonly expectedRevision:number;
 }
-export type GatewayRequest = GatewayQuery|GatewayProposal|GatewayExecute;
+/** Bounded focus hints only. The model cannot choose an actor or reasoning budget. */
+export interface ContextAssemblyRequest extends GatewayScope {
+  readonly kind:"assemble";
+  readonly requestId:string;
+  readonly expectedRevision:number;
+  readonly intent?:PlayerIntent;
+  readonly entityIds?:readonly string[];
+  readonly topics?:readonly string[];
+}
+export type GatewayRequest = GatewayQuery|GatewayProposal|GatewayExecute|ContextAssemblyRequest;
 
 export interface GatewayFailure {
   readonly status:"rejected";
@@ -94,6 +103,31 @@ export interface VisibleFact {
   /** Player-visible provenance label; never raw database/source content. */
   readonly provenance?:string;
 }
+export interface ReasoningPlan {
+  readonly policyVersion:1;
+  readonly mode:"engine_only"|"creative"|"interpretive";
+  readonly reason:string;
+  readonly maxModelCalls:number;
+  readonly maxFacts:number;
+  readonly maxContextBytes:number;
+}
+/** Trusted provenance of the bounded context used to prepare a proposal. */
+export interface ProposalOrigin {
+  readonly contextDigest:string;
+  readonly plan:ReasoningPlan;
+}
+export interface AssembledPlayerContext extends TimelineRef {
+  readonly status:"available";
+  readonly revision:number;
+  readonly playerId:string;
+  readonly inWorldTime:number;
+  readonly plan:ReasoningPlan;
+  readonly facts:readonly VisibleFact[];
+  /** Omitted player-visible facts only; never count hidden records. */
+  readonly omitted:number;
+  readonly contextDigest:string;
+}
+export type ContextAssemblyResult=GatewayFailure|AssembledPlayerContext;
 export interface PlayerView {
   readonly playerId:string;
   readonly inWorldTime:number;
@@ -126,6 +160,7 @@ export type GatewayExecutionResult = GatewayFailure | {
 
 /** Interface for the trusted service. Implementations belong to subsequent milestones. */
 export interface GatewayService {
+  assemble(request:ContextAssemblyRequest,context:TrustedPlayerContext):Promise<ContextAssemblyResult>;
   query(request:GatewayQuery, context:TrustedPlayerContext):Promise<GatewayQueryResult>;
   validate(request:GatewayExecute, proposal:GatewayProposal, context:TrustedPlayerContext):GatewayValidation;
   execute(request:GatewayExecute, context:TrustedPlayerContext):Promise<GatewayExecutionResult>;

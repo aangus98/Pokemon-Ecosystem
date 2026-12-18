@@ -308,7 +308,42 @@ CREATE TRIGGER timeline_no_delete BEFORE DELETE ON timelines BEGIN
 END;
 `;
 
-/** Provision an empty database or migrate v1/v2/v3; refuse unknown versions. */
+/** Durable proposal and independent player approval records. These are not world
+ * history until the transactional gateway commits the accepted command. */
+export const SQLITE_MIGRATION_V5 = `
+CREATE TABLE gateway_proposals (
+  campaign_id TEXT NOT NULL,
+  timeline_id TEXT NOT NULL,
+  proposal_id TEXT NOT NULL,
+  player_id TEXT NOT NULL,
+  expected_revision INTEGER NOT NULL CHECK(expected_revision BETWEEN 0 AND 9007199254740991),
+  proposal_json TEXT NOT NULL CHECK(json_valid(proposal_json) AND json_type(proposal_json)='object'),
+  origin_json TEXT CHECK(origin_json IS NULL OR (json_valid(origin_json) AND json_type(origin_json)='object')),
+  PRIMARY KEY(campaign_id,timeline_id,proposal_id),
+  FOREIGN KEY(campaign_id,timeline_id,expected_revision) REFERENCES checkpoints(campaign_id,timeline_id,revision),
+  FOREIGN KEY(campaign_id,timeline_id,player_id) REFERENCES entities(campaign_id,timeline_id,entity_id)
+) STRICT;
+CREATE TABLE gateway_approvals (
+  campaign_id TEXT NOT NULL,
+  timeline_id TEXT NOT NULL,
+  proposal_id TEXT NOT NULL,
+  approval_json TEXT NOT NULL CHECK(json_valid(approval_json) AND json_type(approval_json)='object'),
+  PRIMARY KEY(campaign_id,timeline_id,proposal_id),
+  FOREIGN KEY(campaign_id,timeline_id,proposal_id) REFERENCES gateway_proposals(campaign_id,timeline_id,proposal_id)
+) STRICT;
+CREATE TRIGGER proposal_no_replace BEFORE INSERT ON gateway_proposals WHEN EXISTS (
+  SELECT 1 FROM gateway_proposals WHERE campaign_id=NEW.campaign_id AND timeline_id=NEW.timeline_id AND proposal_id=NEW.proposal_id
+) BEGIN SELECT RAISE(ABORT,'Proposal identity already exists'); END;
+CREATE TRIGGER proposal_no_update BEFORE UPDATE ON gateway_proposals BEGIN SELECT RAISE(ABORT,'Proposal is immutable'); END;
+CREATE TRIGGER proposal_no_delete BEFORE DELETE ON gateway_proposals BEGIN SELECT RAISE(ABORT,'Proposal is immutable'); END;
+CREATE TRIGGER approval_no_replace BEFORE INSERT ON gateway_approvals WHEN EXISTS (
+  SELECT 1 FROM gateway_approvals WHERE campaign_id=NEW.campaign_id AND timeline_id=NEW.timeline_id AND proposal_id=NEW.proposal_id
+) BEGIN SELECT RAISE(ABORT,'Approval already exists'); END;
+CREATE TRIGGER approval_no_update BEFORE UPDATE ON gateway_approvals BEGIN SELECT RAISE(ABORT,'Approval is immutable'); END;
+CREATE TRIGGER approval_no_delete BEFORE DELETE ON gateway_approvals BEGIN SELECT RAISE(ABORT,'Approval is immutable'); END;
+`;
+
+/** Provision an empty database or migrate v1–v4; refuse unknown versions. */
 export function provisionSqliteSchema(db: DatabaseSync): void {
   db.exec("PRAGMA foreign_keys = ON");
   if (db.prepare("PRAGMA foreign_keys").get()?.foreign_keys !== 1) {
@@ -317,7 +352,7 @@ export function provisionSqliteSchema(db: DatabaseSync): void {
   db.exec("BEGIN IMMEDIATE");
   try {
     const version = db.prepare("PRAGMA user_version").get()?.user_version;
-    if (version !== 0 && version !== 1 && version !== 2 && version !== 3 && version !== PERSISTENCE_SCHEMA_VERSION) {
+    if (version !== 0 && version !== 1 && version !== 2 && version !== 3 && version !== 4 && version !== PERSISTENCE_SCHEMA_VERSION) {
       throw new Error("Unsupported persistence schema version.");
     }
     if (version === 0) {
@@ -333,6 +368,9 @@ export function provisionSqliteSchema(db: DatabaseSync): void {
     }
     if (version === 0 || version === 1 || version === 2 || version === 3) {
       db.exec(SQLITE_MIGRATION_V4);
+    }
+    if (version === 0 || version === 1 || version === 2 || version === 3 || version === 4) {
+      db.exec(SQLITE_MIGRATION_V5);
       db.exec(`PRAGMA user_version = ${PERSISTENCE_SCHEMA_VERSION}`);
     }
     db.exec("COMMIT");

@@ -1,3 +1,4 @@
+import { assembleVisibleContext } from "./context-assembly.js";
 import { dialogueTranscript } from "../../systems/dialogue.js";
 import { createHash } from "node:crypto";
 import type { CampaignRepository, Checkpoint, TimelineRef } from "../../saves/persistence/contracts.js";
@@ -5,7 +6,7 @@ import type { WorldSnapshot } from "../../saves/worldstate.js";
 import { SimulationCoordinator } from "../simulation.js";
 import { EntityStatus, EntityType } from "../types.js";
 import { requiresPlayerDecision } from "../events.js";
-import type { GatewayFailure, GatewayQuery, GatewayQueryResult, TrustedPlayerContext, VisibleFact } from "./contracts.js";
+import type { ContextAssemblyResult, GatewayFailure, GatewayQuery, GatewayQueryResult, TrustedPlayerContext, VisibleFact } from "./contracts.js";
 import { parseGatewayRequest } from "./validation.js";
 
 function failure(code:GatewayFailure["code"],message:string):GatewayFailure {
@@ -200,6 +201,25 @@ function paginate(facts:VisibleFact[],query:PagedQuery,checkpoint:Checkpoint,pla
  */
 export class PlayerContextReader {
   constructor(private readonly repository:Pick<CampaignRepository,"load">){}
+  async assemble(input:unknown,context:TrustedPlayerContext):Promise<ContextAssemblyResult>{
+    const parsed=parseGatewayRequest(input);
+    if(parsed.status!=="parsed"||parsed.request.kind!=="assemble")return failure("malformed","Invalid context assembly request.");
+    const request=parsed.request;
+    if(!sameScope(request,context))return failure("scope_mismatch","Request is not in this campaign timeline.");
+    if(request.expectedRevision!==context.currentRevision)return failure("revision_conflict","Campaign state has changed; refresh your context.");
+    if(!context.playerAvailable||typeof context.playerId!=="string"||!context.playerId.trim())return failure("player_unavailable","Player context is unavailable.");
+    try{
+      const checkpoint=await this.repository.load({campaignId:context.campaignId,timelineId:context.timelineId});
+      if(!checkpoint)return failure("not_found","Player context is unavailable.");
+      if(!sameScope(checkpoint,context))return failure("scope_mismatch","Request is not in this campaign timeline.");
+      if(checkpoint.revision!==context.currentRevision)return failure("revision_conflict","Campaign state has changed; refresh your context.");
+      const world=SimulationCoordinator.fromSnapshot(JSON.parse(checkpoint.snapshot.json) as WorldSnapshot).world;
+      const player=world.getPlayer();
+      if(!player||player.id!==context.playerId||player.type!==EntityType.HUMAN||player.status!==EntityStatus.ACTIVE)
+        return failure("player_unavailable","Player context is unavailable.");
+      return assembleVisibleContext(request,player.id,world.getTime(),new PlayerProjection(world,player.id));
+    }catch{return failure("storage_failure","Player context could not be assembled.");}
+  }
   async query(input:unknown,context:TrustedPlayerContext):Promise<GatewayQueryResult>{
     const parsed=parseGatewayRequest(input);
     if(parsed.status!=="parsed"||parsed.request.kind!=="query")return failure("malformed","Invalid player context request.");
