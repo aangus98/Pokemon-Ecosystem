@@ -1,0 +1,829 @@
+{
+  "version": 1,
+  "places": [
+    {
+      "id": "region:kanto",
+      "parentId": null,
+      "name": "Kanto",
+      "kind": "region",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kanto:pallet-town",
+      "parentId": "region:kanto",
+      "name": "Pallet Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kanto:viridian-city",
+      "parentId": "region:kanto",
+      "name": "Viridian City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kanto:pewter-city",
+      "parentId": "region:kanto",
+      "name": "Pewter City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kanto:cerulean-city",
+      "parentId": "region:kanto",
+      "name": "Cerulean City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kanto:vermilion-city",
+      "parentId": "region:kanto",
+      "name": "Vermilion City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kanto:celadon-city",
+      "parentId": "region:kanto",
+      "name": "Celadon City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kanto:fuchsia-city",
+      "parentId": "region:kanto",
+      "name": "Fuchsia City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kanto:saffron-city",
+      "parentId": "region:kanto",
+      "name": "Saffron City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kanto:cinnabar-island",
+      "parentId": "region:kanto",
+      "name": "Cinnabar Island",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "region:johto",
+      "parentId": null,
+      "name": "Johto",
+      "kind": "region",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:johto:new-bark-town",
+      "parentId": "region:johto",
+      "name": "New Bark Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:johto:cherrygrove-city",
+      "parentId": "region:johto",
+      "name": "Cherrygrove City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:johto:violet-city",
+      "parentId": "region:johto",
+      "name": "Violet City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:johto:azalea-town",
+      "parentId": "region:johto",
+      "name": "Azalea Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:johto:goldenrod-city",
+      "parentId": "region:johto",
+      "name": "Goldenrod City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:johto:ecruteak-city",
+      "parentId": "region:johto",
+      "name": "Ecruteak City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:johto:olivine-city",
+      "parentId": "region:johto",
+      "name": "Olivine City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:johto:cianwood-city",
+      "parentId": "region:johto",
+      "name": "Cianwood City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:johto:mahogany-town",
+      "parentId": "region:johto",
+      "name": "Mahogany Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:johto:blackthorn-city",
+      "parentId": "region:johto",
+      "name": "Blackthorn City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "region:hoenn",
+      "parentId": null,
+      "name": "Hoenn",
+      "kind": "region",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:hoenn:littleroot-town",
+      "parentId": "region:hoenn",
+      "name": "Littleroot Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:hoenn:oldale-town",
+      "parentId": "region:hoenn",
+      "name": "Oldale Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:hoenn:petalburg-city",
+      "parentId": "region:hoenn",
+      "name": "Petalburg City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:hoenn:rustboro-city",
+      "parentId": "region:hoenn",
+      "name": "Rustboro City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:hoenn:dewford-town",
+      "parentId": "region:hoenn",
+      "name": "Dewford Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:hoenn:slateport-city",
+      "parentId": "region:hoenn",
+      "name": "Slateport City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:hoenn:mauville-city",
+      "parentId": "region:hoenn",
+      "name": "Mauville City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:hoenn:lavaridge-town",
+      "parentId": "region:hoenn",
+      "name": "Lavaridge Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:hoenn:fortree-city",
+      "parentId": "region:hoenn",
+      "name": "Fortree City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:hoenn:lilycove-city",
+      "parentId": "region:hoenn",
+      "name": "Lilycove City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:hoenn:sootopolis-city",
+      "parentId": "region:hoenn",
+      "name": "Sootopolis City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "region:sinnoh",
+      "parentId": null,
+      "name": "Sinnoh",
+      "kind": "region",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:sinnoh:twinleaf-town",
+      "parentId": "region:sinnoh",
+      "name": "Twinleaf Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:sinnoh:sandgem-town",
+      "parentId": "region:sinnoh",
+      "name": "Sandgem Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:sinnoh:jubilife-city",
+      "parentId": "region:sinnoh",
+      "name": "Jubilife City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:sinnoh:oreburgh-city",
+      "parentId": "region:sinnoh",
+      "name": "Oreburgh City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:sinnoh:floaroma-town",
+      "parentId": "region:sinnoh",
+      "name": "Floaroma Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:sinnoh:eterna-city",
+      "parentId": "region:sinnoh",
+      "name": "Eterna City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:sinnoh:hearthome-city",
+      "parentId": "region:sinnoh",
+      "name": "Hearthome City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:sinnoh:solaceon-town",
+      "parentId": "region:sinnoh",
+      "name": "Solaceon Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:sinnoh:veilstone-city",
+      "parentId": "region:sinnoh",
+      "name": "Veilstone City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:sinnoh:pastoria-city",
+      "parentId": "region:sinnoh",
+      "name": "Pastoria City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:sinnoh:canalave-city",
+      "parentId": "region:sinnoh",
+      "name": "Canalave City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:sinnoh:snowpoint-city",
+      "parentId": "region:sinnoh",
+      "name": "Snowpoint City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:sinnoh:sunyshore-city",
+      "parentId": "region:sinnoh",
+      "name": "Sunyshore City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "region:unova",
+      "parentId": null,
+      "name": "Unova",
+      "kind": "region",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:unova:nuvema-town",
+      "parentId": "region:unova",
+      "name": "Nuvema Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:unova:accumula-town",
+      "parentId": "region:unova",
+      "name": "Accumula Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:unova:striaton-city",
+      "parentId": "region:unova",
+      "name": "Striaton City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:unova:nacrene-city",
+      "parentId": "region:unova",
+      "name": "Nacrene City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:unova:castelia-city",
+      "parentId": "region:unova",
+      "name": "Castelia City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:unova:nimbasa-city",
+      "parentId": "region:unova",
+      "name": "Nimbasa City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:unova:driftveil-city",
+      "parentId": "region:unova",
+      "name": "Driftveil City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:unova:mistralton-city",
+      "parentId": "region:unova",
+      "name": "Mistralton City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:unova:icirrus-city",
+      "parentId": "region:unova",
+      "name": "Icirrus City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:unova:opelucid-city",
+      "parentId": "region:unova",
+      "name": "Opelucid City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "region:kalos",
+      "parentId": null,
+      "name": "Kalos",
+      "kind": "region",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kalos:vaniville-town",
+      "parentId": "region:kalos",
+      "name": "Vaniville Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kalos:aquacorde-town",
+      "parentId": "region:kalos",
+      "name": "Aquacorde Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kalos:santalune-city",
+      "parentId": "region:kalos",
+      "name": "Santalune City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kalos:lumiose-city",
+      "parentId": "region:kalos",
+      "name": "Lumiose City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kalos:camphrier-town",
+      "parentId": "region:kalos",
+      "name": "Camphrier Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kalos:cyllage-city",
+      "parentId": "region:kalos",
+      "name": "Cyllage City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kalos:shalour-city",
+      "parentId": "region:kalos",
+      "name": "Shalour City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kalos:coumarine-city",
+      "parentId": "region:kalos",
+      "name": "Coumarine City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kalos:laverre-city",
+      "parentId": "region:kalos",
+      "name": "Laverre City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kalos:anistar-city",
+      "parentId": "region:kalos",
+      "name": "Anistar City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:kalos:snowbelle-city",
+      "parentId": "region:kalos",
+      "name": "Snowbelle City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "region:alola",
+      "parentId": null,
+      "name": "Alola",
+      "kind": "region",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:alola:iki-town",
+      "parentId": "region:alola",
+      "name": "Iki Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:alola:hauoli-city",
+      "parentId": "region:alola",
+      "name": "Hau'oli City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:alola:heahea-city",
+      "parentId": "region:alola",
+      "name": "Heahea City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:alola:paniola-town",
+      "parentId": "region:alola",
+      "name": "Paniola Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:alola:konikoni-city",
+      "parentId": "region:alola",
+      "name": "Konikoni City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:alola:malie-city",
+      "parentId": "region:alola",
+      "name": "Malie City",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:alola:po-town",
+      "parentId": "region:alola",
+      "name": "Po Town",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:alola:seafolk-village",
+      "parentId": "region:alola",
+      "name": "Seafolk Village",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "region:galar",
+      "parentId": null,
+      "name": "Galar",
+      "kind": "region",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:galar:postwick",
+      "parentId": "region:galar",
+      "name": "Postwick",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:galar:wedgehurst",
+      "parentId": "region:galar",
+      "name": "Wedgehurst",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:galar:motostoke",
+      "parentId": "region:galar",
+      "name": "Motostoke",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:galar:turffield",
+      "parentId": "region:galar",
+      "name": "Turffield",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:galar:hulbury",
+      "parentId": "region:galar",
+      "name": "Hulbury",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:galar:hammerlocke",
+      "parentId": "region:galar",
+      "name": "Hammerlocke",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:galar:stow-on-side",
+      "parentId": "region:galar",
+      "name": "Stow-on-Side",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:galar:ballonlea",
+      "parentId": "region:galar",
+      "name": "Ballonlea",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:galar:circhester",
+      "parentId": "region:galar",
+      "name": "Circhester",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:galar:spikemuth",
+      "parentId": "region:galar",
+      "name": "Spikemuth",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:galar:wyndon",
+      "parentId": "region:galar",
+      "name": "Wyndon",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "region:paldea",
+      "parentId": null,
+      "name": "Paldea",
+      "kind": "region",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:paldea:cabo-poco",
+      "parentId": "region:paldea",
+      "name": "Cabo Poco",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:paldea:los-platos",
+      "parentId": "region:paldea",
+      "name": "Los Platos",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:paldea:mesagoza",
+      "parentId": "region:paldea",
+      "name": "Mesagoza",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:paldea:cortondo",
+      "parentId": "region:paldea",
+      "name": "Cortondo",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:paldea:artazon",
+      "parentId": "region:paldea",
+      "name": "Artazon",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:paldea:levincia",
+      "parentId": "region:paldea",
+      "name": "Levincia",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:paldea:cascarrafa",
+      "parentId": "region:paldea",
+      "name": "Cascarrafa",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:paldea:medali",
+      "parentId": "region:paldea",
+      "name": "Medali",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:paldea:montenevera",
+      "parentId": "region:paldea",
+      "name": "Montenevera",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:paldea:alfornada",
+      "parentId": "region:paldea",
+      "name": "Alfornada",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    },
+    {
+      "id": "settlement:paldea:porto-marinada",
+      "parentId": "region:paldea",
+      "name": "Porto Marinada",
+      "kind": "settlement",
+      "origin": "reference_candidate",
+      "sourceId": "pokemon-mainline-games"
+    }
+  ]
+}
