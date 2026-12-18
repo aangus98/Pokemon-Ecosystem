@@ -19,7 +19,7 @@ export class RouteNetwork {
 
   constructor(private readonly world: RouteWorld) {
     world.events.registerHandler(ACCESS_EVENT, {
-      execute: event => {
+      execute: (event, reportResult) => {
         const [originId, destinationId] = event.entityIds;
         const payload = event.payload;
         if (
@@ -28,10 +28,12 @@ export class RouteNetwork {
         ) throw new Error("Invalid trail access change.");
 
         const routes = this.accessRoutes(originId, destinationId, payload.bothDirections);
+        const changes=routes.filter(route=>(!route.closed)!==payload.open).map(route=>({originId:route.originId,destinationId:route.destinationId,open:payload.open as boolean}));
         for (const route of routes) {
           if (payload.open) delete route.closed;
           else route.closed = true;
         }
+        reportResult({changes});
       }
     });
   }
