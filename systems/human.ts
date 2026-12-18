@@ -7,6 +7,7 @@ import type { WorldState } from "../saves/worldstate.js";
 
 import { chooseActivity, createNpcProfile, defaultNpcProfile, validateOptions } from "./behavior.js";
 import type { ActivityOption } from "./behavior.js";
+import type { NeedId } from "./psychology.js";
 
 const DECISION_EVENT = "human.activity-decision";
 const ROUTINE_EVENT = "human.daily-routine";
@@ -38,7 +39,7 @@ interface RoutineOccurrence {
   at: SimulationTime;
 }
 
-type RoutineWorld = Pick<WorldState, "entities" | "events" | "getTime" | "getCurrentDate" | "getPlayerId">;
+type RoutineWorld = Pick<WorldState, "entities" | "events" | "getTime" | "getCurrentDate" | "getPlayerId" | "optionalModule">;
 
 export class HumanRoutines {
   constructor(private readonly world: RoutineWorld) {
@@ -76,12 +77,13 @@ export class HumanRoutines {
       // Care and scheduled arrivals run before an NPC considers new options.
       priority: 0,
       entityIds: [npcId],
-      payload: options.map(({ id, activity, locationId, priority, trait, deadline, reschedulable, continuing, roles }) => ({
+      payload: options.map(({ id, activity, locationId, priority, trait, deadline, reschedulable, continuing, roles, satisfies }) => ({
         id, activity, locationId, priority, trait,
         deadline: deadline ?? null,
         reschedulable: reschedulable ?? true,
         continuing: continuing ?? false,
-        roles: roles ? [...roles] : null
+        roles: roles ? [...roles] : null,
+        ...(satisfies !== undefined && { satisfies })
       }))
     });
   }
@@ -233,8 +235,12 @@ export class HumanRoutines {
     const npc = this.world.entities.get(npcId);
     const profile = npc?.npcProfile ?? defaultNpcProfile;
     const now = this.world.getTime();
-    const choice = chooseActivity(options, profile, now, id => this.isOpenLocation(id));
+    const mind = this.world.optionalModule("psychology");
+    const choice = chooseActivity(options, profile, now, id => this.isOpenLocation(id),
+      need => mind ? 100 - mind.need(npcId, need as NeedId) : 0);
     if (!choice) return { status: "no_feasible_activity" };
+    const urgency = choice.satisfies && mind ? 100 - mind.need(npcId, choice.satisfies as NeedId) : null;
+    if (choice.satisfies && mind) mind.satisfy(npcId, choice.satisfies as NeedId);
 
     if (npc?.locationId !== choice.locationId) this.world.entities.move(npcId, choice.locationId, now);
     return {
@@ -244,7 +250,8 @@ export class HumanRoutines {
       locationId: choice.locationId,
       priority: choice.priority,
       trait: choice.trait,
-      traitScore: profile.personality[choice.trait]
+      traitScore: profile.personality[choice.trait],
+      ...(choice.satisfies && { satisfies: choice.satisfies, ...(urgency !== null && { needUrgency: urgency }) })
     };
   }
 

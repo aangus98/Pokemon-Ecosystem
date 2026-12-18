@@ -18,6 +18,8 @@ import { randomUUID } from "node:crypto";
 import { CompanionSystem } from "../systems/companions.js";
 import type { Companion } from "../systems/companions.js";
 import { EconomySystem } from "../systems/economy.js";
+import { PsychologySystem } from "../systems/psychology.js";
+import type { MindSnapshot } from "../systems/psychology.js";
 import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
 import { HumanRoutines } from "../systems/human.js";
@@ -126,6 +128,7 @@ export interface WorldSnapshot {
   deliveryOffers?: DeliveryOffer[];
   companions?: Companion[];
   researchReports?: SavedResearchReport[];
+  minds?: MindSnapshot[];
 }
 
 // ==========================================
@@ -168,6 +171,7 @@ interface ModuleInstances {
   companions:CompanionSystem;
   jobs:JobSystem;
   research:ResearchSystem;
+  psychology:PsychologySystem;
 }
 export class WorldState {
 
@@ -229,6 +233,7 @@ export class WorldState {
   get companions():CompanionSystem{return this.requireModule("companions");}
   get jobs():JobSystem{return this.requireModule("jobs");}
   get research():ResearchSystem{return this.requireModule("research");}
+  get psychology():PsychologySystem{return this.requireModule("psychology");}
 
   constructor(options: CreateWorldOptions) {
 
@@ -284,7 +289,8 @@ export class WorldState {
       economy:()=>new EconomySystem(this),
       companions:()=>new CompanionSystem(this),
       jobs:()=>new JobSystem(this),
-      research:()=>new ResearchSystem(this)
+      research:()=>new ResearchSystem(this),
+      psychology:()=>new PsychologySystem(this)
     };
     if(options.relationshipSnapshot!==undefined)this.#modulePlan.require("relationships");
     const install=<K extends OptionalModuleId>(id:K)=>{this.#instances[id]=factories[id]();};
@@ -410,6 +416,7 @@ export class WorldState {
     const deliveryOffers = this.optionalModule("jobs")?.exportOffers();
     const companions = this.optionalModule("companions")?.exportSnapshot();
     const researchReports = this.optionalModule("research")?.exportSnapshot();
+    const minds = this.optionalModule("psychology")?.exportSnapshot();
 
     return {
       metadata: structuredClone(this.metadata),
@@ -433,6 +440,7 @@ export class WorldState {
       ...(deliveryOffers&&deliveryOffers.length > 0 ? { deliveryOffers } : {}),
       ...(companions&&companions.length > 0 ? { companions } : {}),
       ...(researchReports&&researchReports.length > 0 ? { researchReports } : {}),
+      ...(minds&&minds.length > 0 ? { minds } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -521,6 +529,7 @@ export class WorldState {
     if(snapshot.characterProfile!==undefined)world.setCharacterProfile(snapshot.characterProfile);
     if(snapshot.startingReview!==undefined)world.setStartingReview(snapshot.startingReview);
     if(snapshot.legacyChronicle!==undefined)world.setLegacyChronicle(snapshot.legacyChronicle);
+    if(snapshot.minds!==undefined)world.psychology.restore(snapshot.minds);
     return world;
   }
 }
