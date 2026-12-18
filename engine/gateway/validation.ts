@@ -51,6 +51,10 @@ export function parsePlayerIntent(input:unknown):PlayerIntent {
       exact(value,["kind","routineId"]);return {kind:"remove_routine",routineId:text(value.routineId)};
     case "advance_routine":
       exact(value,["kind","routineId","requestedSeconds"]);return {kind:"advance_routine",routineId:text(value.routineId),requestedSeconds:integer(value.requestedSeconds,1,ROUTINE_HORIZON)};
+    case "travel_transport":
+      exact(value,["kind","destinationId","mode"]);
+      if(!["walk","bicycle","road_vehicle","rail","ferry"].includes(value.mode as string))throw new Error("Invalid transport mode.");
+      return {kind:"travel_transport",destinationId:text(value.destinationId),mode:value.mode as "walk"|"bicycle"|"road_vehicle"|"rail"|"ferry"};
     case "travel":
       exact(value,["kind","destinationId"]);
       return {kind:"travel",destinationId:text(value.destinationId)};
