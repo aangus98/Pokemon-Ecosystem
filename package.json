@@ -13,7 +13,8 @@
     "gateway:start": "node --import tsx engine/service/serve-cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
-    "gateway:play": "node --import tsx engine/client/play-cli.ts"
+    "gateway:play": "node --import tsx engine/client/play-cli.ts",
+    "character:create": "node --import tsx engine/service/character-create-cli.ts"
   },
   "license": "MIT",
   "directories": {
