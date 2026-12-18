@@ -213,7 +213,39 @@ CREATE TRIGGER source_no_delete BEFORE DELETE ON sources BEGIN
 END;
 `;
 
-/** Provision an empty database or migrate v1; refuse unknown versions. */
+/** A command receipt seals its checkpoint's ledger and cannot be rewritten. */
+export const SQLITE_MIGRATION_V3 = `
+CREATE TRIGGER history_sealed_revision BEFORE INSERT ON history WHEN EXISTS (
+  SELECT 1 FROM commands WHERE campaign_id=NEW.campaign_id AND timeline_id=NEW.timeline_id AND committed_revision=NEW.revision
+) BEGIN
+  SELECT RAISE(ABORT, 'Ledger revision is sealed');
+END;
+CREATE TRIGGER checkpoints_no_replace BEFORE INSERT ON checkpoints WHEN EXISTS (
+  SELECT 1 FROM checkpoints WHERE campaign_id=NEW.campaign_id AND timeline_id=NEW.timeline_id AND revision=NEW.revision
+) BEGIN
+  SELECT RAISE(ABORT, 'Checkpoint already exists');
+END;
+CREATE TRIGGER checkpoints_no_update BEFORE UPDATE ON checkpoints BEGIN
+  SELECT RAISE(ABORT, 'Checkpoint is immutable');
+END;
+CREATE TRIGGER checkpoints_no_delete BEFORE DELETE ON checkpoints BEGIN
+  SELECT RAISE(ABORT, 'Checkpoint is immutable');
+END;
+CREATE TRIGGER commands_no_replace BEFORE INSERT ON commands WHEN EXISTS (
+  SELECT 1 FROM commands WHERE campaign_id=NEW.campaign_id AND timeline_id=NEW.timeline_id
+    AND (command_id=NEW.command_id OR committed_revision=NEW.committed_revision)
+) BEGIN
+  SELECT RAISE(ABORT, 'Command receipt already exists (UNIQUE)');
+END;
+CREATE TRIGGER commands_no_update BEFORE UPDATE ON commands BEGIN
+  SELECT RAISE(ABORT, 'Command receipt is immutable');
+END;
+CREATE TRIGGER commands_no_delete BEFORE DELETE ON commands BEGIN
+  SELECT RAISE(ABORT, 'Command receipt is immutable');
+END;
+`;
+
+/** Provision an empty database or migrate v1/v2; refuse unknown versions. */
 export function provisionSqliteSchema(db: DatabaseSync): void {
   db.exec("PRAGMA foreign_keys = ON");
   if (db.prepare("PRAGMA foreign_keys").get()?.foreign_keys !== 1) {
@@ -222,7 +254,7 @@ export function provisionSqliteSchema(db: DatabaseSync): void {
   db.exec("BEGIN IMMEDIATE");
   try {
     const version = db.prepare("PRAGMA user_version").get()?.user_version;
-    if (version !== 0 && version !== 1 && version !== PERSISTENCE_SCHEMA_VERSION) {
+    if (version !== 0 && version !== 1 && version !== 2 && version !== PERSISTENCE_SCHEMA_VERSION) {
       throw new Error("Unsupported persistence schema version.");
     }
     if (version === 0) {
@@ -232,6 +264,9 @@ export function provisionSqliteSchema(db: DatabaseSync): void {
     }
     if (version === 0 || version === 1) {
       db.exec(SQLITE_MIGRATION_V2);
+    }
+    if (version === 0 || version === 1 || version === 2) {
+      db.exec(SQLITE_MIGRATION_V3);
       db.exec(`PRAGMA user_version = ${PERSISTENCE_SCHEMA_VERSION}`);
     }
     db.exec("COMMIT");
