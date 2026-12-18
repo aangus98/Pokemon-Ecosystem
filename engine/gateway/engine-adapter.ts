@@ -85,7 +85,7 @@ function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailu
     case "travel_transport":{
       const quote=transportQuote(w,a.playerId,i.destinationId,i.mode);
       if(!quote)return infeasible();
-      engineRequest={kind:"move",actorId:a.playerId,destinationId:i.destinationId,durationSeconds:quote.durationSeconds};
+      engineRequest={kind:"move",actorId:a.playerId,destinationId:i.destinationId,durationSeconds:quote.durationSeconds,transportMode:i.mode};
       break;
     }
     case "travel":{
