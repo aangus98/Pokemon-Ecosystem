@@ -68,8 +68,8 @@ test("malformed geography rejects missing parents, cycles, wrong roots, collisio
     const value=structuredClone(atlas) as unknown as {version:1;places:any[]};
     fn(value.places);return value;
   };
-  assert.throws(()=>validateAtlas(changed(p=>{p[10].parentId="region:missing";})),/missing parent/);
-  assert.throws(()=>validateAtlas(changed(p=>{p[10].parentId=p[11].id;p[11].parentId=p[10].id;})),/cycle/);
+  assert.throws(()=>validateAtlas(changed(p=>{p[6].parentId="region:missing";})),/missing parent/);
+  assert.throws(()=>validateAtlas(changed(p=>{p[6].parentId=p[7].id;p[7].parentId=p[6].id;})),/cycle/);
   assert.throws(()=>validateAtlas(changed(p=>{p[1].name="Viridian City";})),/duplicate sibling/);
   assert.throws(()=>validateAtlas(changed(p=>{p[0].id="region:other";})),/nine established/);
   assert.throws(()=>validateAtlas(changed(p=>{p[3].habitatProfileId="estuary";})),/Habitat profile/);
