@@ -94,6 +94,7 @@ class PlayerProjection {
         facts.push({subjectId:entity.id,text:`Companion present: ${entity.name}; nutrition ${c.nutrition}/100, energy ${c.energy}/100.`,provenance:"Your present companion"});
       }else facts.push({subjectId:c.companionId,text:"Your registered companion. Current condition not available.",provenance:"Your companion records"});
     }
+    for(const routine of this.world.playerRoutines.list())if(routine.playerId===this.playerId)facts.push({factId:routine.id,topic:"routine",text:`Your routine: ${routine.name}. Schedule (UTC minutes after midnight): ${JSON.stringify(routine.steps)}.`,provenance:"Your approved routine"});
     return facts;
   }
 
