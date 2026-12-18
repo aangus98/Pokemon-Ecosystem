@@ -50,6 +50,10 @@ and [Phase II.2 completion review](docs/phase-II.2-completion.md).
 
 `npm run legacy:inventory -- init ./legacy-archive patrick-sinnoh` creates a private archive expecting six source documents. `add` preserves a byte-exact, read-only copy of each document and assigns stable passage IDs such as `session-log:p0012`. `verify` re-checks every digest. Non-text originals such as PDFs need a transcription. See [the source inventory guide](docs/phase-II.5.1-source-inventory.md).
 
+## Extract campaign history (Phase II.5.2)
+
+Write an extraction file of structured records, each quoting its evidence verbatim from an archived passage. Then run `npm run legacy:extract -- report ./legacy-archive ./legacy-archive/extraction.json` to check every citation and list coverage gaps and ambiguities. `query`, `timeline` and `evidence` browse the result. See [the historical extraction guide](docs/phase-II.5.2-historical-extraction.md).
+
 ## Verify
 
 ```sh

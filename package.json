@@ -16,7 +16,8 @@
     "gateway:play": "node --import tsx engine/client/play-cli.ts",
     "character:create": "node --import tsx engine/service/character-create-cli.ts",
     "fieldwork:create": "node --import tsx engine/service/fieldwork-create-cli.ts",
-    "legacy:inventory": "node --import tsx engine/service/legacy-inventory-cli.ts"
+    "legacy:inventory": "node --import tsx engine/service/legacy-inventory-cli.ts",
+    "legacy:extract": "node --import tsx engine/service/legacy-extract-cli.ts"
   },
   "license": "MIT",
   "directories": {
