@@ -22,3 +22,6 @@ saves/runtime/
 
 # Test coverage
 coverage/
+
+# Private legacy campaign archives (Phase II.5.1)
+legacy-archive/

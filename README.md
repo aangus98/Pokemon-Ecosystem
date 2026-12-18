@@ -46,6 +46,10 @@ to continue your saved campaign. The service is localhost-only; no live AI
 provider is configured. See [connected play](docs/phase-II.2.7-cross-session-play.md)
 and [Phase II.2 completion review](docs/phase-II.2-completion.md).
 
+## Archive the legacy campaign (Phase II.5.1)
+
+`npm run legacy:inventory -- init ./legacy-archive patrick-sinnoh` creates a private archive expecting six source documents. `add` preserves a byte-exact, read-only copy of each document and assigns stable passage IDs such as `session-log:p0012`. `verify` re-checks every digest. Non-text originals such as PDFs need a transcription. See [the source inventory guide](docs/phase-II.5.1-source-inventory.md).
+
 ## Verify
 
 ```sh
