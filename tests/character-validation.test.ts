@@ -63,7 +63,8 @@ test("unknown assets, forged claims, malformed requests and disabled economy fai
  ] as const;
  for(let i=0;i<8;i++){
    const f=fixture(),snapshot=new SimulationCoordinator(f.w).checkpoint();
-   assert.throws(()=>createReviewedCharacter(f.w,f.draft,...variants(f)[i]!));
+   const [request,policy]=variants(f)[i]!;
+   assert.throws(()=>createReviewedCharacter(f.w,f.draft,request,policy));
    assert.deepEqual(new SimulationCoordinator(f.w).checkpoint(),snapshot);
  }
  assert.throws(()=>parseStartingRequest({version:1,coins:-1,items:[]}),/Invalid/);
