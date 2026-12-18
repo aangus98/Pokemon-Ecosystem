@@ -23,7 +23,7 @@ export function playerChoices(w:WorldState,playerId:string,status:readonly Visib
   if(player.locationId===null)return out;
   const place=w.entities.get(player.locationId);
   if(!place||place.status!==EntityStatus.ACTIVE)return out;
-  if(place.type===EntityType.HABITAT&&place.habitatProfileId)out.push({label:"Survey for 15 minutes",intent:{kind:"survey",requestedMinutes:15}});
+  if(w.isModuleEnabled("wildlife")&&place.type===EntityType.HABITAT&&place.habitatProfileId)out.push({label:"Survey for 15 minutes",intent:{kind:"survey",requestedMinutes:15}});
   // These routes were established as the expedition's public local travel map.
   const publicStops:readonly string[]=Object.values(EXPEDITION_STOPS);
   // Fixed signposted paths and advertised durations; never enumerate live route
@@ -40,14 +40,14 @@ export function playerChoices(w:WorldState,playerId:string,status:readonly Visib
       const matches=w.entities.getAll().filter(e=>e.name===name&&(e.type===EntityType.HABITAT||e.type===EntityType.LOCATION));
       if(matches.length===1)out.push({label:`Trail sign: ${name} (nominal ${minutes} min; access checked on declaration)`,intent:{kind:"travel",destinationId:matches[0]!.id}});
     }
-    if(place.name===EXPEDITION_STOPS.store&&!w.jobs.getDelivery(EXPEDITION_DELIVERY_JOB_ID)&&w.getTime()<EXPEDITION_DELIVERY_DEADLINE)
+    if(w.isModuleEnabled("jobs")&&place.name===EXPEDITION_STOPS.store&&!w.jobs.getDelivery(EXPEDITION_DELIVERY_JOB_ID)&&w.getTime()<EXPEDITION_DELIVERY_DEADLINE)
       out.push({label:`Parcel delivery offer at the store (${EXPEDITION_DELIVERY_PAYOUT} coins; deadline 09:00)`,intent:{kind:"accept_job",jobId:EXPEDITION_DELIVERY_JOB_ID}});
   }
-  for(const job of w.jobs.exportSnapshot()){
+  for(const job of w.optionalModule("jobs")?.exportSnapshot()??[]){
     if(job.courierId===playerId&&job.status==="accepted"&&job.destinationId===place.id)
       out.push({label:"Attempt to complete your accepted delivery",intent:{kind:"complete_job",jobId:job.id}});
   }
-  for(const c of w.companions.exportSnapshot()){
+  for(const c of w.optionalModule("companions")?.exportSnapshot()??[]){
     if(c.handlerId!==playerId)continue;
     const companion=w.entities.get(c.companionId);
     if(companion?.status!==EntityStatus.ACTIVE||companion.locationId!==place.id)continue;
