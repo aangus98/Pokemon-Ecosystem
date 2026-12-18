@@ -89,7 +89,8 @@ function parseQuery(input:unknown):ContextQuery {
   const value=object(input);
   switch(value.kind){
     case "status":
-      exact(value,["kind"]);return {kind:"status"};
+    case "choices":
+      exact(value,["kind"]);return {kind:value.kind};
     case "known_entity":
       exact(value,["kind","entityId"]);return {kind:"known_entity",entityId:text(value.entityId)};
     case "knowledge":
