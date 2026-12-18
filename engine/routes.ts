@@ -4,6 +4,9 @@ import { canReachTime } from "./validation.js";
 import { EntityType } from "./types.js";
 import type { LocationId, SimulationTime } from "./types.js";
 
+export type Terrain = "road"|"forest"|"mountain"|"coast"|"sea"|"urban";
+export type TransportMode = "walk"|"bicycle"|"road_vehicle"|"rail"|"ferry";
+export interface RouteTransport {readonly mode:TransportMode;readonly terrain:Terrain;readonly distanceKm:number;readonly fareCoins:number;}
 const ACCESS_EVENT = "routes.access-change";
 type RouteWorld = Pick<WorldState, "entities" | "events" | "getTime" | "getCurrentDate">;
 
@@ -12,6 +15,7 @@ export interface TravelRoute {
   destinationId: LocationId;
   durationSeconds: number;
   closed?: true;
+  transport?: RouteTransport;
 }
 
 export class RouteNetwork {
@@ -50,13 +54,28 @@ export class RouteNetwork {
     const destinations = this.routes.get(originId) ?? new Map<LocationId, TravelRoute>();
     if (destinations.has(destinationId)) throw new Error("This route already exists.");
     if (route.closed !== undefined && route.closed !== true) throw new Error("Invalid saved route access.");
-    destinations.set(destinationId, { originId, destinationId, durationSeconds, ...(route.closed && { closed: true }) });
+    if(route.transport!==undefined){
+      const t=route.transport;
+      if(!t||!["walk","bicycle","road_vehicle","rail","ferry"].includes(t.mode)||
+        !["road","forest","mountain","coast","sea","urban"].includes(t.terrain)||
+        !Number.isFinite(t.distanceKm)||t.distanceKm<=0||t.distanceKm>100000||
+        !Number.isSafeInteger(t.fareCoins)||t.fareCoins<0||t.fareCoins>1_000_000||
+        (t.mode==="walk"&&t.fareCoins!==0)||
+        (t.terrain==="sea"&&!["ferry"].includes(t.mode)))throw new Error("Invalid route transport specification.");
+    }
+    destinations.set(destinationId, { originId, destinationId, durationSeconds, ...(route.closed && { closed: true }),...(route.transport&&{transport:{...route.transport}}) });
     this.routes.set(originId, destinations);
   }
 
   getDuration(originId: LocationId, destinationId: LocationId): number | undefined {
     const route = this.routes.get(originId)?.get(destinationId);
-    return route?.closed ? undefined : route?.durationSeconds;
+    return route?.closed || (route?.transport?.fareCoins??0)>0 ? undefined : route?.durationSeconds;
+  }
+
+  /** Private engine quote, including paid routes; never an asserted player-known timetable. */
+  getTransport(originId:LocationId,destinationId:LocationId):TravelRoute|undefined {
+    const route=this.routes.get(originId)?.get(destinationId);
+    return route?{...route,...(route.transport&&{transport:{...route.transport}})}:undefined;
   }
 
   getRoutesFrom(originId: LocationId): TravelRoute[] {
