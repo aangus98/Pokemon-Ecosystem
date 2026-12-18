@@ -1,3 +1,5 @@
+import { parseCorrectionProposal } from "../corrections.js";
+import type { CorrectionProposal,CorrectionApproval } from "../corrections.js";
 import type { GatewayProposal, GatewayRequest } from "../gateway/contracts.js";
 import { parseGatewayRequest } from "../gateway/validation.js";
 import type { HistoryQuery } from "../../saves/persistence/retrieval.js";
@@ -18,7 +20,9 @@ export type TransportRequest=GatewayRequest|
   (TimelineRef&{kind:"review";proposalId:string})|
   (TimelineRef&{kind:"approve";proposal:GatewayProposal})|
   (TimelineRef&{kind:"admin_checkpoint";revision?:number})|
-  (TimelineRef&{kind:"admin_history";query:HistoryQuery});
+  (TimelineRef&{kind:"admin_history";query:HistoryQuery})|
+  (TimelineRef&{kind:"correction_preview";proposal:CorrectionProposal})|
+  (TimelineRef&{kind:"correction_apply";approval:CorrectionApproval});
 const historyKinds:readonly HistoryKind[]=["command","outcome","action","event","roll","dialogue","state_change","knowledge","transaction","correction"];
 function historyQuery(v:unknown,s:TimelineRef):HistoryQuery|undefined{
   if(!object(v)||!exact(v,[],["entityId","eventId","topic","kind","fromTime","throughTime","fromDate","throughDate","limit","after","includeAncestors"]))return undefined;
@@ -41,6 +45,16 @@ export function parseTransportRequest(input:unknown):TransportRequest|undefined{
   const s=scope(input);
   if(!s)return undefined;
   switch(input.kind){
+    case "correction_preview":
+    case "correction_apply":{
+      const apply=input.kind==="correction_apply";
+      if(!exact(input,[...base,"proposalId","expectedRevision","entityId","newName","reason",...(apply?["approvalDigest"]:[])]))return undefined;
+      const proposal=parseCorrectionProposal({...s,proposalId:input.proposalId,expectedRevision:input.expectedRevision,entityId:input.entityId,newName:input.newName,reason:input.reason});
+      if(!proposal)return undefined;
+      if(!apply)return {...s,kind:"correction_preview",proposal};
+      if(typeof input.approvalDigest!=="string"||!/^[0-9a-f]{64}$/.test(input.approvalDigest))return undefined;
+      return {...s,kind:"correction_apply",approval:{...proposal,approvalDigest:input.approvalDigest}};
+    }
     case "review":
       return exact(input,[...base,"proposalId"])&&id(input.proposalId)?{...s,kind:"review",proposalId:input.proposalId}:undefined;
     case "approve":{
