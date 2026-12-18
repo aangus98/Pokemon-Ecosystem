@@ -26,7 +26,8 @@ export function calculateTravelSeconds(c:Pick<AuthoredConnection,"distanceKm"|"m
   const kmh=speeds[c.mode],multiplier=terrainMultiplier[c.terrain];
   if(!kmh||!multiplier||!Number.isFinite(c.distanceKm)||c.distanceKm<=0||c.distanceKm>100000)
     throw new Error("Invalid transport estimate.");
-  const seconds=Math.ceil(c.distanceKm/kmh*3600*multiplier);
+  // Round floating-point noise before ceiling the actual duration.
+  const seconds=Math.ceil(Math.round(c.distanceKm/kmh*3600*multiplier*1_000_000)/1_000_000);
   if(!Number.isSafeInteger(seconds)||seconds<=0)throw new Error("Invalid travel duration.");
   return seconds;
 }
