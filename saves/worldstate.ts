@@ -19,6 +19,8 @@ import { CompanionSystem } from "../systems/companions.js";
 import type { Companion } from "../systems/companions.js";
 import { EconomySystem } from "../systems/economy.js";
 import { PsychologySystem } from "../systems/psychology.js";
+import { TierSystem } from "../systems/tiers.js";
+import type { TierSnapshot } from "../systems/tiers.js";
 import type { MindSnapshot } from "../systems/psychology.js";
 import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
@@ -129,6 +131,7 @@ export interface WorldSnapshot {
   companions?: Companion[];
   researchReports?: SavedResearchReport[];
   minds?: MindSnapshot[];
+  tiers?: TierSnapshot;
 }
 
 // ==========================================
@@ -172,6 +175,7 @@ interface ModuleInstances {
   jobs:JobSystem;
   research:ResearchSystem;
   psychology:PsychologySystem;
+  tiers:TierSystem;
 }
 export class WorldState {
 
@@ -215,6 +219,7 @@ export class WorldState {
   public readonly causalEvents: CausalEventSystem;
   readonly #modulePlan:ModulePlan;
   readonly #instances:Partial<ModuleInstances>={};
+  #live=true;
   getModuleManifest():ModuleManifest{return this.#modulePlan.manifest();}
   isModuleEnabled(id:string):boolean{return this.#modulePlan.enabled(id);}
   assertEventModule(type:string):void{this.#modulePlan.assertEvent(type);}
@@ -234,6 +239,7 @@ export class WorldState {
   get jobs():JobSystem{return this.requireModule("jobs");}
   get research():ResearchSystem{return this.requireModule("research");}
   get psychology():PsychologySystem{return this.requireModule("psychology");}
+  get tiers():TierSystem{return this.requireModule("tiers");}
 
   constructor(options: CreateWorldOptions) {
 
@@ -290,7 +296,8 @@ export class WorldState {
       companions:()=>new CompanionSystem(this),
       jobs:()=>new JobSystem(this),
       research:()=>new ResearchSystem(this),
-      psychology:()=>new PsychologySystem(this)
+      psychology:()=>new PsychologySystem(this),
+      tiers:()=>new TierSystem(this)
     };
     if(options.relationshipSnapshot!==undefined)this.#modulePlan.require("relationships");
     const install=<K extends OptionalModuleId>(id:K)=>{this.#instances[id]=factories[id]();};
@@ -298,6 +305,8 @@ export class WorldState {
     // created first, since jobs/economy/research use this core service.
     this.actions=new ActionEngine(this,options.actionSnapshot);
     for(const id of this.#modulePlan.order())if(Object.hasOwn(factories,id))install(id as OptionalModuleId);
+    // Detail is reassessed at the moment someone appears, moves or changes status, never while a save is being restored.
+    this.entities.observe((id,time)=>{if(this.#live)this.#instances.tiers?.noteChange(id,time);});
     this.assertActionModules(options.actionSnapshot);
 
   }
@@ -388,6 +397,7 @@ export class WorldState {
     }
 
     this.playerId = id;
+    if(this.#live)this.#instances.tiers?.reassess();
   }
 
   getPlayerId(): EntityId | null {
@@ -417,6 +427,7 @@ export class WorldState {
     const companions = this.optionalModule("companions")?.exportSnapshot();
     const researchReports = this.optionalModule("research")?.exportSnapshot();
     const minds = this.optionalModule("psychology")?.exportSnapshot();
+    const tiers = this.optionalModule("tiers")?.exportSnapshot();
 
     return {
       metadata: structuredClone(this.metadata),
@@ -441,6 +452,7 @@ export class WorldState {
       ...(companions&&companions.length > 0 ? { companions } : {}),
       ...(researchReports&&researchReports.length > 0 ? { researchReports } : {}),
       ...(minds&&minds.length > 0 ? { minds } : {}),
+      ...(tiers&&(tiers.responsibilities.length||tiers.matters.length||tiers.pins.length||tiers.transitions.length) ? { tiers } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -482,6 +494,7 @@ export class WorldState {
       actionSnapshot: snapshot.actions,
       relationshipSnapshot: snapshot.relationships
     });
+    world.#live=false;
 
     world.metadata = structuredClone(
       snapshot.metadata
@@ -530,6 +543,8 @@ export class WorldState {
     if(snapshot.startingReview!==undefined)world.setStartingReview(snapshot.startingReview);
     if(snapshot.legacyChronicle!==undefined)world.setLegacyChronicle(snapshot.legacyChronicle);
     if(snapshot.minds!==undefined)world.psychology.restore(snapshot.minds);
+    if(snapshot.tiers!==undefined)world.tiers.restore(snapshot.tiers);
+    world.#live=true;
     return world;
   }
 }
