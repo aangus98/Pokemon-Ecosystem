@@ -55,6 +55,12 @@ export function appendLedger(
     text(draft.correlationId, "correlation ID");
     if (draft.actorId !== undefined) text(draft.actorId, "actor ID");
     checkJson(draft.payloadJson);
+    if (draft.eventId !== undefined) text(draft.eventId, "event ID");
+    if (draft.topic !== undefined) text(draft.topic, "topic");
+    if (draft.entityIds !== undefined) {
+      if (!Array.isArray(draft.entityIds) || new Set(draft.entityIds).size !== draft.entityIds.length) throw new Error("Invalid history subjects.");
+      for (const entityId of draft.entityIds) text(entityId, "subject ID");
+    }
     if ((draft.kind === "correction") !== (draft.correctionOf !== undefined)) throw new Error("Only a correction may reference an earlier ledger record.");
     if (draft.correctionOf) {
       const target = draft.correctionOf;
@@ -73,21 +79,26 @@ export function appendLedger(
     integer(next, "next ledger ordinal");
     const insert = db.prepare(`INSERT INTO history (
       campaign_id, timeline_id, revision, ordinal, kind, simulation_time, actor_id,
-      source_id, payload_json, correlation_id, correction_revision, correction_ordinal
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+      source_id, payload_json, correlation_id, correction_revision, correction_ordinal, event_id, topic
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    const subject = db.prepare("INSERT INTO history_entities VALUES (?, ?, ?, ?, ?)");
     const records: LedgerRecord[] = [];
     for (const [offset, draft] of drafts.entries()) {
       const ordinal = next + offset;
       integer(ordinal, "ledger ordinal");
       insert.run(scope.campaignId, scope.timelineId, revision, ordinal, draft.kind,
         draft.simulationTime, draft.actorId ?? null, draft.sourceId, draft.payloadJson,
-        draft.correlationId, draft.correctionOf?.revision ?? null, draft.correctionOf?.ordinal ?? null);
+        draft.correlationId, draft.correctionOf?.revision ?? null, draft.correctionOf?.ordinal ?? null, draft.eventId ?? null, draft.topic ?? null);
+      for (const id of draft.entityIds ?? []) subject.run(scope.campaignId, scope.timelineId, revision, ordinal, id);
       const target = draft.correctionOf;
       records.push({
         campaignId: scope.campaignId, timelineId: scope.timelineId, revision, ordinal,
         kind: draft.kind, simulationTime: draft.simulationTime, sourceId: draft.sourceId,
         correlationId: draft.correlationId, payloadJson: draft.payloadJson,
         ...(draft.actorId !== undefined && { actorId: draft.actorId }),
+        ...(draft.eventId !== undefined && { eventId: draft.eventId }),
+        ...(draft.topic !== undefined && { topic: draft.topic }),
+        ...(draft.entityIds !== undefined && { entityIds: [...draft.entityIds] }),
         ...(target && { correctionOf: {
           campaignId: target.campaignId, timelineId: target.timelineId,
           revision: target.revision, ordinal: target.ordinal

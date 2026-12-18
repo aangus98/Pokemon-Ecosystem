@@ -245,7 +245,70 @@ CREATE TRIGGER commands_no_delete BEFORE DELETE ON commands BEGIN
 END;
 `;
 
-/** Provision an empty database or migrate v1/v2; refuse unknown versions. */
+/** Indexed history subjects and topics; lineage is immutable after creation. */
+export const SQLITE_MIGRATION_V4 = `
+ALTER TABLE history ADD COLUMN event_id TEXT;
+ALTER TABLE history ADD COLUMN topic TEXT;
+CREATE INDEX history_by_event ON history(campaign_id,timeline_id,event_id,revision,ordinal);
+CREATE INDEX history_by_topic ON history(campaign_id,timeline_id,topic,revision,ordinal);
+CREATE TABLE history_entities (
+  campaign_id TEXT NOT NULL,
+  timeline_id TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  ordinal INTEGER NOT NULL,
+  entity_id TEXT NOT NULL,
+  PRIMARY KEY(campaign_id,timeline_id,revision,ordinal,entity_id),
+  FOREIGN KEY(campaign_id,timeline_id,revision,ordinal) REFERENCES history(campaign_id,timeline_id,revision,ordinal),
+  FOREIGN KEY(campaign_id,timeline_id,entity_id) REFERENCES entities(campaign_id,timeline_id,entity_id)
+) STRICT;
+CREATE INDEX history_entities_by_entity ON history_entities(campaign_id,timeline_id,entity_id,revision,ordinal);
+CREATE TRIGGER history_subject_guard BEFORE INSERT ON history_entities BEGIN
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM commands WHERE campaign_id=NEW.campaign_id AND timeline_id=NEW.timeline_id AND committed_revision=NEW.revision
+  ) THEN RAISE(ABORT, 'Ledger revision is sealed') END;
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM history_entities WHERE campaign_id=NEW.campaign_id AND timeline_id=NEW.timeline_id
+      AND revision=NEW.revision AND ordinal=NEW.ordinal AND entity_id=NEW.entity_id
+  ) THEN RAISE(ABORT, 'History subject already exists') END;
+END;
+CREATE TRIGGER history_subject_no_update BEFORE UPDATE ON history_entities BEGIN
+  SELECT RAISE(ABORT, 'History subject is immutable');
+END;
+CREATE TRIGGER history_subject_no_delete BEFORE DELETE ON history_entities BEGIN
+  SELECT RAISE(ABORT, 'History subject is immutable');
+END;
+CREATE TABLE sealed_roots (
+  campaign_id TEXT NOT NULL,
+  timeline_id TEXT NOT NULL,
+  root_revision INTEGER NOT NULL DEFAULT 0 CHECK(root_revision=0),
+  PRIMARY KEY(campaign_id,timeline_id),
+  FOREIGN KEY(campaign_id,timeline_id,root_revision) REFERENCES checkpoints(campaign_id,timeline_id,revision)
+) STRICT;
+INSERT INTO sealed_roots(campaign_id,timeline_id) SELECT campaign_id,timeline_id FROM checkpoints WHERE revision=0;
+CREATE TRIGGER history_sealed_root BEFORE INSERT ON history WHEN NEW.revision=0 AND EXISTS (
+  SELECT 1 FROM sealed_roots WHERE campaign_id=NEW.campaign_id AND timeline_id=NEW.timeline_id
+) BEGIN SELECT RAISE(ABORT,'Ledger root is sealed'); END;
+CREATE TRIGGER subjects_sealed_root BEFORE INSERT ON history_entities WHEN NEW.revision=0 AND EXISTS (
+  SELECT 1 FROM sealed_roots WHERE campaign_id=NEW.campaign_id AND timeline_id=NEW.timeline_id
+) BEGIN SELECT RAISE(ABORT,'Ledger root is sealed'); END;
+CREATE TRIGGER root_seal_no_update BEFORE UPDATE ON sealed_roots BEGIN
+  SELECT RAISE(ABORT,'Root seal is immutable');
+END;
+CREATE TRIGGER root_seal_no_delete BEFORE DELETE ON sealed_roots BEGIN
+  SELECT RAISE(ABORT,'Root seal is immutable');
+END;
+CREATE TRIGGER timeline_no_replace BEFORE INSERT ON timelines WHEN EXISTS (
+  SELECT 1 FROM timelines WHERE campaign_id=NEW.campaign_id AND timeline_id=NEW.timeline_id
+) BEGIN SELECT RAISE(ABORT, 'Timeline already exists'); END;
+CREATE TRIGGER timeline_no_update BEFORE UPDATE ON timelines BEGIN
+  SELECT RAISE(ABORT,'Timeline lineage is immutable');
+END;
+CREATE TRIGGER timeline_no_delete BEFORE DELETE ON timelines BEGIN
+  SELECT RAISE(ABORT,'Timeline lineage is immutable');
+END;
+`;
+
+/** Provision an empty database or migrate v1/v2/v3; refuse unknown versions. */
 export function provisionSqliteSchema(db: DatabaseSync): void {
   db.exec("PRAGMA foreign_keys = ON");
   if (db.prepare("PRAGMA foreign_keys").get()?.foreign_keys !== 1) {
@@ -254,7 +317,7 @@ export function provisionSqliteSchema(db: DatabaseSync): void {
   db.exec("BEGIN IMMEDIATE");
   try {
     const version = db.prepare("PRAGMA user_version").get()?.user_version;
-    if (version !== 0 && version !== 1 && version !== 2 && version !== PERSISTENCE_SCHEMA_VERSION) {
+    if (version !== 0 && version !== 1 && version !== 2 && version !== 3 && version !== PERSISTENCE_SCHEMA_VERSION) {
       throw new Error("Unsupported persistence schema version.");
     }
     if (version === 0) {
@@ -267,6 +330,9 @@ export function provisionSqliteSchema(db: DatabaseSync): void {
     }
     if (version === 0 || version === 1 || version === 2) {
       db.exec(SQLITE_MIGRATION_V3);
+    }
+    if (version === 0 || version === 1 || version === 2 || version === 3) {
+      db.exec(SQLITE_MIGRATION_V4);
       db.exec(`PRAGMA user_version = ${PERSISTENCE_SCHEMA_VERSION}`);
     }
     db.exec("COMMIT");
