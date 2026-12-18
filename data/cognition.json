@@ -1,0 +1,41 @@
+{
+  "note": "Game-design defaults for simulated behaviour, not canon facts. Capacities and temperament are 0-100.",
+  "species": [
+    {
+      "speciesId": "wingull",
+      "socialStructure": "colony",
+      "capacities": { "memory": 45, "learning": 60, "communication": 35, "social": 75, "planning": 25 },
+      "temperament": { "boldness": 60, "curiosity": 65, "sociability": 75, "aggression": 25 },
+      "territorial": false,
+      "alarmCall": true,
+      "diet": ["small fish", "shore invertebrates"]
+    },
+    {
+      "speciesId": "wooper",
+      "socialStructure": "group",
+      "capacities": { "memory": 20, "learning": 25, "communication": 25, "social": 40, "planning": 10 },
+      "temperament": { "boldness": 55, "curiosity": 40, "sociability": 55, "aggression": 10 },
+      "territorial": false,
+      "alarmCall": false,
+      "diet": ["aquatic larvae", "shore invertebrates", "freshwater snails"]
+    },
+    {
+      "speciesId": "krabby",
+      "socialStructure": "solitary",
+      "capacities": { "memory": 35, "learning": 35, "communication": 20, "social": 20, "planning": 20 },
+      "temperament": { "boldness": 55, "curiosity": 30, "sociability": 20, "aggression": 65 },
+      "territorial": true,
+      "alarmCall": false,
+      "diet": ["algae", "shore invertebrates"]
+    },
+    {
+      "speciesId": "poliwag",
+      "socialStructure": "group",
+      "capacities": { "memory": 30, "learning": 45, "communication": 30, "social": 55, "planning": 20 },
+      "temperament": { "boldness": 30, "curiosity": 50, "sociability": 60, "aggression": 15 },
+      "territorial": false,
+      "alarmCall": true,
+      "diet": ["aquatic larvae", "algae"]
+    }
+  ]
+}
