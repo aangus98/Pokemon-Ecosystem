@@ -1,3 +1,4 @@
+import { parseRoutineDefinition, ROUTINE_HORIZON } from "../player-routines.js";
 import { isDeepStrictEqual } from "node:util";
 import { GATEWAY_VERSION } from "./contracts.js";
 import type {
@@ -44,6 +45,12 @@ function optionalList(value:RecordValue,key:string):string[]|undefined {
 export function parsePlayerIntent(input:unknown):PlayerIntent {
   const value=object(input);
   switch(value.kind){
+    case "set_routine":
+      exact(value,["kind","routine"]);return {kind:"set_routine",routine:parseRoutineDefinition(value.routine)};
+    case "remove_routine":
+      exact(value,["kind","routineId"]);return {kind:"remove_routine",routineId:text(value.routineId)};
+    case "advance_routine":
+      exact(value,["kind","routineId","requestedSeconds"]);return {kind:"advance_routine",routineId:text(value.routineId),requestedSeconds:integer(value.requestedSeconds,1,ROUTINE_HORIZON)};
     case "travel":
       exact(value,["kind","destinationId"]);
       return {kind:"travel",destinationId:text(value.destinationId)};
