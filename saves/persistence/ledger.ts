@@ -1,14 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import type { HistoryDraft, HistoryKind, HistoryRef, TimelineRef } from "./contracts.js";
+import type { HistoryDraft, HistoryKind, HistoryRef, SourceDraft, TimelineRef } from "./contracts.js";
 import { validateTimelineRef } from "./identity.js";
 
-export interface LedgerSource {
+export interface LedgerSource extends SourceDraft {
   readonly campaignId: string;
-  readonly sourceId: string;
-  readonly locator: string;
-  readonly contentDigest?: string;
-  readonly sourceJson?: string;
 }
 
 export interface LedgerRecord extends HistoryRef, HistoryDraft {}
