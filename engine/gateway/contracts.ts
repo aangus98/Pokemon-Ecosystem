@@ -24,8 +24,8 @@ interface GatewayScope extends TimelineRef {
 export type ContextQuery =
   | { readonly kind:"status" }
   | { readonly kind:"known_entity"; readonly entityId:string }
-  | { readonly kind:"knowledge"; readonly topic?:string; readonly limit?:number }
-  | { readonly kind:"known_history"; readonly topic?:string; readonly limit?:number };
+  | { readonly kind:"knowledge"; readonly topic?:string; readonly limit?:number; readonly after?:string }
+  | { readonly kind:"known_history"; readonly topic?:string; readonly limit?:number; readonly after?:string };
 
 export interface GatewayQuery extends GatewayScope {
   readonly kind:"query";
@@ -83,6 +83,8 @@ export type GatewayValidation = GatewayFailure | {
 
 export interface VisibleFact {
   readonly text:string;
+  readonly factId?:string;
+  readonly topic?:string;
   readonly subjectId?:string;
   readonly learnedAt?:number;
   /** Player-visible provenance label; never raw database/source content. */
