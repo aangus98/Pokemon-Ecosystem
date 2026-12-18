@@ -1,0 +1,172 @@
+import type { Checkpoint, HistoryDraft } from "../../saves/persistence/contracts.js";
+import { inspectSnapshot } from "../../saves/persistence/contracts.js";
+import type { WorldSnapshot } from "../../saves/worldstate.js";
+import { Expedition, EXPEDITION_DELIVERY_JOB_ID } from "../../scenarios/expedition.js";
+import type { ExpeditionSnapshot } from "../../scenarios/expedition.js";
+import { CARE_DURATION } from "../../systems/companions.js";
+import { SimulationCoordinator } from "../simulation.js";
+import type { SimulationActionResult } from "../simulation.js";
+import { EntityStatus, EntityType } from "../types.js";
+import { validateActionRequest } from "../validation.js";
+import type { ActionRequest } from "../actions.js";
+import { requiresPlayerDecision } from "../events.js";
+import type { AuthorizedIntent, EngineFeasibility, EngineResolution, GatewayFailure, PublicOutcome, TrustedEngineAdapter, VisibleFact } from "./contracts.js";
+
+const source={sourceId:"gateway-engine-v1",locator:"engine:gateway-v1"};
+const worldKeys=["metadata","configuration","clock","playerId","entities","random","events","actions","relationships","routes","economy","deliveries","companions","researchReports","fieldCampaign"];
+function reject(code:GatewayFailure["code"],message:string):GatewayFailure{return {status:"rejected",code,message};}
+const infeasible=()=>reject("infeasible","The declared action is not currently feasible.");
+const unsupported=()=>reject("unsupported","This action is not supported by the current scenario.");
+type World=SimulationCoordinator["world"];
+interface Prepared {
+  simulation:SimulationCoordinator;
+  expedition?:Expedition;
+  raw:WorldSnapshot;
+  engineRequest?:ActionRequest;
+}
+function visibleNotice(world:World,playerId:string):{id:string;description:string}|undefined{
+  const event=world.events.getPending()[0];
+  if(!event||event.type!=="knowledge.player-alert"||event.entityIds[0]!==playerId||event.dueAt>world.getTime()||!requiresPlayerDecision(event)||
+    !event.payload||typeof event.payload!=="object"||Array.isArray(event.payload))return undefined;
+  const id=event.payload.noticeId;
+  if(typeof id!=="string"||!world.knowledge.getReports(playerId).some(r=>r.id===id&&r.learnedAt<=world.getTime()))return undefined;
+  return {id:event.id,description:"A delivered notice awaits your acknowledgment."};
+}
+function snapshot(prepared:Prepared):WorldSnapshot{
+  const result=prepared.expedition?.checkpoint()??prepared.simulation.checkpoint();
+  // Preserve opaque top-level extensions from earlier imports; known optional
+  // engine fields must follow the actual engine export, not stale prior fields.
+  const extensions=Object.fromEntries(Object.entries(prepared.raw).filter(([key])=>!worldKeys.includes(key)));
+  return {...extensions,...result};
+}
+function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailure{
+  if(a.campaignId!==checkpoint.campaignId||a.timelineId!==checkpoint.timelineId)return reject("scope_mismatch","Action is outside this timeline.");
+  if(a.expectedRevision!==checkpoint.revision)return reject("revision_conflict","Campaign state has changed.");
+  const raw=JSON.parse(checkpoint.snapshot.json) as ExpeditionSnapshot;
+  const expedition=raw.metadata.name==="Saltmarsh Expedition"?Expedition.fromSnapshot(raw):undefined;
+  if(!expedition&&raw.fieldCampaign!==undefined)return unsupported();
+  const simulation=expedition?.simulation??SimulationCoordinator.fromSnapshot(raw);
+  const w=simulation.world,p=w.getPlayer();
+  if(!p||p.id!==a.playerId||p.type!==EntityType.HUMAN||p.status!==EntityStatus.ACTIVE)return reject("player_unavailable","The player is unavailable.");
+  const pending=w.actions.getPending(),i=a.intent;
+  if(i.kind==="resume_action"||i.kind==="cancel_action"){
+    if(!pending||pending.id!==i.actionId||pending.request.actorId!==a.playerId)return infeasible();
+  }else if(i.kind==="acknowledge_event"){
+    if(visibleNotice(w,a.playerId)?.id!==i.eventId)return infeasible();
+    if(pending&&pending.request.actorId!==a.playerId)return infeasible();
+  }else if(pending)return infeasible();
+
+  let engineRequest:ActionRequest|undefined;
+  switch(i.kind){
+    case "travel":{
+      const duration=p.locationId===null?undefined:w.routes.getDuration(p.locationId,i.destinationId);
+      if(duration===undefined)return infeasible();
+      engineRequest={kind:"move",actorId:a.playerId,destinationId:i.destinationId,durationSeconds:duration,viaRoute:true};
+      break;
+    }
+    case "wait":engineRequest={kind:"wait",actorId:a.playerId,durationSeconds:i.requestedSeconds};break;
+    case "survey":
+      if(i.station==="blind"){
+        if(!expedition||i.requestedMinutes!==15||i.trackerId!==undefined)return unsupported();
+        // Scenario's own permit/supervisor rules are enforced by surveyBlind.
+      }else engineRequest={kind:"survey",actorId:a.playerId,durationSeconds:i.requestedMinutes*60,...(i.trackerId!==undefined&&{trackerId:i.trackerId})};
+      break;
+    case "care":engineRequest={kind:"care",actorId:a.playerId,companionId:i.companionId,task:i.task,durationSeconds:CARE_DURATION[i.task]};break;
+    case "accept_job":
+      if(!expedition||i.jobId!==EXPEDITION_DELIVERY_JOB_ID)return unsupported();
+      if(expedition.delivery||p.locationId!==expedition.stops.store||w.getTime()>=3600)return infeasible();
+      break;
+    case "complete_job":{
+      const job=w.jobs.getDelivery(i.jobId);
+      if(!job||job.courierId!==a.playerId||job.status!=="accepted")return infeasible();
+      break;
+    }
+    case "submit_research":
+      if(!expedition)return unsupported();
+      break;
+  }
+  if(engineRequest&&!validateActionRequest(engineRequest,w).valid)return infeasible();
+  return {simulation,expedition,raw,engineRequest};
+}
+
+function historyDelta(before:WorldSnapshot,after:WorldSnapshot,a:AuthorizedIntent):HistoryDraft[]{
+  const rows:HistoryDraft[]=[];
+  const common={sourceId:source.sourceId,correlationId:a.commandId};
+  const oldEvents=new Set(before.events.history.map(r=>r.event.id));
+  const known=new Set(after.entities.map(e=>e.id));
+  for(const r of after.events.history){
+    if(oldEvents.has(r.event.id))continue;
+    rows.push({...common,kind:"event",simulationTime:r.processedAt,eventId:r.event.id,
+      entityIds:[...new Set(r.event.entityIds.filter(id=>known.has(id)))],payloadJson:JSON.stringify(r)});
+  }
+  const oldActions=new Set((before.actions?.history??[]).map(r=>r.action.id));
+  for(const r of after.actions?.history??[]){
+    if(oldActions.has(r.action.id))continue;
+    const fields={...common,simulationTime:r.endedAt,actorId:r.action.request.actorId};
+    rows.push({...fields,kind:"action",payloadJson:JSON.stringify(r)});
+    if(r.roll)rows.push({...fields,kind:"roll",payloadJson:JSON.stringify(r.roll)});
+  }
+  const oldWallet=before.economy?.wallets.find(w=>w.actorId===a.playerId);
+  const newWallet=after.economy?.wallets.find(w=>w.actorId===a.playerId);
+  if(JSON.stringify(oldWallet)!==JSON.stringify(newWallet)){
+    rows.push({...common,kind:"transaction",simulationTime:after.clock.currentTime,actorId:a.playerId,payloadJson:JSON.stringify({before:oldWallet??null,after:newWallet??null})});
+  }
+  return rows.sort((a,b)=>a.simulationTime-b.simulationTime);
+}
+function actionOutcome(result:SimulationActionResult,world:World,playerId:string,elapsedSeconds:number):PublicOutcome|GatewayFailure{
+  if(result.status==="rejected")return infeasible();
+  const notice=visibleNotice(world,playerId);
+  return {status:result.status,elapsedSeconds,facts:[{factId:result.action.id,topic:"action",
+    text:`Your ${result.action.request.kind} action: ${result.status}.`,provenance:"Simulation outcome"}],
+    ...(notice&&{pendingDecision:notice})};
+}
+
+/** Local trusted adapter: resolves only the declared player intention on detached state. */
+export class SimulationGatewayAdapter implements TrustedEngineAdapter {
+  validate(a:AuthorizedIntent,checkpoint:Checkpoint):EngineFeasibility{
+    try{
+      const prepared=prepare(a,checkpoint);
+      return "status" in prepared?prepared:{status:"feasible"};
+    }catch{return infeasible();}
+  }
+  resolve(a:AuthorizedIntent,checkpoint:Checkpoint):EngineResolution{
+    try{
+      const prepared=prepare(a,checkpoint);
+      if("status" in prepared)return prepared;
+      const {simulation,expedition,raw,engineRequest}=prepared,w=simulation.world,i=a.intent;
+      const start=w.getTime();
+      let result:SimulationActionResult|undefined,facts:VisibleFact[]=[];
+      let status:PublicOutcome["status"]="succeeded";
+      if(engineRequest)result=simulation.submitAction(engineRequest);
+      else switch(i.kind){
+        case "survey":result=expedition!.campaign.surveyBlind();break;
+        case "accept_job":{
+          const job=expedition!.acceptDelivery();
+          facts=[{factId:job.id,topic:"job",text:`Delivery accepted. Agreed payout: ${job.payout} coins.`,provenance:"Your agreed job"}];break;
+        }
+        case "complete_job":{
+          const balance=w.economy.getWallet(a.playerId).balance;
+          const job=w.jobs.completeDelivery(a.playerId,i.jobId);
+          facts=[{factId:job.id,topic:"job",text:`Delivery completed. Received ${w.economy.getWallet(a.playerId).balance-balance} coins.`,provenance:"Your delivery"}];break;
+        }
+        case "submit_research":{
+          const review=expedition!.submitReport(i.question,i.hypothesis);
+          facts=[{topic:"research",text:`Research review: ${review.outcome}. ${review.feedback}`,provenance:"Your submitted research"}];break;
+        }
+        case "resume_action":result=simulation.resumeAction();break;
+        case "cancel_action":result=simulation.cancelAction();break;
+        case "acknowledge_event":{
+          const decision=simulation.acknowledgeEvent(i.eventId);
+          status=decision.blockedAction?"blocked":decision.events.processed.some(e=>e.outcome==="failed")?"failed":"succeeded";
+          facts=[{factId:i.eventId,topic:"decision",text:"Your notice acknowledgment was processed.",provenance:"Simulation outcome"}];break;
+        }
+        default:return unsupported();
+      }
+      const elapsedSeconds=w.getTime()-start;
+      const outcome=result?actionOutcome(result,w,a.playerId,elapsedSeconds):{status,elapsedSeconds,facts,...(visibleNotice(w,a.playerId)&&{pendingDecision:visibleNotice(w,a.playerId)!})};
+      if("code" in outcome)return outcome;
+      const after=snapshot(prepared);
+      return {status:"resolved",snapshot:inspectSnapshot(JSON.stringify(after)),history:historyDelta(raw,after,a),sources:[source],outcome};
+    }catch{return infeasible();}
+  }
+}
