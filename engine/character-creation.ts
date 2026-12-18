@@ -39,7 +39,7 @@ export function parseCharacterDraft(input:unknown):CharacterDraft{
     (input.hometownId!==undefined&&!phrase(input.hometownId,256))||
     (input.preferredName!==undefined&&!phrase(input.preferredName,120))||
     (input.pronouns!==undefined&&!phrase(input.pronouns,120))||
-    (input.ageYears!==undefined&&(!Number.isSafeInteger(input.ageYears)||Number(input.ageYears)<0||Number(input.ageYears)>200))||
+    (input.ageYears!==undefined&&(!Number.isSafeInteger(input.ageYears)||Number(input.ageYears)<0))||
     (input.relationships!==undefined&&!list(input.relationships)))
     throw new Error("Invalid character details.");
   return structuredClone(input as unknown as CharacterDraft);
@@ -54,17 +54,17 @@ export function validateCharacterProfile(input:unknown,world:WorldState):Charact
   const {version,entityId,createdAt,...draft}=input;
   const parsed=parseCharacterDraft(draft);
   const player=world.getPlayer();
-  if(!player||player.id!==entityId||player.name!==parsed.name||
+  if(!player||player.id!==entityId||
     player.type!==EntityType.HUMAN||player.createdAt!==createdAt||
     !world.entities.has(parsed.startingLocationId))
     throw new Error("Character profile does not match the player identity.");
-  validatePlace(world,parsed.startingLocationId);
-  if(parsed.hometownId!==undefined)validatePlace(world,parsed.hometownId);
+  validatePlace(world,parsed.startingLocationId,false);
+  if(parsed.hometownId!==undefined)validatePlace(world,parsed.hometownId,false);
   return {version:1,entityId:entityId as string,createdAt:createdAt as number,...parsed};
 }
-function validatePlace(world:WorldState,id:string):void{
+function validatePlace(world:WorldState,id:string,active=true):void{
   const place=world.entities.get(id);
-  if(!place||place.status!==EntityStatus.ACTIVE||
+  if(!place||(active&&place.status!==EntityStatus.ACTIVE)||
     (place.type!==EntityType.LOCATION&&place.type!==EntityType.HABITAT)||
     place.updatedAt>world.getTime())throw new Error("Character references an unavailable place.");
 }
