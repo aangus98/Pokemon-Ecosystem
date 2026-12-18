@@ -224,12 +224,12 @@ test("v2 migration preserves history and seals existing command receipts; immuta
     db.prepare("INSERT INTO checkpoints VALUES ('a','main',0,?,?,?)").run(raw.snapshotSchemaVersion,raw.simulationTime,raw.json);
     db.prepare("INSERT INTO checkpoints VALUES ('a','main',1,?,?,?)").run(raw.snapshotSchemaVersion,raw.simulationTime,raw.json);
     db.exec("INSERT INTO sources VALUES ('a','engine','legacy',NULL,NULL)");
-    appendLedger(db,scope,1,[{kind:"event",simulationTime:raw.simulationTime,sourceId:"engine",correlationId:"legacy",payloadJson:"{}"}]);
+    db.prepare("INSERT INTO history (campaign_id,timeline_id,revision,ordinal,kind,simulation_time,source_id,payload_json,correlation_id) VALUES ('a','main',1,0,'event',?,'engine','{}','legacy')").run(raw.simulationTime);
     db.exec("INSERT INTO commands VALUES ('a','main','legacy','old-digest',1)");
     const oldHistory = db.prepare("SELECT * FROM history").all();
     const repo = new SqliteCampaignRepository(db);
     assert.equal(db.prepare("PRAGMA user_version").get()?.user_version,PERSISTENCE_SCHEMA_VERSION);
-    assert.deepEqual(db.prepare("SELECT * FROM history").all(),oldHistory);
+    assert.deepEqual(db.prepare("SELECT campaign_id,timeline_id,revision,ordinal,kind,simulation_time,actor_id,source_id,payload_json,correlation_id,correction_revision,correction_ordinal FROM history").all(),oldHistory);
     assert.equal((await repo.load(scope))?.revision,1);
     const h = {kind:"event" as const,simulationTime:raw.simulationTime,sourceId:"engine",correlationId:"legacy",payloadJson:"{}"};
     assert.throws(()=>appendLedger(db,scope,1,[h]),/sealed/);
