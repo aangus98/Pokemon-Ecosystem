@@ -64,8 +64,8 @@ test("original settlements nest inside authored regions with durable IDs and est
   assert.equal(extended.history.at(-1)?.entityId,original.id);
 });
 test("malformed geography rejects missing parents, cycles, wrong roots, collisions and unsupported profiles",()=>{
-  const changed=(fn:(items:AtlasDefinition["places"])=>unknown)=>{
-    const value=structuredClone(atlas) as {version:1;places:any[]};
+  const changed=(fn:(items:any[])=>void)=>{
+    const value=structuredClone(atlas) as unknown as {version:1;places:any[]};
     fn(value.places);return value;
   };
   assert.throws(()=>validateAtlas(changed(p=>{p[10].parentId="region:missing";})),/missing parent/);
