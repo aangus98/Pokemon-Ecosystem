@@ -70,7 +70,8 @@ function validatePlace(world:WorldState,id:string,active=true):void{
 }
 /** New-campaign only. No classes, Trainer prerequisite, compulsory starter,
  * random mechanics, or authoritative NPC relationship creation. */
-export function createPlayerCharacter(world:WorldState,input:unknown):CharacterProfile{
+export function createPlayerCharacter(world:WorldState,input:unknown,
+  starting?:{readonly coins:number;readonly items:readonly {readonly itemId:string;readonly quantity:number}[]}):CharacterProfile{
   const draft=parseCharacterDraft(input);
   if(world.getPlayerId()!==null||world.getCharacterProfile()!==undefined)
     throw new Error("This campaign already has a player character.");
@@ -81,6 +82,6 @@ export function createPlayerCharacter(world:WorldState,input:unknown):CharacterP
   world.setPlayer(player.id);
   const profile:CharacterProfile={version:1,entityId:player.id,createdAt:world.getTime(),...draft};
   world.setCharacterProfile(profile);
-  if(world.isModuleEnabled("economy"))world.economy.openWallet(player.id,0);
+  if(world.isModuleEnabled("economy"))world.economy.openWallet(player.id,starting?.coins??0,starting?.items??[]);
   return structuredClone(profile);
 }

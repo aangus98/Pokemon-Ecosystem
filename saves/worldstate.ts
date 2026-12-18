@@ -1,3 +1,5 @@
+import {validateStartingReview} from "../engine/character-validation.js";
+import type {StartingReview} from "../engine/character-validation.js";
 import { validateCharacterProfile } from "../engine/character-creation.js";
 import type { CharacterProfile } from "../engine/character-creation.js";
 import { CausalEventSystem } from "../engine/causal-events.js";
@@ -109,6 +111,7 @@ export interface WorldSnapshot {
   canonRegistry?: CanonSnapshot;
   playerRoutines?: SavedRoutine[];
   characterProfile?: CharacterProfile;
+  startingReview?: StartingReview;
   random: RandomSnapshot;
   events: EventSnapshot;
   actions?: ActionSnapshot;
@@ -173,6 +176,12 @@ export class WorldState {
   private canonRegistry?: CanonSnapshot;
   readonly playerRoutines=new PlayerRoutineBook();
   private characterProfile?:CharacterProfile;
+  private startingReview?:StartingReview;
+  getStartingReview():StartingReview|undefined{return this.startingReview===undefined?undefined:structuredClone(this.startingReview);}
+  setStartingReview(review:StartingReview):void{
+    if(this.startingReview!==undefined)throw new Error("Starting review already established.");
+    this.startingReview=validateStartingReview(review,this);
+  }
   getCharacterProfile():CharacterProfile|undefined{return this.characterProfile===undefined?undefined:structuredClone(this.characterProfile);}
   /** Only use while initializing a new world. A campaign cannot rewrite its origin through normal gameplay. */
   setCharacterProfile(profile:CharacterProfile):void{
@@ -402,6 +411,7 @@ export class WorldState {
       entities,
       ...(this.playerRoutines.list().length>0&&{playerRoutines:this.playerRoutines.list()}),
       ...(this.characterProfile!==undefined&&{characterProfile:structuredClone(this.characterProfile)}),
+      ...(this.startingReview!==undefined&&{startingReview:structuredClone(this.startingReview)}),
       ...(this.canonRegistry!==undefined&&{canonRegistry:structuredClone(this.canonRegistry)}),
       ...(routes.length > 0 ? { routes } : {}),
       ...(economy&&(economy.wallets.length || economy.shops.length) ? { economy } : {}),
@@ -493,6 +503,7 @@ export class WorldState {
 
     if(snapshot.playerRoutines!==undefined)world.playerRoutines.restore(snapshot.playerRoutines,world);
     if(snapshot.characterProfile!==undefined)world.setCharacterProfile(snapshot.characterProfile);
+    if(snapshot.startingReview!==undefined)world.setStartingReview(snapshot.startingReview);
     return world;
   }
 }
