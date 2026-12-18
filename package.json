@@ -1,4 +1,3 @@
-
 {
   "name": "pokemon-ecosystem",
   "version": "0.1.0",
@@ -13,7 +12,8 @@
     "gateway:setup": "node --import tsx engine/service/setup-cli.ts",
     "gateway:start": "node --import tsx engine/service/serve-cli.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import tsx --test tests/*.test.ts",
+    "gateway:play": "node --import tsx engine/client/play-cli.ts"
   },
   "license": "MIT",
   "directories": {
