@@ -77,11 +77,11 @@ test("changing current location, display name and original home accessibility do
  assert.deepEqual(SimulationCoordinator.fromSnapshot(saved).checkpoint(),saved);
  assert.equal(saved.characterProfile?.name,"Morgan Field");
  assert.equal(saved.characterProfile?.hometownId,home);
- const altered=structuredClone(saved);altered.characterProfile!.entityId="different-person";
+ const altered=structuredClone(saved);(altered.characterProfile as unknown as {entityId:string}).entityId="different-person";
  assert.throws(()=>SimulationCoordinator.fromSnapshot(altered),/does not match/);
- const absent=structuredClone(saved);altered.characterProfile=undefined;
- assert.throws(()=>SimulationCoordinator.fromSnapshot(altered));
- assert.equal(SimulationCoordinator.fromSnapshot(absent).world.getPlayer()?.name,"Morgan Fitzgerald");
+ const absent=structuredClone(saved);delete absent.characterProfile;
+ assert.equal(SimulationCoordinator.fromSnapshot(absent).checkpoint().characterProfile,undefined);
+ assert.equal(SimulationCoordinator.fromSnapshot(saved).world.getPlayer()?.name,"Morgan Fitzgerald");
 });
 test("SQL persistence and forks protect original backstory while ordinary movement remains possible",async()=>{
  const db=new DatabaseSync(":memory:");
@@ -98,7 +98,7 @@ test("SQL persistence and forks protect original backstory while ordinary moveme
   const commit=await repo.commit({...scope,commandId:"move",expectedRevision:0,
     snapshot:inspectSnapshot(JSON.stringify(moved)),sources:[source],history});
   assert.equal(commit.status,"committed");
-  const changed=structuredClone(moved);changed.characterProfile!.background="Forged origin";
+  const changed=structuredClone(moved);(changed.characterProfile as unknown as {background:string}).background="Forged origin";
   await assert.rejects(repo.commit({...scope,commandId:"forge",expectedRevision:1,
     snapshot:inspectSnapshot(JSON.stringify(changed)),sources:[source],
     history:[{...history[0]!,correlationId:"forge"}]}),/origin cannot change/);
