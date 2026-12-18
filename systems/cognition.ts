@@ -221,7 +221,10 @@ export class CognitionSystem {
         // Grasping a command takes capacity; following it takes trust.
         const understood = s.capacities.communication >= 30 || (r.bond && s.capacities.communication >= 20);
         if (!understood) reasons.push({ ref: "communication", weight: -50, note: "Does not follow human cues." });
-        response = !understood ? "confused" : r.trust + Math.trunc(s.capacities.communication / 2) >= 60 ? "obey" : "refuse";
+        // However willing, a body that is spent will not do it.
+        const tired = understood && (this.world.optionalModule("physiology")?.hasBody(pokemonId) ?? false) && this.world.optionalModule("physiology")!.state(pokemonId).fatigue >= 80;
+        if (tired) reasons.push({ ref: "fatigue", weight: -50, note: "Too tired." });
+        response = !understood ? "confused" : tired ? "refuse" : r.trust + Math.trunc(s.capacities.communication / 2) >= 60 ? "obey" : "refuse";
         impression = { kind: "commanded", valence: 0 };
         break;
       }

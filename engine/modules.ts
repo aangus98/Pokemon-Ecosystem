@@ -32,9 +32,10 @@ export const BUILTIN_MODULES:readonly ModuleDefinition[]=Object.freeze([
   {id:"social",version:1,required:false,dependencies:[dependency("psychology")],eventPrefixes:["social."]},
   {id:"cognition",version:1,required:false,dependencies:[dependency("core")],eventPrefixes:["cognition."]},
   {id:"continuity",version:1,required:false,dependencies:[dependency("tiers")],eventPrefixes:["continuity."]},
-  {id:"biology",version:1,required:false,dependencies:[dependency("core")],eventPrefixes:["biology."]}
+  {id:"biology",version:1,required:false,dependencies:[dependency("core")],eventPrefixes:["biology."]},
+  {id:"physiology",version:1,required:false,dependencies:[dependency("biology")],eventPrefixes:["physiology."]}
 ]);
-export type OptionalModuleId="human"|"relationships"|"ecology"|"wildlife"|"economy"|"companions"|"jobs"|"research"|"psychology"|"tiers"|"agency"|"social"|"cognition"|"continuity"|"biology";
+export type OptionalModuleId="human"|"relationships"|"ecology"|"wildlife"|"economy"|"companions"|"jobs"|"research"|"psychology"|"tiers"|"agency"|"social"|"cognition"|"continuity"|"biology"|"physiology";
 export class ModuleConfigurationError extends Error{}
 
 /** Resolves required modules, exact dependency versions and topological order.
