@@ -86,6 +86,10 @@ NPCs keep agendas of obligations, agreements, duty sessions and steps of their o
 
 Ties between people are directional. During waking hours, people pass newsworthy stories to those they are close enough to, telling their own version, so different people come to believe different things. Every account can be traced back to its source. Hearsay about someone's deeds shapes their reputation, which is scoped to a place. Evidence convinces more than any telling and can be handed on. See [the social networks guide](docs/phase-II.6.4-social-networks.md).
 
+## Species cognition (Phase II.6.5)
+
+Each Pokémon species has its own memory span, learning rate, grasp of human cues, sociality and capacity to plan, and each individual's temperament varies, the same way on every load. Pokémon remember who fed or threatened them for as long as their species does. They react to people from that memory and their temperament, and social species warn each other and learn whom to fear. Only novel choices for species able to plan go to an optional reasoner, which has a budget and whose answer is checked. See [the species cognition guide](docs/phase-II.6.5-species-cognition.md).
+
 ## Verify
 
 ```sh

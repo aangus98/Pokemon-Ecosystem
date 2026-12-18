@@ -25,6 +25,8 @@ import { AgencySystem } from "../systems/agency.js";
 import type { AgencySnapshot } from "../systems/agency.js";
 import { SocialSystem } from "../systems/social.js";
 import type { SocialSnapshot } from "../systems/social.js";
+import { CognitionSystem } from "../systems/cognition.js";
+import type { CognitionSnapshot } from "../systems/cognition.js";
 import type { MindSnapshot } from "../systems/psychology.js";
 import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
@@ -138,6 +140,7 @@ export interface WorldSnapshot {
   tiers?: TierSnapshot;
   agency?: AgencySnapshot;
   social?: SocialSnapshot;
+  cognition?: CognitionSnapshot;
 }
 
 // ==========================================
@@ -184,6 +187,7 @@ interface ModuleInstances {
   tiers:TierSystem;
   agency:AgencySystem;
   social:SocialSystem;
+  cognition:CognitionSystem;
 }
 export class WorldState {
 
@@ -250,6 +254,7 @@ export class WorldState {
   get tiers():TierSystem{return this.requireModule("tiers");}
   get agency():AgencySystem{return this.requireModule("agency");}
   get social():SocialSystem{return this.requireModule("social");}
+  get cognition():CognitionSystem{return this.requireModule("cognition");}
 
   constructor(options: CreateWorldOptions) {
 
@@ -309,7 +314,8 @@ export class WorldState {
       psychology:()=>new PsychologySystem(this),
       tiers:()=>new TierSystem(this),
       agency:()=>new AgencySystem(this),
-      social:()=>new SocialSystem(this)
+      social:()=>new SocialSystem(this),
+      cognition:()=>new CognitionSystem(this)
     };
     if(options.relationshipSnapshot!==undefined)this.#modulePlan.require("relationships");
     const install=<K extends OptionalModuleId>(id:K)=>{this.#instances[id]=factories[id]();};
@@ -442,6 +448,7 @@ export class WorldState {
     const tiers = this.optionalModule("tiers")?.exportSnapshot();
     const agencySystem = this.optionalModule("agency");
     const socialSystem = this.optionalModule("social");
+    const cognitionSystem = this.optionalModule("cognition");
 
     return {
       metadata: structuredClone(this.metadata),
@@ -469,6 +476,7 @@ export class WorldState {
       ...(tiers&&(tiers.responsibilities.length||tiers.matters.length||tiers.pins.length||tiers.transitions.length) ? { tiers } : {}),
       ...(agencySystem&&!agencySystem.isEmpty() ? { agency: agencySystem.exportSnapshot() } : {}),
       ...(socialSystem&&!socialSystem.isEmpty() ? { social: socialSystem.exportSnapshot() } : {}),
+      ...(cognitionSystem&&!cognitionSystem.isEmpty() ? { cognition: cognitionSystem.exportSnapshot() } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -562,6 +570,7 @@ export class WorldState {
     if(snapshot.tiers!==undefined)world.tiers.restore(snapshot.tiers);
     if(snapshot.agency!==undefined)world.agency.restore(snapshot.agency);
     if(snapshot.social!==undefined)world.social.restore(snapshot.social);
+    if(snapshot.cognition!==undefined)world.cognition.restore(snapshot.cognition);
     world.#live=true;
     return world;
   }
