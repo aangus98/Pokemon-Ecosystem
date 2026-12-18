@@ -16,7 +16,11 @@ export type PlayerIntent =
   | { readonly kind:"submit_research"; readonly question:string; readonly hypothesis:string }
   | { readonly kind:"resume_action"; readonly actionId:string }
   | { readonly kind:"cancel_action"; readonly actionId:string }
-  | { readonly kind:"acknowledge_event"; readonly eventId:string };
+  | { readonly kind:"acknowledge_event"; readonly eventId:string }
+  /** Verbatim player declaration and proposed NPC utterance, not a state patch. */
+  | { readonly kind:"dialogue"; readonly npcId:string; readonly playerWords:string; readonly npcWords:string }
+  /** A bounded new local identity; not a correction, route, shop or character build. */
+  | { readonly kind:"create_entity"; readonly entityType:"human"|"location"|"business"; readonly name:string; readonly locationId:string };
 
 interface GatewayScope extends TimelineRef {
   readonly version: GatewayVersion;
