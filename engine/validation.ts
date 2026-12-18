@@ -24,6 +24,7 @@ interface ActionValidationContext {
   events?: EventEngine;
   routes?: RouteNetwork;
   wildlife?: WildlifeSystem;
+  isModuleEnabled?(id:string):boolean;
   getTime(): number;
   getCurrentDate?(): Date;
 }
@@ -206,11 +207,12 @@ export function getActionBlocker(
     }
   }
   if (request.kind === "care") {
-    if (!context.companions) return { code: "care_unavailable", message: "Companion care is unavailable." };
+    if (context.isModuleEnabled?.("companions")===false||!context.companions) return { code: "care_unavailable", message: "Companion care is unavailable." };
     const message = context.companions.getBlocker(actor.id, request.companionId, request.task);
     return message ? { code: "care_unavailable", message } : null;
   }
   if (request.kind === "survey") {
+    if(context.isModuleEnabled?.("wildlife")===false)return {code:"survey_site_unavailable",message:"Wildlife survey module is disabled."};
     const habitat = originId === null ? undefined : context.entities.get(originId);
     if (
       actor.type !== EntityType.HUMAN || habitat?.type !== EntityType.HABITAT ||
@@ -228,7 +230,7 @@ export function getActionBlocker(
       ) return { code: "survey_site_unavailable", message: "The survey supervisor must be present." };
     }
     if (request.trackerId) {
-      const reason = context.companions
+      const reason = context.isModuleEnabled?.("companions")!==false&&context.companions
         ? context.companions.getTrackingBlocker(actor.id, request.trackerId)
         : "Companion tracking is unavailable.";
       if (reason) return { code: "care_unavailable", message: reason };
