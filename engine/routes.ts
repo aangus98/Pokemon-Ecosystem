@@ -81,7 +81,7 @@ export class RouteNetwork {
   getRoutesFrom(originId: LocationId): TravelRoute[] {
     const destinations = this.routes.get(originId);
     if (!destinations) return [];
-    return Array.from(destinations.values(), route => ({ ...route }));
+    return Array.from(destinations.values(), route => ({ ...route,...(route.transport&&{transport:{...route.transport}}) }));
   }
 
   scheduleAccessChange(
