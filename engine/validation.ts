@@ -1,4 +1,6 @@
 import { TIME } from "./clock.js";
+import type { EventEngine } from "./events.js";
+import { DIALOGUE_DURATION, validWords } from "../systems/dialogue.js";
 import type { ActionCheck, ActionRequest, ActionSnapshot, PendingAction } from "./actions.js";
 import type { RouteNetwork } from "./routes.js";
 import type { EntityRegistry } from "./entities.js";
@@ -12,13 +14,14 @@ import { hasHabitatProfile, isHabitatConditions } from "../systems/ecology.js";
 export interface ValidationIssue {
   code: "invalid_action" | "invalid_duration" | "invalid_check" | "actor_unavailable" |
     "actor_relocated" | "destination_unavailable" | "already_at_destination" | "survey_site_unavailable" |
-    "action_pending" | "care_unavailable" | "route_unavailable" | "invalid_world" | "invalid_entity" | "invalid_player";
+    "action_pending" | "dialogue_unavailable" | "care_unavailable" | "route_unavailable" | "invalid_world" | "invalid_entity" | "invalid_player";
   message: string;
 }
 
 interface ActionValidationContext {
   entities: EntityRegistry;
   companions?: CompanionSystem;
+  events?: EventEngine;
   routes?: RouteNetwork;
   wildlife?: WildlifeSystem;
   getTime(): number;
@@ -102,7 +105,7 @@ function readAction(
 ): { request: ActionRequest } | { issue: ValidationIssue } {
   if (
     !isRecord(value) || !isText(value.actorId) ||
-    (value.kind !== "wait" && value.kind !== "move" && value.kind !== "survey" && value.kind !== "care")
+    (value.kind !== "wait" && value.kind !== "move" && value.kind !== "survey" && value.kind !== "care" && value.kind !== "dialogue")
   ) {
     return { issue: { code: "invalid_action", message: "Unknown action kind or missing actor." } };
   }
@@ -135,6 +138,13 @@ function readAction(
       ...common, kind: "survey", ...(trackerId && { trackerId }), ...(station && { station }),
       ...(supervisorId && { supervisorId })
     } };
+  }
+  if (value.kind === "dialogue") {
+    if (!isText(value.npcId) || !validWords(value.playerWords) || !validWords(value.npcWords) ||
+        value.durationSeconds !== DIALOGUE_DURATION || value.check !== undefined) {
+      return { issue: { code:"invalid_action", message:"Invalid dialogue declaration." } };
+    }
+    return { request:{...common,kind:"dialogue",npcId:value.npcId,playerWords:value.playerWords,npcWords:value.npcWords} };
   }
   if (value.kind === "care") {
     const { task, companionId } = value;
@@ -183,6 +193,17 @@ export function getActionBlocker(
   }
   if (actor.locationId !== originId) {
     return { code: "actor_relocated", message: "The actor's location changed." };
+  }
+  if (request.kind === "dialogue") {
+    const npc=context.entities.get(request.npcId);
+    const place=originId===null?undefined:context.entities.get(originId);
+    const busy=context.events?.getPending().some(event=>event.type==="human.urgent-care-end" &&
+      event.entityIds[0]===request.npcId && event.dueAt>context.getTime());
+    if (actor.type!==EntityType.HUMAN || !npc || npc.id===actor.id || npc.type!==EntityType.HUMAN ||
+        npc.status!==EntityStatus.ACTIVE || npc.updatedAt>context.getTime() || npc.locationId!==originId ||
+        !place || !isPlace(place.type) || place.status!==EntityStatus.ACTIVE || busy) {
+      return {code:"dialogue_unavailable",message:"The other participant is unavailable for conversation."};
+    }
   }
   if (request.kind === "care") {
     if (!context.companions) return { code: "care_unavailable", message: "Companion care is unavailable." };
@@ -333,8 +354,8 @@ export function validateActionSnapshot(snapshot: ActionSnapshot): void {
       throw new Error("Invalid saved action outcome.");
     }
     validateSurveyIntervals(record.action, record.endedAt);
-    if (record.action.request.kind === "care" && record.status === "succeeded" && record.endedAt !== record.action.dueAt) {
-      throw new Error("Invalid saved care completion.");
+    if (["care","dialogue"].includes(record.action.request.kind) && record.status === "succeeded" && record.endedAt !== record.action.dueAt) {
+      throw new Error("Invalid saved care or dialogue completion.");
     }
     if (record.action.request.kind === "survey" && record.status === "succeeded" &&
       (record.endedAt !== record.action.dueAt || record.action.surveyIntervals?.at(-1)?.endedAt !== record.endedAt)
