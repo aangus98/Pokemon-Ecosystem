@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { assertModuleContinuity } from "../../engine/modules.js";
 import { prepareCorrection,CorrectionError } from "../../engine/corrections.js";
 import type { CorrectionApproval,CorrectionAuthority } from "../../engine/corrections.js";
@@ -291,6 +292,8 @@ export class SqliteCampaignRepository implements CampaignRepository {
       assertIdentityContinuity(previousIndex, nextIndex);
       const oldWorld=JSON.parse(latest.snapshot.json) as WorldSnapshot,newWorld=JSON.parse(snapshot.json) as WorldSnapshot;
       assertModuleContinuity(oldWorld.configuration?.modules,newWorld.configuration?.modules);
+      if(!isDeepStrictEqual(oldWorld.characterProfile,newWorld.characterProfile))
+        throw new Error("Player character origin cannot change in an ordinary commit.");
       if(!authorizedCorrection)assertCanonContinuity(oldWorld.canonRegistry,newWorld.canonRegistry,oldWorld.entities,newWorld.entities,latest.snapshot.simulationTime,snapshot.simulationTime,request.commandId);
       for (const entry of request.history) {
         if (entry.simulationTime < latest.snapshot.simulationTime || entry.simulationTime > snapshot.simulationTime) {
