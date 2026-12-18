@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { EntityType } from "../../engine/types.js";
-import type { EntityId } from "../../engine/types.js";
+import { validateCanon,validateGeography } from "../../engine/canon.js";
+import type { BaseEntity,EntityId } from "../../engine/types.js";
 import { inspectSnapshot } from "./contracts.js";
 import type { Checkpoint, TimelineRef } from "./contracts.js";
 
@@ -128,6 +129,8 @@ export class CheckpointIdentityIndex {
       id(raw.playerId, "player");
       this.require(entityRef(this.scope, raw.playerId), [EntityType.HUMAN]);
     }
+    validateGeography(raw.entities as BaseEntity[]);
+    if(raw.canonRegistry!==undefined)validateCanon(raw.canonRegistry,raw.entities as BaseEntity[],envelope.simulationTime);
     if (raw.routes !== undefined) {
       if (!Array.isArray(raw.routes)) throw new Error("Invalid route references.");
       for (const route of raw.routes) {
