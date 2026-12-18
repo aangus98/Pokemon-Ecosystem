@@ -181,6 +181,8 @@ export interface LegacyReconciliationResult {
   readonly identities: readonly LegacyIdentity[];
   readonly records: readonly ReconciledRecord[];
   readonly rejectedRecordIds: readonly string[];
+  /** Balance or inventory records set aside by a prefer_value decision. They stay in history but are never current. */
+  readonly overruledRecordIds: readonly string[];
   readonly custody: Readonly<Record<string, readonly CustodyPeriod[]>>;
   /** Latest dated balance per holder and currency. Undated balances stay in records only. */
   readonly balances: readonly CurrentBalance[];
@@ -400,7 +402,7 @@ export function reconcileLegacyHistory(
   const rejectedRecordIds = [...rejected.keys()];
   return {
     status: openIssues.length ? "open" : "reconciled", campaign: extraction.campaign, identities, records, rejectedRecordIds,
-    custody, balances, unresolved, openIssues, unusedDecisionIds: rec.decisions.filter(d => !used.has(d.id)).map(d => d.id),
+    overruledRecordIds: [...overruled], custody, balances, unresolved, openIssues, unusedDecisionIds: rec.decisions.filter(d => !used.has(d.id)).map(d => d.id),
   };
 }
 
