@@ -67,6 +67,14 @@ export class EconomySystem {
     else item.quantity -= quantity;
   }
 
+  /** Fare charged once at boarding by an approved, transactional gateway action. */
+  debit(actorId:EntityId,amount:number):void {
+    if(!Number.isSafeInteger(amount)||amount<0)throw new Error("Invalid fare.");
+    const wallet=this.wallets.get(actorId);
+    if(!wallet||wallet.balance<amount)throw new Error("Insufficient fare balance.");
+    wallet.balance-=amount;
+  }
+
   credit(actorId: EntityId, amount: number): void {
     const wallet = this.wallets.get(actorId);
     const balance = (wallet?.balance ?? 0) + amount;

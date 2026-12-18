@@ -171,6 +171,11 @@ function readAction(
     }
     request.viaRoute = true;
   }
+  if (value.transportMode !== undefined) {
+    if(value.viaRoute!==undefined||!["walk","bicycle","road_vehicle","rail","ferry"].includes(value.transportMode as string))
+      return {issue:{code:"invalid_action",message:"Invalid transport declaration."}};
+    request.transportMode=value.transportMode as "walk"|"bicycle"|"road_vehicle"|"rail"|"ferry";
+  }
   if (value.check !== undefined) {
     try {
       request.check = parseCheck(value.check);
@@ -240,6 +245,11 @@ export function getActionBlocker(
     }
   }
   if (request.kind === "move") {
+    if(request.transportMode){
+      const route=originId===null?undefined:context.routes?.getTransport(originId,request.destinationId);
+      if(!route||route.closed||route.transport?.mode!==request.transportMode||route.durationSeconds!==request.durationSeconds)
+        return {code:"route_unavailable",message:"The approved transport service is unavailable."};
+    }
     if (request.viaRoute && (
       originId === null || context.routes?.getDuration(originId, request.destinationId) === undefined
     )) {

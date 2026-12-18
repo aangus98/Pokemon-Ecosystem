@@ -15,7 +15,7 @@ export function intentFocus(intent?:PlayerIntent):{ids:string[];topics:string[]}
   if(!intent)return {ids:[],topics:[]};
   switch(intent.kind){
     case "dialogue":return {ids:[intent.npcId],topics:["dialogue"]};
-    case "travel":return {ids:[intent.destinationId],topics:["action"]};
+    case "travel":case "travel_transport":return {ids:[intent.destinationId],topics:["action","transport"]};
     case "care":return {ids:[intent.companionId],topics:["action"]};
     case "survey":return {ids:intent.trackerId?[intent.trackerId]:[],topics:["survey","research"]};
     case "submit_research":return {ids:[],topics:["survey","research"]};

@@ -1,3 +1,4 @@
+import {transportQuote} from "../transport.js";
 import { advanceRoutine } from "../player-routines.js";
 import { canReachTime } from "../validation.js";
 import type { Checkpoint, HistoryDraft } from "../../saves/persistence/contracts.js";
@@ -81,6 +82,12 @@ function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailu
       if(!draftCreation(i,a,w,reservedCreationIds(expedition)))return infeasible();
       if(w.events.getPending().some(e=>e.dueAt<=w.getTime()&&requiresPlayerDecision(e)))return infeasible();
       break;
+    case "travel_transport":{
+      const quote=transportQuote(w,a.playerId,i.destinationId,i.mode);
+      if(!quote)return infeasible();
+      engineRequest={kind:"move",actorId:a.playerId,destinationId:i.destinationId,durationSeconds:quote.durationSeconds,transportMode:i.mode};
+      break;
+    }
     case "travel":{
       const duration=p.locationId===null?undefined:w.routes.getDuration(p.locationId,i.destinationId);
       if(duration===undefined)return infeasible();
@@ -178,7 +185,15 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
       let result:SimulationActionResult|undefined,facts:VisibleFact[]=[];
       let status:PublicOutcome["status"]="succeeded";
       let createdId:string|undefined;
-      if(engineRequest)result=simulation.submitAction(engineRequest);
+      if(engineRequest){
+        if(i.kind==="travel_transport"){
+          const quote=transportQuote(w,a.playerId,i.destinationId,i.mode);
+          if(!quote)return infeasible();
+          if(quote.fareCoins>0)w.economy.debit(a.playerId,quote.fareCoins);
+          facts.push({topic:"transport",text:`Boarding fare paid: ${quote.fareCoins} coins; ${i.mode} transport.`,provenance:"Your approved journey"});
+        }
+        result=simulation.submitAction(engineRequest);
+      }
       else switch(i.kind){
         case "set_routine":
           w.playerRoutines.set(w,i.routine);
@@ -225,7 +240,7 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
         default:return unsupported();
       }
       const elapsedSeconds=w.getTime()-start;
-      const outcome=result?actionOutcome(result,w,a.playerId,elapsedSeconds):{status,elapsedSeconds,facts,...(visibleNotice(w,a.playerId)&&{pendingDecision:visibleNotice(w,a.playerId)!})};
+      const outcome=result?(()=>{const action=actionOutcome(result,w,a.playerId,elapsedSeconds);return "code" in action?action:{...action,facts:[...facts,...action.facts]};})():{status,elapsedSeconds,facts,...(visibleNotice(w,a.playerId)&&{pendingDecision:visibleNotice(w,a.playerId)!})};
       if("code" in outcome)return outcome;
       const newReports=w.knowledge.getReports(a.playerId).filter(r=>!priorReports.has(r.id)&&r.learnedAt<=w.getTime()).slice(0,32).map(r=>({factId:r.id,topic:r.topic,text:r.text,provenance:r.kind==="reported"?"Notice received; claim unverified":"Your observation",learnedAt:r.learnedAt}));
       const publicOutcome={...outcome,facts:[...outcome.facts,...newReports]};
