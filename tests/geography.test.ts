@@ -52,7 +52,7 @@ test("original settlements nest inside authored regions with durable IDs and est
   assert.equal(original.type,EntityType.LOCATION);
   assert.equal(original.locationId,ids.get("region:johto"));
   assert.ok(!w.routes.exportSnapshot().some(r=>r.destinationId===original.id));
-  assert.throws(()=>addOriginalPlace(w,{parentId:ids.get("region:johto")!,slug:"another",name:"NORTH   CROSSING",kind:"settlement"}),/duplicate sibling/);
+  assert.throws(()=>addOriginalPlace(w,{parentId:ids.get("region:johto")!,slug:"another",name:"NORTH   CROSSING",kind:"settlement"}),/Conflicting location identity/);
   assert.throws(()=>addOriginalPlace(w,{parentId:ids.get("region:johto")!,slug:"north-crossing",name:"Another name",kind:"settlement"}),/already exists/);
   assert.throws(()=>addOriginalPlace(w,{parentId:"not-a-place",slug:"new-town",name:"New Town",kind:"settlement"}),/active place parent/);
   assert.throws(()=>addOriginalPlace(w,{parentId:ids.get("region:johto")!,slug:"danger",name:"Danger",kind:"region" as never}),/Invalid original/);
