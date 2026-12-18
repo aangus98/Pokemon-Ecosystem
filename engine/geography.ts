@@ -28,7 +28,7 @@ export interface AtlasIndex{
   ancestry(id:string):readonly AtlasPlace[];
   regionOf(id:string):RegionId|undefined;
 }
-const slug=(v:unknown):v is string=>typeof v==="string"&&/^[a-z][a-z0-9-]{1,95}$/.test(v);
+const slug=(v:unknown):v is string=>typeof v==="string"&&/^[a-z][a-z0-9:-]{1,127}$/.test(v);
 const text=(v:unknown):v is string=>typeof v==="string"&&v.trim()===v&&!!v&&v.length<=120&&!/[\x00-\x1f\x7f]/.test(v);
 const isObject=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 const fields=(v:Record<string,unknown>,required:readonly string[],optional:readonly string[]=[])=>{
