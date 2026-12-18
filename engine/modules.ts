@@ -28,9 +28,10 @@ export const BUILTIN_MODULES:readonly ModuleDefinition[]=Object.freeze([
   {id:"research",version:1,required:false,dependencies:[dependency("wildlife")]},
   {id:"psychology",version:1,required:false,dependencies:[dependency("human")],eventPrefixes:["psychology."]},
   {id:"tiers",version:1,required:false,dependencies:[dependency("psychology")],eventPrefixes:["tiers."]},
-  {id:"agency",version:1,required:false,dependencies:[dependency("psychology")],eventPrefixes:["agency."]}
+  {id:"agency",version:1,required:false,dependencies:[dependency("psychology")],eventPrefixes:["agency."]},
+  {id:"social",version:1,required:false,dependencies:[dependency("psychology")],eventPrefixes:["social."]}
 ]);
-export type OptionalModuleId="human"|"relationships"|"ecology"|"wildlife"|"economy"|"companions"|"jobs"|"research"|"psychology"|"tiers"|"agency";
+export type OptionalModuleId="human"|"relationships"|"ecology"|"wildlife"|"economy"|"companions"|"jobs"|"research"|"psychology"|"tiers"|"agency"|"social";
 export class ModuleConfigurationError extends Error{}
 
 /** Resolves required modules, exact dependency versions and topological order.
