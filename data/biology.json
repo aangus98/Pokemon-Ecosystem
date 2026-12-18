@@ -1,0 +1,76 @@
+{
+  "note": "Original game design for simulating Pokémon as organisms (category: original; source: living-world-design-register). Not canon facts. Canonical attributes such as elemental types are never stored here; they resolve only from verified official claims in the canon source register.",
+  "sourceIds": ["living-world-design-register"],
+  "habitatEnvironments": [
+    {
+      "habitatId": "estuary",
+      "salinity": "brackish",
+      "water": "tidal",
+      "temperatureC": { "winter": [3, 10], "spring": [8, 18], "summer": [15, 26], "autumn": [8, 18] }
+    },
+    {
+      "habitatId": "freshwater-pond",
+      "salinity": "fresh",
+      "water": "standing",
+      "temperatureC": { "winter": [4, 10], "spring": [8, 18], "summer": [16, 25], "autumn": [8, 16] }
+    }
+  ],
+  "species": [
+    {
+      "speciesId": "wingull",
+      "anatomy": { "bodyPlan": "avian", "features": ["wings", "beak", "webbed-feet"], "respiration": ["lungs"], "thermoregulation": "endotherm", "massKg": [8, 11], "lengthM": [0.5, 0.7] },
+      "locomotion": { "fly": 80, "glide": 85, "swim": 40, "walk": 20 },
+      "metabolism": { "restingEnergyPerDay": 700, "maxDaysWithoutFood": 4, "maxHoursWithoutDrinking": 48 },
+      "senses": { "vision": 85, "hearing": 60, "smell": 30, "vibration": 20, "nightVision": 25 },
+      "tolerance": { "temperatureC": [-5, 35], "salinity": ["brackish", "marine"], "waterDependence": "none", "maxHoursDry": null },
+      "reproduction": { "maturityDays": 180, "lifespanYears": 12, "breedingSeasons": ["spring", "summer"], "offspring": [1, 3], "incubationDays": 25, "parentalCare": "extended" },
+      "genetics": { "size": 0.5, "boldness": 0.3, "curiosity": 0.3, "sociability": 0.4, "aggression": 0.3 },
+      "abilities": [
+        { "id": "soaring", "kind": "locomotor", "requires": ["wings"], "description": "Rides updrafts for long distances at little cost." },
+        { "id": "plunge-dive", "kind": "foraging", "requires": ["wings", "beak"], "description": "Drops from the air to snatch prey near the surface." }
+      ]
+    },
+    {
+      "speciesId": "wooper",
+      "anatomy": { "bodyPlan": "amphibian", "features": ["external-gills", "tail", "mucus-skin", "limbs"], "respiration": ["lungs", "gills"], "thermoregulation": "ectotherm", "massKg": [6, 11], "lengthM": [0.3, 0.5] },
+      "locomotion": { "swim": 70, "walk": 35, "burrow": 30 },
+      "metabolism": { "restingEnergyPerDay": 70, "maxDaysWithoutFood": 21, "maxHoursWithoutDrinking": 24 },
+      "senses": { "vision": 35, "hearing": 40, "smell": 45, "vibration": 60, "nightVision": 65 },
+      "tolerance": { "temperatureC": [2, 28], "salinity": ["fresh", "brackish"], "waterDependence": "moist", "maxHoursDry": 8 },
+      "reproduction": { "maturityDays": 240, "lifespanYears": 8, "breedingSeasons": ["spring"], "offspring": [2, 6], "incubationDays": 14, "parentalCare": "brief" },
+      "genetics": { "size": 0.5, "boldness": 0.3, "curiosity": 0.3, "sociability": 0.3, "aggression": 0.3 },
+      "abilities": [
+        { "id": "mucus-coat", "kind": "physiological", "requires": ["mucus-skin"], "description": "A slime layer slows drying out of water." },
+        { "id": "mud-burrow", "kind": "locomotor", "requires": ["limbs"], "description": "Digs into soft mud to shelter or cool down." }
+      ]
+    },
+    {
+      "speciesId": "krabby",
+      "anatomy": { "bodyPlan": "crustacean", "features": ["pincers", "carapace", "gills", "limbs"], "respiration": ["gills"], "thermoregulation": "ectotherm", "massKg": [5, 8], "lengthM": [0.3, 0.5] },
+      "locomotion": { "walk": 50, "swim": 45, "climb": 40 },
+      "metabolism": { "restingEnergyPerDay": 60, "maxDaysWithoutFood": 30, "maxHoursWithoutDrinking": 12 },
+      "senses": { "vision": 50, "hearing": 25, "smell": 40, "vibration": 75, "nightVision": 40 },
+      "tolerance": { "temperatureC": [2, 30], "salinity": ["brackish", "marine"], "waterDependence": "moist", "maxHoursDry": 12 },
+      "reproduction": { "maturityDays": 300, "lifespanYears": 10, "breedingSeasons": ["summer"], "offspring": [4, 10], "incubationDays": 20, "parentalCare": "none" },
+      "genetics": { "size": 0.6, "boldness": 0.3, "curiosity": 0.2, "sociability": 0.2, "aggression": 0.4 },
+      "abilities": [
+        { "id": "pincer-grip", "kind": "physical", "requires": ["pincers"], "description": "Clamps and holds with great force for its size." },
+        { "id": "froth-shield", "kind": "physiological", "requires": ["gills"], "description": "Blows froth to keep its gills moist and screen itself." }
+      ]
+    },
+    {
+      "speciesId": "poliwag",
+      "anatomy": { "bodyPlan": "larval-amphibian", "features": ["tail", "gills", "translucent-skin", "limbs"], "respiration": ["gills"], "thermoregulation": "ectotherm", "massKg": [9, 14], "lengthM": [0.5, 0.7] },
+      "locomotion": { "swim": 75, "walk": 10 },
+      "metabolism": { "restingEnergyPerDay": 80, "maxDaysWithoutFood": 14, "maxHoursWithoutDrinking": 1 },
+      "senses": { "vision": 45, "hearing": 35, "smell": 30, "vibration": 70, "nightVision": 40 },
+      "tolerance": { "temperatureC": [4, 26], "salinity": ["fresh"], "waterDependence": "immersion", "maxHoursDry": 1 },
+      "reproduction": { "maturityDays": 200, "lifespanYears": 6, "breedingSeasons": ["spring"], "offspring": [5, 12], "incubationDays": 10, "parentalCare": "none" },
+      "genetics": { "size": 0.5, "boldness": 0.3, "curiosity": 0.3, "sociability": 0.3, "aggression": 0.2 },
+      "abilities": [
+        { "id": "tail-propulsion", "kind": "locomotor", "requires": ["tail"], "description": "Quick bursts of speed from its tail." },
+        { "id": "water-jet", "kind": "elemental", "requires": ["gills"], "description": "Forces a jet of water through its body." }
+      ]
+    }
+  ]
+}

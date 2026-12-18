@@ -94,6 +94,10 @@ Each Pokémon species has its own memory span, learning rate, grasp of human cue
 
 Every promotion and demotion records a fingerprint of the person's memories, ties, commitments and impressions. `verify` then proves that none of them was lost. A recap gives what someone went through while far from the player. Gossip among distant people is simulated once a day instead of hourly. The Phase II.6 exit gate is covered end to end by `tests/phase-ii6-exit.test.ts`. See [the social continuity guide](docs/phase-II.6.6-social-continuity.md).
 
+## Biological profiles (Phase II.7.1)
+
+Each species has a profile covering anatomy, locomotion, metabolism, senses, environmental tolerance, reproduction, heritability and abilities. Profiles are checked for coherence on load and against the species' ecology and habitats. They are original game design: canonical attributes such as elemental types resolve only from verified official claims. See [the biological profiles guide](docs/phase-II.7.1-biological-profiles.md).
+
 ## Verify
 
 ```sh
