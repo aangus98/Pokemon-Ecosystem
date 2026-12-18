@@ -7,11 +7,13 @@ export type GatewayVersion = typeof GATEWAY_VERSION;
 /** Intent only. Travel/care duration, feasibility, checks and effects are engine-owned.
  * Wait and survey duration are requested player choices, not an assertion of elapsed time.
  */
+import type {TransportMode} from "../routes.js";
 export type PlayerIntent =
   | { readonly kind:"set_routine"; readonly routine:RoutineDefinition }
   | { readonly kind:"remove_routine"; readonly routineId:string }
   | { readonly kind:"advance_routine"; readonly routineId:string; readonly requestedSeconds:number }
   | { readonly kind:"travel"; readonly destinationId:string }
+  | { readonly kind:"travel_transport"; readonly destinationId:string; readonly mode:TransportMode }
   | { readonly kind:"wait"; readonly requestedSeconds:number }
   | { readonly kind:"survey"; readonly requestedMinutes:number; readonly trackerId?:string; readonly station?:"blind" }
   | { readonly kind:"care"; readonly companionId:string; readonly task:"feed"|"rest" }
