@@ -2,7 +2,7 @@
  * Storage-facing contract. The simulation does not depend on a database driver.
  * Revisions are storage versions, independent of the simulation turn counter.
  */
-export const PERSISTENCE_SCHEMA_VERSION = 1;
+export const PERSISTENCE_SCHEMA_VERSION = 2;
 export const WORLD_SNAPSHOT_SCHEMA_VERSION = 3;
 
 export interface TimelineRef {
@@ -24,15 +24,22 @@ export interface Checkpoint extends TimelineRef {
 }
 
 export type HistoryKind =
-  | "action" | "event" | "roll" | "dialogue" | "state_change"
+  | "command" | "outcome" | "action" | "event" | "roll" | "dialogue" | "state_change"
   | "knowledge" | "transaction" | "correction";
+
+export interface HistoryRef extends TimelineRef {
+  readonly revision: number;
+  readonly ordinal: number;
+}
 
 export interface HistoryDraft {
   readonly kind: HistoryKind;
   readonly simulationTime: number;
   readonly actorId?: string;
   readonly payloadJson: string;
-  readonly sourceId?: string;
+  readonly sourceId: string;
+  readonly correlationId: string;
+  readonly correctionOf?: HistoryRef;
 }
 
 export interface InitializeCampaign extends TimelineRef {

@@ -108,7 +108,112 @@ CREATE VIEW events AS SELECT * FROM history WHERE kind = 'event';
 CREATE VIEW dialogue AS SELECT * FROM history WHERE kind = 'dialogue';
 `;
 
-/** Install only an empty v0 schema. Refuse newer versions rather than downgrade. */
+/**
+ * Migrate v1 history in place by rebuilding it and its dependent knowledge table.
+ * Legacy correlation/correction metadata remains NULL rather than being invented.
+ * Call inside the provisioning transaction with foreign keys enabled.
+ */
+export const SQLITE_MIGRATION_V2 = `
+DROP VIEW actions;
+DROP VIEW events;
+DROP VIEW dialogue;
+CREATE TABLE history_v2 (
+  campaign_id TEXT NOT NULL,
+  timeline_id TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  ordinal INTEGER NOT NULL CHECK(ordinal BETWEEN 0 AND 9007199254740991),
+  kind TEXT NOT NULL CHECK(kind IN ('command','outcome','action','event','roll','dialogue','state_change','knowledge','transaction','correction')),
+  simulation_time INTEGER NOT NULL CHECK(simulation_time BETWEEN 0 AND 9007199254740991),
+  actor_id TEXT,
+  source_id TEXT,
+  payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),
+  correlation_id TEXT,
+  correction_revision INTEGER,
+  correction_ordinal INTEGER,
+  PRIMARY KEY (campaign_id, timeline_id, revision, ordinal),
+  FOREIGN KEY (campaign_id, timeline_id, revision)
+    REFERENCES checkpoints(campaign_id, timeline_id, revision),
+  FOREIGN KEY (campaign_id, timeline_id, actor_id)
+    REFERENCES entities(campaign_id, timeline_id, entity_id),
+  FOREIGN KEY (campaign_id, source_id) REFERENCES sources(campaign_id, source_id),
+  FOREIGN KEY (campaign_id, timeline_id, correction_revision, correction_ordinal)
+    REFERENCES history_v2(campaign_id, timeline_id, revision, ordinal),
+  CHECK ((correction_revision IS NULL AND correction_ordinal IS NULL) OR
+    (kind = 'correction' AND correction_revision IS NOT NULL AND correction_ordinal IS NOT NULL AND
+      (correction_revision < revision OR (correction_revision = revision AND correction_ordinal < ordinal))))
+) STRICT;
+INSERT INTO history_v2 (
+  campaign_id, timeline_id, revision, ordinal, kind, simulation_time, actor_id, source_id, payload_json
+) SELECT campaign_id, timeline_id, revision, ordinal, kind, simulation_time, actor_id, source_id, payload_json FROM history;
+CREATE TABLE knowledge_v2 (
+  campaign_id TEXT NOT NULL,
+  timeline_id TEXT NOT NULL,
+  character_id TEXT NOT NULL,
+  knowledge_id TEXT NOT NULL,
+  learned_revision INTEGER NOT NULL,
+  learned_ordinal INTEGER NOT NULL,
+  topic TEXT NOT NULL,
+  payload_json TEXT NOT NULL CHECK(json_valid(payload_json)),
+  PRIMARY KEY (campaign_id, timeline_id, character_id, knowledge_id),
+  FOREIGN KEY (campaign_id, timeline_id, character_id)
+    REFERENCES entities(campaign_id, timeline_id, entity_id),
+  FOREIGN KEY (campaign_id, timeline_id, learned_revision, learned_ordinal)
+    REFERENCES history_v2(campaign_id, timeline_id, revision, ordinal)
+) STRICT;
+INSERT INTO knowledge_v2 SELECT * FROM knowledge;
+DROP TABLE knowledge;
+DROP TABLE history;
+ALTER TABLE history_v2 RENAME TO history;
+ALTER TABLE knowledge_v2 RENAME TO knowledge;
+CREATE INDEX history_by_time ON history(campaign_id, timeline_id, simulation_time, revision, ordinal);
+CREATE INDEX history_by_actor ON history(campaign_id, timeline_id, actor_id, revision, ordinal);
+CREATE INDEX history_by_correlation ON history(campaign_id, timeline_id, correlation_id, revision, ordinal);
+CREATE INDEX knowledge_by_topic ON knowledge(campaign_id, timeline_id, character_id, topic);
+CREATE VIEW actions AS SELECT * FROM history WHERE kind = 'action';
+CREATE VIEW events AS SELECT * FROM history WHERE kind = 'event';
+CREATE VIEW dialogue AS SELECT * FROM history WHERE kind = 'dialogue';
+
+CREATE TRIGGER history_append_guard BEFORE INSERT ON history BEGIN
+  SELECT CASE WHEN NEW.correlation_id IS NULL OR length(trim(NEW.correlation_id)) = 0 OR
+    NEW.source_id IS NULL OR length(trim(NEW.source_id)) = 0
+    THEN RAISE(ABORT, 'Ledger requires correlation and source') END;
+  SELECT CASE WHEN NEW.kind = 'correction' AND NEW.correction_revision IS NULL
+    THEN RAISE(ABORT, 'Correction must reference an earlier record') END;
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM history WHERE campaign_id = NEW.campaign_id AND timeline_id = NEW.timeline_id
+      AND revision = NEW.revision AND ordinal = NEW.ordinal
+  ) THEN RAISE(ABORT, 'Ledger record already exists') END;
+  SELECT CASE WHEN NEW.ordinal <> COALESCE((
+    SELECT MAX(ordinal) + 1 FROM history WHERE campaign_id = NEW.campaign_id AND timeline_id = NEW.timeline_id AND revision = NEW.revision
+  ), 0) THEN RAISE(ABORT, 'Ledger ordinal must be consecutive') END;
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM history WHERE campaign_id = NEW.campaign_id AND timeline_id = NEW.timeline_id
+      AND (revision > NEW.revision OR simulation_time > NEW.simulation_time)
+  ) THEN RAISE(ABORT, 'Ledger cannot move backward') END;
+  SELECT CASE WHEN NEW.simulation_time > (
+    SELECT simulation_time FROM checkpoints WHERE campaign_id = NEW.campaign_id AND timeline_id = NEW.timeline_id AND revision = NEW.revision
+  ) THEN RAISE(ABORT, 'Ledger time is after checkpoint') END;
+END;
+CREATE TRIGGER history_no_update BEFORE UPDATE ON history BEGIN
+  SELECT RAISE(ABORT, 'Ledger is append-only');
+END;
+CREATE TRIGGER history_no_delete BEFORE DELETE ON history BEGIN
+  SELECT RAISE(ABORT, 'Ledger is append-only');
+END;
+CREATE TRIGGER source_no_replace BEFORE INSERT ON sources WHEN EXISTS (
+  SELECT 1 FROM sources WHERE campaign_id = NEW.campaign_id AND source_id = NEW.source_id
+) BEGIN
+  SELECT RAISE(ABORT, 'Source identity already exists');
+END;
+CREATE TRIGGER source_no_update BEFORE UPDATE ON sources BEGIN
+  SELECT RAISE(ABORT, 'Source provenance is immutable');
+END;
+CREATE TRIGGER source_no_delete BEFORE DELETE ON sources BEGIN
+  SELECT RAISE(ABORT, 'Source provenance is immutable');
+END;
+`;
+
+/** Provision an empty database or migrate v1; refuse unknown versions. */
 export function provisionSqliteSchema(db: DatabaseSync): void {
   db.exec("PRAGMA foreign_keys = ON");
   if (db.prepare("PRAGMA foreign_keys").get()?.foreign_keys !== 1) {
@@ -117,13 +222,16 @@ export function provisionSqliteSchema(db: DatabaseSync): void {
   db.exec("BEGIN IMMEDIATE");
   try {
     const version = db.prepare("PRAGMA user_version").get()?.user_version;
-    if (version !== 0 && version !== PERSISTENCE_SCHEMA_VERSION) {
+    if (version !== 0 && version !== 1 && version !== PERSISTENCE_SCHEMA_VERSION) {
       throw new Error("Unsupported persistence schema version.");
     }
     if (version === 0) {
       const existing = db.prepare("SELECT name FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' LIMIT 1").get();
       if (existing) throw new Error("Refusing to initialize a nonempty unversioned database.");
       db.exec(SQLITE_SCHEMA_V1);
+    }
+    if (version === 0 || version === 1) {
+      db.exec(SQLITE_MIGRATION_V2);
       db.exec(`PRAGMA user_version = ${PERSISTENCE_SCHEMA_VERSION}`);
     }
     db.exec("COMMIT");
