@@ -109,8 +109,8 @@ test("SQLite can roll back checkpoint/history writes and reject duplicate comman
     const next = db.prepare("INSERT INTO checkpoints VALUES ('a','main',1,3,?,?)");
     db.exec("BEGIN IMMEDIATE");
     next.run(inspectSnapshot(raw).simulationTime, raw);
-    db.exec("INSERT INTO commands VALUES ('a','main','cmd','digest',1)");
     db.exec("INSERT INTO history (campaign_id,timeline_id,revision,ordinal,kind,simulation_time,actor_id,source_id,payload_json,correlation_id) VALUES ('a','main',1,0,'event',0,NULL,'source','{}','cmd')");
+    db.exec("INSERT INTO commands VALUES ('a','main','cmd','digest',1)");
     db.exec("ROLLBACK");
     assert.equal(db.prepare("SELECT count(*) FROM checkpoints").get()?.["count(*)"], 1);
     assert.equal(db.prepare("SELECT count(*) FROM commands").get()?.["count(*)"], 0);
