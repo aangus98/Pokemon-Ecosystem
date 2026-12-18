@@ -62,6 +62,10 @@ Run `npm run legacy:reconcile -- init <archive> <extraction.json> <reconciliatio
 
 Old levels, XP, stats and talents are kept verbatim and are never converted automatically. `npm run legacy:mechanics -- targets` lists what they can map to. `init` starts a conversion file of proposals. `approve` and `reject` record decisions pinned to each proposal's exact content. `plan` shows what applies now, what is deferred to later phases, and what stays archive-only. See [the mechanics conversion guide](docs/phase-II.5.4-mechanics-conversion.md).
 
+## Dry-run the legacy import (Phase II.5.5)
+
+Write an import manifest that states the resume point, the atlas bindings for legacy places, and who is where. Then `npm run legacy:import -- dry-run …` builds an audited candidate checkpoint and an import report. Nothing is activated. `show` summarizes the candidate. Each consequential judgement is a correction: approve or reject it with `approve` and `reject`, and check the activation gate with `review`. See [the dry-run import guide](docs/phase-II.5.5-dry-run-import.md).
+
 ## Verify
 
 ```sh
