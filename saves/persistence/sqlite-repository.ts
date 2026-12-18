@@ -4,11 +4,12 @@ import { SimulationCoordinator } from "../../engine/simulation.js";
 import type { WorldSnapshot } from "../worldstate.js";
 import type {
   CampaignRepository, Checkpoint, CommitCheckpoint, CommitResult, InitializeCampaign,
-  SnapshotEnvelope, SourceDraft, TimelineRef
+  SnapshotEnvelope, SourceDraft, TimelineRef, ForkTimeline, LegacyImport, ReplayPage
 } from "./contracts.js";
 import { inspectSnapshot } from "./contracts.js";
 import { assertIdentityContinuity, CheckpointIdentityIndex, validateTimelineRef } from "./identity.js";
 import { appendLedger, insertLedgerSource } from "./ledger.js";
+import { auditLegacyReferences, legacyDigest, legacyHistory } from "./legacy.js";
 import { provisionSqliteSchema } from "./sqlite-schema.js";
 
 type Row = Record<string, SQLOutputValue>;
@@ -37,7 +38,8 @@ function digest(request: CommitCheckpoint): string {
     sources.map(s => [s.sourceId, s.locator, s.contentDigest ?? null, s.sourceJson ?? null]),
     history.map(h => [
       h.kind, h.simulationTime, h.actorId ?? null, h.payloadJson, h.sourceId, h.correlationId,
-      h.correctionOf ? [h.correctionOf.campaignId, h.correctionOf.timelineId, h.correctionOf.revision, h.correctionOf.ordinal] : null
+      h.correctionOf ? [h.correctionOf.campaignId, h.correctionOf.timelineId, h.correctionOf.revision, h.correctionOf.ordinal] : null,
+      ...(h.entityIds !== undefined || h.eventId !== undefined || h.topic !== undefined ? [[h.entityIds ?? null,h.eventId ?? null,h.topic ?? null]] : [])
     ])
   ];
   return createHash("sha256").update(JSON.stringify(data)).digest("hex");
@@ -124,6 +126,7 @@ export class SqliteCampaignRepository implements CampaignRepository {
       this.db.prepare("INSERT INTO campaigns VALUES (?, ?, ?)").run(checkpoint.campaignId, request.name, checkpoint.snapshot.worldId);
       this.db.prepare("INSERT INTO timelines VALUES (?, ?, NULL, NULL)").run(checkpoint.campaignId, checkpoint.timelineId);
       this.insertCheckpoint(checkpoint, index);
+      this.sealRoot(checkpoint);
       return checkpoint;
     });
   }
@@ -132,6 +135,68 @@ export class SqliteCampaignRepository implements CampaignRepository {
     validateTimelineRef(ref);
     if (requested !== undefined) revision(requested);
     return this.read(ref, requested);
+  }
+
+  private sealRoot(ref: TimelineRef): void {
+    this.db.prepare("INSERT OR IGNORE INTO sealed_roots(campaign_id,timeline_id) VALUES (?,?)").run(ref.campaignId,ref.timelineId);
+  }
+
+  async fork(request: ForkTimeline): Promise<Checkpoint> {
+    validateTimelineRef(request);
+    text(request.parentTimelineId, "parent timeline ID");
+    revision(request.forkRevision);
+    if (request.parentTimelineId === request.timelineId) throw new Error("Fork requires a new timeline.");
+    return this.atomic(() => {
+      const parent = this.read({campaignId:request.campaignId,timelineId:request.parentTimelineId},request.forkRevision);
+      if (!parent) throw new Error("Published parent checkpoint not found.");
+      const root: Checkpoint = {campaignId:request.campaignId,timelineId:request.timelineId,revision:0,snapshot:parent.snapshot};
+      const index = this.validateCheckpoint(root);
+      this.db.prepare("INSERT INTO timelines VALUES (?, ?, ?, ?)").run(root.campaignId,root.timelineId,request.parentTimelineId,request.forkRevision);
+      this.insertCheckpoint(root,index);
+      this.sealRoot(parent);
+      this.sealRoot(root);
+      return root;
+    });
+  }
+
+  async importLegacy(request: LegacyImport): Promise<Checkpoint> {
+    validateTimelineRef(request);
+    text(request.name,"campaign name");
+    text(request.locator,"legacy source locator");
+    const root: Checkpoint = {campaignId:request.campaignId,timelineId:request.timelineId,revision:0,snapshot:inspectSnapshot(request.json)};
+    const index = this.validateCheckpoint(root);
+    const raw = JSON.parse(request.json) as WorldSnapshot;
+    auditLegacyReferences(raw);
+    const digest = legacyDigest(request.json);
+    const sourceId = "legacy-sha256:" + digest;
+    const history = legacyHistory(raw,sourceId);
+    return this.atomic(() => {
+      this.db.prepare("INSERT INTO campaigns VALUES (?, ?, ?)").run(root.campaignId,request.name,root.snapshot.worldId);
+      this.db.prepare("INSERT INTO timelines VALUES (?, ?, NULL, NULL)").run(root.campaignId,root.timelineId);
+      this.insertCheckpoint(root,index);
+      this.addSource(root.campaignId,{sourceId,locator:request.locator,contentDigest:digest});
+      appendLedger(this.db,root,0,history);
+      this.sealRoot(root);
+      return root;
+    });
+  }
+
+  /** Replay published snapshots in order without rerunning actions or generating dice rolls. */
+  async replay(ref: TimelineRef, afterRevision = -1, limit = 50): Promise<ReplayPage> {
+    validateTimelineRef(ref);
+    if (afterRevision !== -1) revision(afterRevision);
+    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new Error("Invalid replay page size.");
+    const rows = this.db.prepare(`SELECT c.revision FROM checkpoints c WHERE campaign_id=? AND timeline_id=? AND revision>?
+      AND (revision=0 OR EXISTS (SELECT 1 FROM commands d WHERE d.campaign_id=c.campaign_id
+      AND d.timeline_id=c.timeline_id AND d.committed_revision=c.revision)) ORDER BY revision LIMIT ?`)
+      .all(ref.campaignId,ref.timelineId,afterRevision,limit+1);
+    const checkpoints = rows.slice(0,limit).map(row=>{
+      revision(row.revision);
+      const checkpoint = this.read(ref,row.revision);
+      if (!checkpoint) throw new Error("Published replay checkpoint disappeared.");
+      return checkpoint;
+    });
+    return {checkpoints,nextAfterRevision:rows.length>limit ? checkpoints.at(-1)!.revision : null};
   }
 
   /** Reuse identical sources, but never overwrite a provenance record. */
@@ -175,6 +240,7 @@ export class SqliteCampaignRepository implements CampaignRepository {
       const latest = this.read(request);
       if (!latest) return { status:"not_found" };
       if (latest.revision !== request.expectedRevision) return { status:"revision_conflict", currentRevision:latest.revision };
+      if (JSON.parse(snapshot.json).clock.startDate !== JSON.parse(latest.snapshot.json).clock.startDate) throw new Error("Campaign calendar cannot change.");
       if (snapshot.simulationTime < latest.snapshot.simulationTime) throw new Error("Checkpoint time cannot move backward.");
       const nextRevision = latest.revision + 1;
       revision(nextRevision);
