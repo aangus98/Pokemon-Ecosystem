@@ -19,10 +19,28 @@ export interface CanonHistory {
   at:number;
   commandId?:string;
 }
+/** Administrative correction annotation. Original identity and prior values remain
+ * immutable; the current geographic name is the last authorized replacement. */
+export interface CanonCorrection {
+  campaignId:string;
+  timelineId:string;
+  commandId:string;
+  proposalId:string;
+  expectedRevision:number;
+  entityId:string;
+  playerId:string;
+  principalId:string;
+  before:string;
+  after:string;
+  reason:string;
+  at:number;
+  approvalDigest:string;
+}
 export interface CanonSnapshot {
   version:1;
   identities:CanonIdentity[];
   history:CanonHistory[];
+  corrections?:CanonCorrection[];
 }
 type EntityIdentity=Pick<BaseEntity,"id"|"type"|"name"|"locationId"|"createdAt">;
 const isPlace=(e:EntityIdentity)=>e.type===EntityType.LOCATION||e.type===EntityType.HABITAT;
@@ -88,7 +106,7 @@ export function extendCanon(previous:CanonSnapshot,entities:readonly EntityIdent
 }
 export function validateCanon(input:unknown,entities:readonly EntityIdentity[],at:number):asserts input is CanonSnapshot{
   validateGeography(entities);
-  if(!record(input)||!keys(input,["version","identities","history"])||input.version!==1||!Array.isArray(input.identities)||!Array.isArray(input.history))
+  if(!record(input)||!keys(input,["version","identities","history","corrections"])||input.version!==1||!Array.isArray(input.identities)||!Array.isArray(input.history))
     throw new Error("Invalid canon registry.");
   const byId=new Map(entities.map(e=>[e.id,e])),seen=new Map<string,CanonIdentity>();
   for(const r of input.identities){
@@ -100,7 +118,7 @@ export function validateCanon(input:unknown,entities:readonly EntityIdentity[],a
       const parent=typeof r.establishedLocationId==="string"?byId.get(r.establishedLocationId):undefined;
       if(!parent||!isPlace(parent)||parent.id===e.id||parent.createdAt>r.establishedAt)throw new Error("Invalid canon location reference.");
     }
-    if(isPlace(e)&&(r.establishedName!==e.name||r.establishedLocationId!==e.locationId))throw new Error("Established geography cannot be silently revised.");
+    if(isPlace(e)&&r.establishedLocationId!==e.locationId)throw new Error("Established geography cannot be silently revised.");
     const o=r.origin;
     if(o.kind==="foundation"){
       if(r.layer!=="foundational"||!keys(o,["kind","sourceId"])||!id(o.sourceId))throw new Error("Invalid foundational provenance.");
@@ -112,6 +130,24 @@ export function validateCanon(input:unknown,entities:readonly EntityIdentity[],a
     seen.set(r.entityId,r as unknown as CanonIdentity);
   }
   if(seen.size!==byId.size||byId.size!==entities.length)throw new Error("Canon identity coverage is incomplete.");
+  const effective=new Map([...seen.values()].map(r=>[r.entityId,r.establishedName]));
+  const corrections=input.corrections===undefined?[]:input.corrections;
+  if(!Array.isArray(corrections))throw new Error("Invalid canon corrections.");
+  let lastCorrection=-1;
+  const commands=new Set<string>();
+  for(const c of corrections){
+    if(!record(c)||!keys(c,["campaignId","timelineId","commandId","proposalId","expectedRevision","entityId","playerId","principalId","before","after","reason","at","approvalDigest"])||
+       !["campaignId","timelineId","commandId","proposalId","entityId","playerId","principalId","before","after","reason"].every(k=>id(c[k]))||
+       typeof c.approvalDigest!=="string"||!/^[0-9a-f]{64}$/.test(c.approvalDigest)||
+       !time(c.expectedRevision,Number.MAX_SAFE_INTEGER)||!time(c.at,at)||c.at<lastCorrection||c.before===c.after)
+      throw new Error("Invalid canon correction.");
+    const e=byId.get(c.entityId as string),entry=seen.get(c.entityId as string);
+    const command=JSON.stringify([c.campaignId,c.timelineId,c.commandId]);
+    if(!e||!isPlace(e)||!entry||entry.establishedAt>c.at||byId.get(c.playerId as string)?.type!==EntityType.HUMAN||
+       effective.get(e.id)!==c.before||commands.has(command))throw new Error("Invalid canon correction chain.");
+    effective.set(e.id,c.after as string);commands.add(command);lastCorrection=c.at;
+  }
+  for(const e of entities)if(isPlace(e)&&effective.get(e.id)!==e.name)throw new Error("Established geography cannot be silently revised.");
   const events=new Set<string>();let last=-1;
   for(const h of input.history){
     if(!record(h)||!keys(h,["layer","kind","entityId","at","commandId"])||h.layer!=="evolving_history"||h.kind!=="identity_established"||
@@ -137,6 +173,7 @@ export function assertCanonContinuity(before:CanonSnapshot|undefined,after:Canon
   if(!after){if(before)throw new Error("Canon registry cannot be removed.");return;}
   const prior=before??canonBaseline(oldEntities,oldTime);
   validateCanon(after,newEntities,newTime);
+  if(!same(prior.corrections??[],after.corrections??[]))throw new Error("Canon corrections require separate player authorization.");
   if(!same(prior.identities,after.identities.slice(0,prior.identities.length))||
      !same(prior.history,after.history.slice(0,prior.history.length)))throw new Error("Canon history or provenance cannot be rewritten.");
   for(const entry of after.identities.slice(prior.identities.length)){
