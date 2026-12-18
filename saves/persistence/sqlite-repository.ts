@@ -294,6 +294,8 @@ export class SqliteCampaignRepository implements CampaignRepository {
       assertModuleContinuity(oldWorld.configuration?.modules,newWorld.configuration?.modules);
       if(!isDeepStrictEqual(oldWorld.characterProfile,newWorld.characterProfile))
         throw new Error("Player character origin cannot change in an ordinary commit.");
+      if(!isDeepStrictEqual(oldWorld.legacyChronicle,newWorld.legacyChronicle))
+        throw new Error("The legacy chronicle cannot change in an ordinary commit.");
       if(!isDeepStrictEqual(oldWorld.startingReview,newWorld.startingReview))
         throw new Error("Starting allocations and review cannot change in an ordinary commit.");
       if(!authorizedCorrection)assertCanonContinuity(oldWorld.canonRegistry,newWorld.canonRegistry,oldWorld.entities,newWorld.entities,latest.snapshot.simulationTime,snapshot.simulationTime,request.commandId);

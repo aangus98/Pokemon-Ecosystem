@@ -7,6 +7,8 @@ import type { WorldSnapshot } from "../../saves/worldstate.js";
 import { SimulationCoordinator } from "../simulation.js";
 import { EntityStatus, EntityType } from "../types.js";
 import { requiresPlayerDecision } from "../events.js";
+import { appointmentTiming } from "../legacy-chronicle.js";
+import type { LegacyChronicleEntry } from "../legacy-chronicle.js";
 import type { ContextAssemblyResult, GatewayFailure, GatewayQuery, GatewayQueryResult, TrustedPlayerContext, VisibleFact, PlayerChoice } from "./contracts.js";
 import { parseGatewayRequest } from "./validation.js";
 
@@ -44,6 +46,10 @@ class PlayerProjection {
       this.know(job.pickupId,"Pickup location for your delivery.",job.acceptedAt);
       this.know(job.destinationId,"Destination for your delivery.",job.acceptedAt);
       this.know(job.recipientId,"Recipient of your delivery.",job.acceptedAt);
+    }
+    for(const e of world.getLegacyChronicle()?.entries??[]){
+      for(const id of e.entityIds)this.know(id,"Named in your campaign records from before play resumed.",0);
+      if(e.locationId)this.know(e.locationId,"A place in your campaign records from before play resumed.",0);
     }
     for(const r of world.actions.exportSnapshot().history){
       if(r.action.request.actorId!==playerId||!this.occurred(r.endedAt))continue;
@@ -128,6 +134,13 @@ class PlayerProjection {
     for(const p of this.world.optionalModule("relationships")?.exportSnapshot().promises??[]){
       if((p.makerId===this.playerId||p.recipientId===this.playerId)&&p.status==="pending"&&this.occurred(p.agreedAt))facts.push({factId:p.id,topic:p.scope,text:`Pending promise: ${p.description}; deadline at simulation second ${p.deadline}.`,provenance:"Your agreed promise"});
     }
+    for(const e of this.world.getLegacyChronicle()?.entries??[]){
+      if(e.kind!=="appointment"||e.status!=="scheduled")continue;
+      const timing=appointmentTiming(e,this.world.getCurrentDate());
+      facts.push({factId:e.id,topic:"appointment",subjectId:e.entityIds.find(id=>id!==this.playerId)??this.playerId,learnedAt:0,
+        text:`Recorded appointment: ${e.text}; ${e.date??"no date recorded"}${e.time?` at ${e.time} UTC`:""}${timing==="upcoming"?" (upcoming)":timing==="past"?" (the recorded time has passed; no outcome is recorded)":""}.`,
+        provenance:chronicleProvenance(e)});
+    }
     return facts;
   }
 
@@ -180,12 +193,22 @@ class PlayerProjection {
       if(job.courierId!==this.playerId||!this.occurred(job.acceptedAt)||!this.occurred(job.resolvedAt??job.acceptedAt))continue;
       facts.push({factId:job.id,topic:"job",subjectId:job.recipientId,text:`Your delivery: ${job.status}; agreed payout ${job.payout} coins.`,learnedAt:job.resolvedAt??job.acceptedAt,provenance:"Your agreed job"});
     }
+    const chronicle=this.world.getLegacyChronicle();
+    for(const e of chronicle?.entries??[])facts.push({factId:e.id,topic:`legacy.${e.kind}`,learnedAt:0,
+      subjectId:e.entityIds.find(id=>id!==this.playerId)??this.playerId,
+      text:`${e.when?`${e.when}: `:""}${e.text}`,provenance:chronicleProvenance(e)});
+    for(const g of chronicle?.gaps??[])facts.push({factId:g.id,topic:"legacy.gap",learnedAt:0,
+      text:`Not settled by your campaign records: ${g.question}`,provenance:`Unresolved during reconstruction; passages ${g.passageIds.join(", ")||"none"}`});
     for(const report of this.world.optionalModule("research")?.exportSnapshot()??[]){
       if(report.researcherId!==this.playerId||!this.occurred(report.submittedAt))continue;
       facts.push({factId:report.id,topic:"research",text:`Your submitted question: ${report.question}; hypothesis: ${report.hypothesis}.`,learnedAt:report.submittedAt,provenance:"Your submitted research"});
     }
     return facts;
   }
+}
+
+function chronicleProvenance(e:LegacyChronicleEntry):string{
+  return `Legacy campaign record${e.certainty==="inferred"?" (reviewer-accepted inference)":""}; passages ${e.passageIds.join(", ")}`;
 }
 
 type PagedQuery=Extract<GatewayQuery["query"],{kind:"knowledge"|"known_history"}>;

@@ -19,7 +19,7 @@ import { requiresPlayerDecision } from "../events.js";
 import type { AuthorizedIntent, EngineFeasibility, EngineResolution, GatewayFailure, PublicOutcome, TrustedEngineAdapter, VisibleFact } from "./contracts.js";
 
 const source={sourceId:"gateway-engine-v1",locator:"engine:gateway-v1"};
-const worldKeys=["metadata","configuration","clock","playerId","entities","random","events","actions","relationships","routes","economy","deliveries","companions","researchReports","fieldCampaign","canonRegistry","playerRoutines","characterProfile"];
+const worldKeys=["metadata","configuration","clock","playerId","entities","random","events","actions","relationships","routes","economy","deliveries","deliveryOffers","companions","researchReports","fieldCampaign","canonRegistry","playerRoutines","characterProfile","startingReview","legacyChronicle"];
 function reject(code:GatewayFailure["code"],message:string):GatewayFailure{return {status:"rejected",code,message};}
 const infeasible=()=>reject("infeasible","The declared action is not currently feasible.");
 const unsupported=()=>reject("unsupported","This action is not supported by the current scenario.");
@@ -103,8 +103,9 @@ function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailu
       break;
     case "care":engineRequest={kind:"care",actorId:a.playerId,companionId:i.companionId,task:i.task,durationSeconds:CARE_DURATION[i.task]};break;
     case "accept_job":
-      if(!expedition||i.jobId!==EXPEDITION_DELIVERY_JOB_ID)return unsupported();
-      if(expedition.delivery||p.locationId!==expedition.stops.store||w.getTime()>=3600)return infeasible();
+      if(expedition&&i.jobId===EXPEDITION_DELIVERY_JOB_ID){
+        if(expedition.delivery||p.locationId!==expedition.stops.store||w.getTime()>=3600)return infeasible();
+      }else if(p.locationId===null||!w.jobs.getOffersAt(p.locationId).some(o=>o.id===i.jobId))return infeasible();
       break;
     case "complete_job":{
       const job=w.jobs.getDelivery(i.jobId);
@@ -112,7 +113,7 @@ function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailu
       break;
     }
     case "submit_research":
-      if(!expedition)return unsupported();
+      if(!expedition&&!researchPlan(w,a.playerId))return infeasible();
       break;
   }
   if(engineRequest&&!validateActionRequest(engineRequest,w).valid)return infeasible();
@@ -167,6 +168,21 @@ function actionOutcome(result:SimulationActionResult,world:World,playerId:string
     ...(notice&&{pendingDecision:notice})};
 }
 
+/** Outside the Saltmarsh scenario a report cites every completed survey interval
+ * of the player's own that no earlier report cited. A reviewer is someone with
+ * the reviewer role present at the same place; without one the report waits. */
+function researchPlan(w:World,playerId:string):{citations:{actionId:string;startedAt:number}[];reviewerId?:string}|undefined{
+  const player=w.getPlayer();
+  if(!player||player.locationId===null)return undefined;
+  const cited=new Set(w.research.exportSnapshot().filter(r=>r.researcherId===playerId).flatMap(r=>r.citations.map(c=>`${c.actionId}@${c.startedAt}`)));
+  const citations=w.actions.getSurveyNotes(playerId).filter(n=>n.status!=="pending").flatMap(n=>n.intervals.flatMap(iv=>
+    iv.status==="completed"&&iv.endedAt<=w.getTime()&&!cited.has(`${n.actionId}@${iv.startedAt}`)?[{actionId:n.actionId,startedAt:iv.startedAt}]:[]));
+  if(!citations.length)return undefined;
+  const reviewer=w.entities.getByLocation(player.locationId).find(e=>e.id!==playerId&&e.type===EntityType.HUMAN&&
+    e.status===EntityStatus.ACTIVE&&e.updatedAt<=w.getTime()&&e.npcProfile?.role==="reviewer");
+  return {citations,...(reviewer&&{reviewerId:reviewer.id})};
+}
+
 /** Local trusted adapter: resolves only the declared player intention on detached state. */
 export class SimulationGatewayAdapter implements TrustedEngineAdapter {
   validate(a:AuthorizedIntent,checkpoint:Checkpoint):EngineFeasibility{
@@ -218,7 +234,7 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
         }
         case "survey":result=expedition!.campaign.surveyBlind();break;
         case "accept_job":{
-          const job=expedition!.acceptDelivery();
+          const job=expedition&&i.jobId===EXPEDITION_DELIVERY_JOB_ID?expedition.acceptDelivery():w.jobs.acceptOffer(a.playerId,i.jobId);
           facts=[{factId:job.id,topic:"job",text:`Delivery accepted. Agreed payout: ${job.payout} coins.`,provenance:"Your agreed job"}];break;
         }
         case "complete_job":{
@@ -227,8 +243,17 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
           facts=[{factId:job.id,topic:"job",text:`Delivery completed. Received ${w.economy.getWallet(a.playerId).balance-balance} coins.`,provenance:"Your delivery"}];break;
         }
         case "submit_research":{
-          const review=expedition!.submitReport(i.question,i.hypothesis);
-          facts=[{topic:"research",text:`Research review: ${review.outcome}. ${review.feedback}`,provenance:"Your submitted research"}];break;
+          if(expedition){
+            const review=expedition.submitReport(i.question,i.hypothesis);
+            facts=[{topic:"research",text:`Research review: ${review.outcome}. ${review.feedback}`,provenance:"Your submitted research"}];break;
+          }
+          const plan=researchPlan(w,a.playerId);
+          if(!plan)return infeasible();
+          const id=`research-${w.research.exportSnapshot().length+1}`;
+          w.research.submitReport(a.playerId,{id,question:i.question,hypothesis:i.hypothesis,citations:plan.citations});
+          const review=plan.reviewerId?w.research.reviewReport(id,plan.reviewerId):undefined;
+          facts=[{factId:id,topic:"research",text:review?`Research review: ${review.outcome}. ${review.feedback}`:
+            `Report submitted citing ${plan.citations.length} survey interval(s). No reviewer is present to review it yet.`,provenance:"Your submitted research"}];break;
         }
         case "resume_action":result=simulation.resumeAction();break;
         case "cancel_action":result=simulation.cancelAction();break;

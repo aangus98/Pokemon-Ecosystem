@@ -127,7 +127,7 @@ test("the dry run builds an audited, restorable candidate at the resume point", 
 test("every consequential judgement is a correction that must be approved as written", () => {
   const { report } = build();
   assert.deepEqual(report.corrections.map(c => c.id).sort(),
-    ["companion:bramble", "original_place:lab", "placement:bramble", "placement:elm", "resume_point"]);
+    ["companion:bramble", "original_place:lab", "placement:bramble", "placement:elm", "player_records", "resume_point"]);
   assert.equal(evaluateImportReview(report, { version: 1, campaign: "campaign", decisions: [] }).status, "needs_review");
   assert.equal(evaluateImportReview(report, approveAll(report)).status, "ready_for_activation");
   // Same inputs, same corrections and entity identities.

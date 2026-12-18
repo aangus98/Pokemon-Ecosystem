@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { Expedition } from "../../scenarios/expedition.js";
 import { newCampaignRef } from "../../saves/persistence/identity.js";
 import { inspectSnapshot } from "../../saves/persistence/contracts.js";
+import type { TimelineRef } from "../../saves/persistence/contracts.js";
 import { SqliteCampaignRepository } from "../../saves/persistence/sqlite-repository.js";
 import { generateCredential } from "./auth.js";
 
@@ -23,12 +24,18 @@ export async function setupLocalDemo(directory:string):Promise<{dbPath:string;au
     snapshot.canonRegistry=canonBaseline(snapshot.entities,snapshot.clock.currentTime,new Map(Object.values(e.stops).map(id=>[id,"scenario:expedition-v1"])));
     await repository.initialize({...scope,name:"Saltmarsh local gateway demo",snapshot:inspectSnapshot(JSON.stringify(snapshot))});
   }finally{db.close();}
+  writeLocalCredentials(authPath,tokensPath,scope,e.playerId,"demo");
+  return {dbPath,authPath,tokensPath};
+}
+
+/** Model, player and admin credentials for one campaign timeline. The server
+ * keeps only digests; the tokens file is the operator's private copy. */
+export function writeLocalCredentials(authPath:string,tokensPath:string,scope:TimelineRef,playerId:string,label:string):void{
   const credentials=(["model","player","admin"] as const).map(role=>{
     const {token,tokenDigest}=generateCredential();
-    const principal={...scope,principalId:role+"-demo",role,...(role!=="admin"&&{playerId:e.playerId})};
+    const principal={...scope,principalId:`${role}-${label}`,role,...(role!=="admin"&&{playerId})};
     return {principal,tokenDigest,token};
   });
   writeFileSync(authPath,JSON.stringify(credentials.map(({principal,tokenDigest})=>({principal,tokenDigest})),null,2)+"\n",{mode:0o600,flag:"wx"});
   writeFileSync(tokensPath,JSON.stringify(Object.fromEntries(credentials.map(({principal,token})=>[principal.role,token])),null,2)+"\n",{mode:0o600,flag:"wx"});
-  return {dbPath,authPath,tokensPath};
 }

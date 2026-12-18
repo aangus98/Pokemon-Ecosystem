@@ -20,7 +20,9 @@
     "legacy:extract": "node --import tsx engine/service/legacy-extract-cli.ts",
     "legacy:reconcile": "node --import tsx engine/service/legacy-reconcile-cli.ts",
     "legacy:mechanics": "node --import tsx engine/service/legacy-mechanics-cli.ts",
-    "legacy:import": "node --import tsx engine/service/legacy-import-cli.ts"
+    "legacy:import": "node --import tsx engine/service/legacy-import-cli.ts",
+    "legacy:activate": "node --import tsx engine/service/legacy-activate-cli.ts",
+    "campaign:author": "node --import tsx engine/service/campaign-author-cli.ts"
   },
   "license": "MIT",
   "directories": {

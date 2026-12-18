@@ -4,6 +4,8 @@ import { validateCharacterProfile } from "../engine/character-creation.js";
 import type { CharacterProfile } from "../engine/character-creation.js";
 import { CausalEventSystem } from "../engine/causal-events.js";
 import { PlayerRoutineBook } from "../engine/player-routines.js";
+import { validateLegacyChronicle } from "../engine/legacy-chronicle.js";
+import type { LegacyChronicle } from "../engine/legacy-chronicle.js";
 import type { SavedRoutine } from "../engine/player-routines.js";
 
 // ==========================================
@@ -20,7 +22,7 @@ import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
 import { HumanRoutines } from "../systems/human.js";
 import { JobSystem } from "../systems/jobs.js";
-import type { DeliveryJob } from "../systems/jobs.js";
+import type { DeliveryJob, DeliveryOffer } from "../systems/jobs.js";
 import { KnowledgeSystem } from "../systems/knowledge.js";
 import { WildlifeSystem } from "../systems/pokemon.js";
 import { ResearchSystem } from "../systems/research.js";
@@ -112,6 +114,8 @@ export interface WorldSnapshot {
   playerRoutines?: SavedRoutine[];
   characterProfile?: CharacterProfile;
   startingReview?: StartingReview;
+  /** Fixed at legacy import; never changes afterwards. */
+  legacyChronicle?: LegacyChronicle;
   random: RandomSnapshot;
   events: EventSnapshot;
   actions?: ActionSnapshot;
@@ -119,6 +123,7 @@ export interface WorldSnapshot {
   routes?: TravelRoute[];
   economy?: EconomySnapshot;
   deliveries?: DeliveryJob[];
+  deliveryOffers?: DeliveryOffer[];
   companions?: Companion[];
   researchReports?: SavedResearchReport[];
 }
@@ -177,6 +182,13 @@ export class WorldState {
   readonly playerRoutines=new PlayerRoutineBook();
   private characterProfile?:CharacterProfile;
   private startingReview?:StartingReview;
+  private legacyChronicle?:LegacyChronicle;
+  getLegacyChronicle():LegacyChronicle|undefined{return this.legacyChronicle===undefined?undefined:structuredClone(this.legacyChronicle);}
+  /** Only use while building an imported world. The chronicle is history and never changes in play. */
+  setLegacyChronicle(chronicle:LegacyChronicle):void{
+    if(this.legacyChronicle!==undefined)throw new Error("The legacy chronicle is already established.");
+    this.legacyChronicle=validateLegacyChronicle(chronicle,id=>this.entities.has(id));
+  }
   getStartingReview():StartingReview|undefined{return this.startingReview===undefined?undefined:structuredClone(this.startingReview);}
   setStartingReview(review:StartingReview):void{
     if(this.startingReview!==undefined)throw new Error("Starting review already established.");
@@ -395,6 +407,7 @@ export class WorldState {
     const routes = this.routes.exportSnapshot();
     const economy = this.optionalModule("economy")?.exportSnapshot();
     const deliveries = this.optionalModule("jobs")?.exportSnapshot();
+    const deliveryOffers = this.optionalModule("jobs")?.exportOffers();
     const companions = this.optionalModule("companions")?.exportSnapshot();
     const researchReports = this.optionalModule("research")?.exportSnapshot();
 
@@ -412,10 +425,12 @@ export class WorldState {
       ...(this.playerRoutines.list().length>0&&{playerRoutines:this.playerRoutines.list()}),
       ...(this.characterProfile!==undefined&&{characterProfile:structuredClone(this.characterProfile)}),
       ...(this.startingReview!==undefined&&{startingReview:structuredClone(this.startingReview)}),
+      ...(this.legacyChronicle!==undefined&&{legacyChronicle:structuredClone(this.legacyChronicle)}),
       ...(this.canonRegistry!==undefined&&{canonRegistry:structuredClone(this.canonRegistry)}),
       ...(routes.length > 0 ? { routes } : {}),
       ...(economy&&(economy.wallets.length || economy.shops.length) ? { economy } : {}),
       ...(deliveries&&deliveries.length > 0 ? { deliveries } : {}),
+      ...(deliveryOffers&&deliveryOffers.length > 0 ? { deliveryOffers } : {}),
       ...(companions&&companions.length > 0 ? { companions } : {}),
       ...(researchReports&&researchReports.length > 0 ? { researchReports } : {}),
 
@@ -480,6 +495,7 @@ export class WorldState {
 
     if (snapshot.economy !== undefined) world.economy.restore(snapshot.economy);
     if (snapshot.deliveries !== undefined) world.jobs.restore(snapshot.deliveries);
+    if (snapshot.deliveryOffers !== undefined) world.jobs.restoreOffers(snapshot.deliveryOffers);
     if (snapshot.companions !== undefined) world.companions.restore(snapshot.companions);
     if (snapshot.researchReports !== undefined) world.research.restore(snapshot.researchReports);
 
@@ -504,6 +520,7 @@ export class WorldState {
     if(snapshot.playerRoutines!==undefined)world.playerRoutines.restore(snapshot.playerRoutines,world);
     if(snapshot.characterProfile!==undefined)world.setCharacterProfile(snapshot.characterProfile);
     if(snapshot.startingReview!==undefined)world.setStartingReview(snapshot.startingReview);
+    if(snapshot.legacyChronicle!==undefined)world.setLegacyChronicle(snapshot.legacyChronicle);
     return world;
   }
 }

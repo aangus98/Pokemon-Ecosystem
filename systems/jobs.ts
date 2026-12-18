@@ -15,6 +15,12 @@ export interface DeliveryTerms {
   payout: number;
 }
 
+/** Work posted at a pickup site before anyone takes it. Accepting it turns it into a delivery job. */
+export interface DeliveryOffer extends DeliveryTerms {
+  description: string;
+  postedAt: SimulationTime;
+}
+
 export type DeliveryJob = DeliveryTerms & {
   courierId: EntityId;
   acceptedAt: SimulationTime;
@@ -26,6 +32,7 @@ export type DeliveryJob = DeliveryTerms & {
 
 export class JobSystem {
   private deliveries = new Map<string, DeliveryJob>();
+  private offers = new Map<string, DeliveryOffer>();
 
   constructor(private readonly world: JobWorld) {
     world.events.registerHandler(DELIVERY_EXPIRY, {
@@ -74,6 +81,63 @@ export class JobSystem {
     };
     this.deliveries.set(id, job);
     return structuredClone(job);
+  }
+
+  /** Post work at its pickup site. The terms are checked again when someone accepts. */
+  postOffer(offer: Omit<DeliveryOffer, "postedAt">): DeliveryOffer {
+    const posted: DeliveryOffer = { ...structuredClone(offer), postedAt: this.world.getTime() };
+    this.checkOffer(posted);
+    if (this.offers.has(posted.id) || this.deliveries.has(posted.id)) throw new Error("This work ID is already in use.");
+    if (posted.deadline <= posted.postedAt) throw new Error("Posted work needs a future deadline.");
+    this.offers.set(posted.id, posted);
+    return structuredClone(posted);
+  }
+
+  /** Open offers at a site: not yet taken and with time left to finish. */
+  getOffersAt(siteId: LocationId): DeliveryOffer[] {
+    const now = this.world.getTime();
+    return structuredClone([...this.offers.values()].filter(o => o.pickupId === siteId && o.deadline > now));
+  }
+
+  getOffer(id: string): DeliveryOffer | undefined {
+    return structuredClone(this.offers.get(id));
+  }
+
+  acceptOffer(courierId: EntityId, id: string): DeliveryJob {
+    const offer = this.offers.get(id);
+    if (!offer) throw new Error("No such work is posted.");
+    const { description, postedAt, ...terms } = offer;
+    const job = this.acceptDelivery(courierId, terms);
+    this.offers.delete(id);
+    return job;
+  }
+
+  exportOffers(): DeliveryOffer[] {
+    return structuredClone([...this.offers.values()]);
+  }
+
+  restoreOffers(snapshot: DeliveryOffer[]): void {
+    if (!Array.isArray(snapshot)) throw new Error("Invalid saved work offers.");
+    const restored = new Map<string, DeliveryOffer>();
+    for (const offer of snapshot) {
+      this.checkOffer(offer);
+      if (restored.has(offer.id) || this.deliveries.has(offer.id) || offer.postedAt > this.world.getTime() || offer.deadline <= offer.postedAt)
+        throw new Error("Invalid saved work offer.");
+      restored.set(offer.id, structuredClone(offer));
+    }
+    this.offers = restored;
+  }
+
+  private checkOffer(o: DeliveryOffer): void {
+    const human = (id: unknown) => typeof id === "string" && this.world.entities.get(id)?.type === EntityType.HUMAN;
+    if (
+      !o || typeof o.id !== "string" || !/^[a-z0-9][a-z0-9._:-]{0,127}$/.test(o.id) ||
+      typeof o.description !== "string" || !o.description.trim() || o.description.length > 400 ||
+      typeof o.pickupId !== "string" || typeof o.destinationId !== "string" ||
+      !this.isPlace(o.pickupId) || !this.isPlace(o.destinationId) || o.pickupId === o.destinationId || !human(o.recipientId) ||
+      !Number.isSafeInteger(o.payout) || o.payout <= 0 || !Number.isSafeInteger(o.deadline) ||
+      !Number.isSafeInteger(o.postedAt) || o.postedAt < 0
+    ) throw new Error("Invalid work offer.");
   }
 
   completeDelivery(courierId: EntityId, id: string): DeliveryJob {
