@@ -44,7 +44,7 @@ test("terrain/mode duration is deterministic, bidirectional link uses explicit g
  assert.throws(()=>addTransportConnection(w,{originId:coast.id,destinationId:ridge.id,distanceKm:5,mode:"walk",terrain:"road",fareCoins:1}),/Invalid/);
  assert.throws(()=>addTransportConnection(w,{originId:coast.id,destinationId:ridge.id,distanceKm:5,mode:"ferry",terrain:"forest",fareCoins:1}),/Invalid/);
  const before=w.routes.exportSnapshot();
- assert.throws(()=>addTransportConnection(w,{originId:coast.id,destinationId:ridge.id,distanceKm:5,mode:"walk",terrain:"road",fareCoins:0,bidirectional:true}),/./);
+ assert.throws(()=>addTransportConnection(w,{originId:coast.id,destinationId:island.id,distanceKm:5,mode:"walk",terrain:"road",fareCoins:0,bidirectional:true}),/overlaps/);
  assert.deepEqual(w.routes.exportSnapshot(),before);
 });
 test("costless explicitly authored road routes remain compatible with ordinary engine movement",()=>{
