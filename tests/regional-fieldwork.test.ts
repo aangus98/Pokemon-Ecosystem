@@ -104,7 +104,7 @@ test("gateway plays a signed-off fieldwork day: local dialogue, walk, paid rail,
     assert.equal(report.checkedRevisions,5);
     assert.deepEqual(await repository.load(scope),head);
     assert.ok(!JSON.stringify(await query("status",4)).includes("sourceReportId"));
-    const history=await gateway.query({...scope,version:1,kind:"query",requestId:"history",query:{kind:"known_history",topic:"dialogue"}},h.query?{...scope,currentRevision:4,playerId,playerAvailable:true}:never());
+    const history=await gateway.query({...scope,version:1,kind:"query",requestId:"history",query:{kind:"known_history",topic:"dialogue"}},{...scope,currentRevision:4,playerId,playerAvailable:true});
     assert.equal(history.status,"available");
     if(history.status==="available")assert.equal(history.view.facts.length,2);
   }finally{db.close();}
