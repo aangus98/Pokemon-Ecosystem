@@ -29,17 +29,17 @@ class PlayerProjection {
     const player=world.getPlayer()!;
     this.know(playerId,"Your character.");
     if(player.locationId)this.know(player.locationId,"Your current location.");
-    for(const item of world.economy.getWallet(playerId).inventory)this.know(item.itemId,"An item in your inventory.");
-    for(const c of world.companions.exportSnapshot())if(c.handlerId===playerId)this.know(c.companionId,"Your companion.");
+    for(const item of world.optionalModule("economy")?.getWallet(playerId).inventory??[])this.know(item.itemId,"An item in your inventory.");
+    for(const c of world.optionalModule("companions")?.exportSnapshot()??[])if(c.handlerId===playerId)this.know(c.companionId,"Your companion.");
     for(const r of this.reports()){
       this.know(r.kind==="observed"?r.locationId:r.senderId,"Referenced in your own report.",r.learnedAt);
     }
-    for(const p of world.relationships.exportSnapshot().promises){
+    for(const p of world.optionalModule("relationships")?.exportSnapshot().promises??[]){
       if((p.makerId!==playerId&&p.recipientId!==playerId)||!this.occurred(p.agreedAt))continue;
       this.know(p.makerId===playerId?p.recipientId:p.makerId,"Participant in your promise.",p.agreedAt);
       this.know(p.locationId,"Place specified in your promise.",p.agreedAt);
     }
-    for(const job of world.jobs.exportSnapshot()){
+    for(const job of world.optionalModule("jobs")?.exportSnapshot()??[]){
       if(job.courierId!==playerId||!this.occurred(job.acceptedAt))continue;
       this.know(job.pickupId,"Pickup location for your delivery.",job.acceptedAt);
       this.know(job.destinationId,"Destination for your delivery.",job.acceptedAt);
@@ -80,13 +80,13 @@ class PlayerProjection {
         }
       }
     }
-    const wallet=this.world.economy.getWallet(this.playerId);
-    facts.push({text:`Balance: ${wallet.balance} coins.`,provenance:"Your wallet"});
-    for(const item of wallet.inventory){
+    const wallet=this.world.optionalModule("economy")?.getWallet(this.playerId);
+    if(wallet)facts.push({text:`Balance: ${wallet.balance} coins.`,provenance:"Your wallet"});
+    for(const item of wallet?.inventory??[]){
       const entity=this.world.entities.get(item.itemId);
       if(entity)facts.push({subjectId:entity.id,text:`Inventory: ${entity.name} × ${item.quantity}.`,provenance:"Your inventory"});
     }
-    for(const c of this.world.companions.exportSnapshot()){
+    for(const c of this.world.optionalModule("companions")?.exportSnapshot()??[]){
       if(c.handlerId!==this.playerId)continue;
       const entity=this.world.entities.get(c.companionId);
       // Do not reveal a remote companion's live position or condition.
@@ -115,10 +115,10 @@ class PlayerProjection {
       }
     }
     facts.push(...this.localFacts());
-    for(const job of this.world.jobs.exportSnapshot()){
+    for(const job of this.world.optionalModule("jobs")?.exportSnapshot()??[]){
       if(job.courierId===this.playerId&&job.status==="accepted"&&this.occurred(job.acceptedAt))facts.push({factId:job.id,topic:"job",subjectId:job.recipientId,text:`Your delivery is accepted; deadline at simulation second ${job.deadline}, payout ${job.payout} coins.`,provenance:"Your agreed job"});
     }
-    for(const p of this.world.relationships.exportSnapshot().promises){
+    for(const p of this.world.optionalModule("relationships")?.exportSnapshot().promises??[]){
       if((p.makerId===this.playerId||p.recipientId===this.playerId)&&p.status==="pending"&&this.occurred(p.agreedAt))facts.push({factId:p.id,topic:p.scope,text:`Pending promise: ${p.description}; deadline at simulation second ${p.deadline}.`,provenance:"Your agreed promise"});
     }
     return facts;
@@ -161,19 +161,19 @@ class PlayerProjection {
         facts.push({factId:`${note.actionId}:${interval.startedAt}`,topic:"survey",subjectId:note.habitatId,text:`Completed survey interval: ${evidence||"no sightings or signs recorded"}.`,learnedAt:interval.endedAt,provenance:"Your field notes"});
       }
     }
-    for(const p of this.world.relationships.exportSnapshot().promises){
+    for(const p of this.world.optionalModule("relationships")?.exportSnapshot().promises??[]){
       if((p.makerId!==this.playerId&&p.recipientId!==this.playerId)||!this.occurred(p.agreedAt)||!this.occurred(p.resolvedAt??p.agreedAt))continue;
       facts.push({factId:p.id,topic:p.scope,subjectId:p.makerId===this.playerId?p.recipientId:p.makerId,text:`Agreed promise: ${p.description}; deadline at simulation second ${p.deadline}; status ${p.status}.`,learnedAt:p.resolvedAt??p.agreedAt,provenance:"Your agreed promise"});
     }
-    for(const f of this.world.relationships.exportSnapshot().favors){
+    for(const f of this.world.optionalModule("relationships")?.exportSnapshot().favors??[]){
       if(f.witnessId!==this.playerId||!this.occurred(f.recordedAt))continue;
       facts.push({topic:f.scope,subjectId:f.benefactorId,text:f.description,learnedAt:f.recordedAt,provenance:"Your witnessed favor"});
     }
-    for(const job of this.world.jobs.exportSnapshot()){
+    for(const job of this.world.optionalModule("jobs")?.exportSnapshot()??[]){
       if(job.courierId!==this.playerId||!this.occurred(job.acceptedAt)||!this.occurred(job.resolvedAt??job.acceptedAt))continue;
       facts.push({factId:job.id,topic:"job",subjectId:job.recipientId,text:`Your delivery: ${job.status}; agreed payout ${job.payout} coins.`,learnedAt:job.resolvedAt??job.acceptedAt,provenance:"Your agreed job"});
     }
-    for(const report of this.world.research.exportSnapshot()){
+    for(const report of this.world.optionalModule("research")?.exportSnapshot()??[]){
       if(report.researcherId!==this.playerId||!this.occurred(report.submittedAt))continue;
       facts.push({factId:report.id,topic:"research",text:`Your submitted question: ${report.question}; hypothesis: ${report.hypothesis}.`,learnedAt:report.submittedAt,provenance:"Your submitted research"});
     }
