@@ -78,6 +78,10 @@ Non-player characters have values, needs, goals, dated memories of what actually
 
 Each person gets the detail their situation needs. That depends on where they are relative to the player, plus floors set by their responsibilities and any pins. Officials keep holding duty sessions and deciding matters in character while the player is elsewhere. Every promotion and demotion is logged, and no memories are lost. See [the simulation tiers guide](docs/phase-II.6.2-simulation-tiers.md).
 
+## Independent choices (Phase II.6.3)
+
+NPCs keep agendas of obligations, agreements, duty sessions and steps of their own plans, and their routines give way to these. A request is weighed in character and against the agenda. The answer is to agree, refuse with reasons, or counter with another time or a price. What an asker offers in return becomes a real promise. People pursue their own goals, going in person to ask each other for help, and can be refused, all without the player. See [the independent choices guide](docs/phase-II.6.3-independent-choices.md).
+
 ## Verify
 
 ```sh
