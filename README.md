@@ -37,6 +37,15 @@ The survey office board opens the post-storm follow-up at noon on May 30. Older 
 
 The study records a comparison of visible foraging and calls out a season change between the selected observations. The findings stay available through `study` after payment or reload.
 
+## Play through the persistent gateway
+
+In one terminal, run `npm run gateway:setup` once, then `npm run gateway:start`.
+In another terminal, run `npm run gateway:play`. The client offers player-visible
+choices and asks for exact approval before committing actions. Reopen the client
+to continue your saved campaign. The service is localhost-only; no live AI
+provider is configured. See [connected play](docs/phase-II.2.7-cross-session-play.md)
+and [Phase II.2 completion review](docs/phase-II.2-completion.md).
+
 ## Verify
 
 ```sh
