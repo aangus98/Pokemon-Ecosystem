@@ -1,0 +1,31 @@
+import { chmodSync,mkdirSync,writeFileSync } from "node:fs";
+import { dirname,join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { Expedition } from "../../scenarios/expedition.js";
+import { newCampaignRef } from "../../saves/persistence/identity.js";
+import { inspectSnapshot } from "../../saves/persistence/contracts.js";
+import { SqliteCampaignRepository } from "../../saves/persistence/sqlite-repository.js";
+import { generateCredential } from "./auth.js";
+
+/** Create an isolated *new* demo; never overwrite a directory or existing save.
+ * Secrets remain in local private files, separate from server-side digests. */
+export async function setupLocalDemo(directory:string):Promise<{dbPath:string;authPath:string;tokensPath:string}>{
+  mkdirSync(dirname(directory),{recursive:true,mode:0o700});
+  mkdirSync(directory,{mode:0o700});
+  const dbPath=join(directory,"campaign.sqlite"),authPath=join(directory,"auth.json"),tokensPath=join(directory,"tokens.json");
+  const e=Expedition.start(),scope=newCampaignRef();
+  const db=new DatabaseSync(dbPath);
+  try{
+    chmodSync(dbPath,0o600);
+    const repository=new SqliteCampaignRepository(db);
+    await repository.initialize({...scope,name:"Saltmarsh local gateway demo",snapshot:inspectSnapshot(JSON.stringify(e.checkpoint()))});
+  }finally{db.close();}
+  const credentials=(["model","player","admin"] as const).map(role=>{
+    const {token,tokenDigest}=generateCredential();
+    const principal={...scope,principalId:role+"-demo",role,...(role!=="admin"&&{playerId:e.playerId})};
+    return {principal,tokenDigest,token};
+  });
+  writeFileSync(authPath,JSON.stringify(credentials.map(({principal,tokenDigest})=>({principal,tokenDigest})),null,2)+"\n",{mode:0o600,flag:"wx"});
+  writeFileSync(tokensPath,JSON.stringify(Object.fromEntries(credentials.map(({principal,token})=>[principal.role,token])),null,2)+"\n",{mode:0o600,flag:"wx"});
+  return {dbPath,authPath,tokensPath};
+}
