@@ -1,0 +1,219 @@
+import { createHash } from "node:crypto";
+import type { CampaignRepository, Checkpoint, TimelineRef } from "../../saves/persistence/contracts.js";
+import type { WorldSnapshot } from "../../saves/worldstate.js";
+import { SimulationCoordinator } from "../simulation.js";
+import { EntityStatus, EntityType } from "../types.js";
+import { requiresPlayerDecision } from "../events.js";
+import type { GatewayFailure, GatewayQuery, GatewayQueryResult, TrustedPlayerContext, VisibleFact } from "./contracts.js";
+import { parseGatewayRequest } from "./validation.js";
+
+function failure(code:GatewayFailure["code"],message:string):GatewayFailure {
+  return {status:"rejected",code,message};
+}
+function sameScope(a:TimelineRef,b:TimelineRef):boolean {
+  return a.campaignId===b.campaignId&&a.timelineId===b.timelineId;
+}
+type World=SimulationCoordinator["world"];
+
+/** Only player-owned current-state fields and confirmed personal records are projected.
+ * No generic history/ledger query, event payload dump, or NPC profile is exposed.
+ */
+class PlayerProjection {
+  private readonly known=new Map<string,VisibleFact>();
+  private occurred(time:number):boolean{return Number.isSafeInteger(time)&&time>=0&&time<=this.world.getTime();}
+  private reports(){return this.world.knowledge.getReports(this.playerId).filter(r=>this.occurred(r.learnedAt));}
+  constructor(private readonly world:World,private readonly playerId:string) {
+    const player=world.getPlayer()!;
+    this.know(playerId,"Your character.");
+    if(player.locationId)this.know(player.locationId,"Your current location.");
+    for(const item of world.economy.getWallet(playerId).inventory)this.know(item.itemId,"An item in your inventory.");
+    for(const c of world.companions.exportSnapshot())if(c.handlerId===playerId)this.know(c.companionId,"Your companion.");
+    for(const r of this.reports()){
+      this.know(r.kind==="observed"?r.locationId:r.senderId,"Referenced in your own report.",r.learnedAt);
+    }
+    for(const p of world.relationships.exportSnapshot().promises){
+      if((p.makerId!==playerId&&p.recipientId!==playerId)||!this.occurred(p.agreedAt))continue;
+      this.know(p.makerId===playerId?p.recipientId:p.makerId,"Participant in your promise.",p.agreedAt);
+      this.know(p.locationId,"Place specified in your promise.",p.agreedAt);
+    }
+    for(const job of world.jobs.exportSnapshot()){
+      if(job.courierId!==playerId||!this.occurred(job.acceptedAt))continue;
+      this.know(job.pickupId,"Pickup location for your delivery.",job.acceptedAt);
+      this.know(job.destinationId,"Destination for your delivery.",job.acceptedAt);
+      this.know(job.recipientId,"Recipient of your delivery.",job.acceptedAt);
+    }
+    for(const r of world.actions.exportSnapshot().history){
+      if(r.action.request.actorId!==playerId||!this.occurred(r.endedAt))continue;
+      if(r.action.originId)this.know(r.action.originId,"Location of your recorded action.",r.endedAt);
+      if(r.action.request.kind==="move"&&r.status==="succeeded")this.know(r.action.request.destinationId,"A location you visited.",r.endedAt);
+    }
+  }
+  private know(id:string,text:string,learnedAt?:number):void {
+    if(!this.known.has(id))this.known.set(id,{text,subjectId:id,provenance:"Personal records",...(learnedAt!==undefined&&{learnedAt})});
+  }
+
+  private localFacts():VisibleFact[] {
+    const player=this.world.getPlayer()!;
+    const facts:VisibleFact[]=[
+      {subjectId:player.id,text:`Your character: ${player.name}.`,provenance:"Current player state"},
+      {text:`In-world date: ${this.world.getCurrentDate().toISOString()}.`,provenance:"Current player state"}
+    ];
+    if(player.locationId){
+      const location=this.world.entities.get(player.locationId);
+      if(location)facts.push({subjectId:location.id,text:`Current location: ${location.name}.`,provenance:"Current player state"});
+    }
+    const wallet=this.world.economy.getWallet(this.playerId);
+    facts.push({text:`Balance: ${wallet.balance} coins.`,provenance:"Your wallet"});
+    for(const item of wallet.inventory){
+      const entity=this.world.entities.get(item.itemId);
+      if(entity)facts.push({subjectId:entity.id,text:`Inventory: ${entity.name} × ${item.quantity}.`,provenance:"Your inventory"});
+    }
+    for(const c of this.world.companions.exportSnapshot()){
+      if(c.handlerId!==this.playerId)continue;
+      const entity=this.world.entities.get(c.companionId);
+      // Do not reveal a remote companion's live position or condition.
+      if(entity&&player.locationId!==null&&entity.locationId===player.locationId&&entity.status===EntityStatus.ACTIVE){
+        facts.push({subjectId:entity.id,text:`Companion present: ${entity.name}; nutrition ${c.nutrition}/100, energy ${c.energy}/100.`,provenance:"Your present companion"});
+      }else facts.push({subjectId:c.companionId,text:"Your registered companion. Current condition not available.",provenance:"Your companion records"});
+    }
+    return facts;
+  }
+
+  status():VisibleFact[] {
+    const facts:VisibleFact[]=[];
+    const now=this.world.getTime();
+    const pending=this.world.actions.getPending();
+    if(pending?.request.actorId===this.playerId){
+      facts.push({factId:pending.id,topic:"action",text:`Your ${pending.request.kind} action is pending.`,learnedAt:pending.startedAt,provenance:"Your action record"});
+    }
+    // Only a delivered and identified player notice can become a visible decision.
+    // Do not reveal future scheduled events or generic urgent event IDs.
+    const first=this.world.events.getPending()[0];
+    if(first&&first.type==="knowledge.player-alert"&&first.entityIds[0]===this.playerId&&
+      first.dueAt<=now&&requiresPlayerDecision(first)&&first.payload&&typeof first.payload==="object"&&!Array.isArray(first.payload)){
+      const noticeId=first.payload.noticeId;
+      if(typeof noticeId==="string"&&this.reports().some(r=>r.id===noticeId)){
+        facts.push({factId:first.id,topic:"decision",text:"A delivered notice is awaiting your acknowledgment.",provenance:"Delivered notice"});
+      }
+    }
+    facts.push(...this.localFacts());
+    for(const job of this.world.jobs.exportSnapshot()){
+      if(job.courierId===this.playerId&&job.status==="accepted"&&this.occurred(job.acceptedAt))facts.push({factId:job.id,topic:"job",subjectId:job.recipientId,text:`Your delivery is accepted; deadline at simulation second ${job.deadline}, payout ${job.payout} coins.`,provenance:"Your agreed job"});
+    }
+    for(const p of this.world.relationships.exportSnapshot().promises){
+      if((p.makerId===this.playerId||p.recipientId===this.playerId)&&p.status==="pending"&&this.occurred(p.agreedAt))facts.push({factId:p.id,topic:p.scope,text:`Pending promise: ${p.description}; deadline at simulation second ${p.deadline}.`,provenance:"Your agreed promise"});
+    }
+    return facts;
+  }
+
+  entity(id:string):VisibleFact[] {
+    const known=this.known.get(id);
+    if(!known)return [];
+    // Only inspect self/current location/possessions/present companions, not remote
+    // truth. A previously known name/role may have changed without an observation.
+    const current=this.localFacts().filter(f=>f.subjectId===id);
+    return current.length?current:[known];
+  }
+
+  knowledge():VisibleFact[] {
+    return this.reports().map(r=>({
+      factId:r.id,topic:r.topic,text:r.text,learnedAt:r.learnedAt,
+      subjectId:r.kind==="observed"?r.locationId:r.senderId,
+      provenance:r.kind==="observed"?"Your observation":"Report delivered to you"
+    }));
+  }
+
+  history():VisibleFact[] {
+    const facts=this.knowledge();
+    for(const r of this.world.actions.exportSnapshot().history){
+      if(r.action.request.actorId!==this.playerId||!this.occurred(r.endedAt))continue;
+      facts.push({factId:r.action.id,topic:"action",text:`Your ${r.action.request.kind} action: ${r.status}; elapsed ${r.elapsedSeconds} seconds.`,learnedAt:r.endedAt,provenance:"Your action record"});
+      // Raw check, roll, reason and interruption event payload may reveal hidden facts.
+    }
+    for(const note of this.world.actions.getSurveyNotes(this.playerId)){
+      for(const interval of note.intervals){
+        if(interval.status!=="completed"||!this.occurred(interval.endedAt))continue;
+        const evidence=interval.evidence.map(e=>e.kind==="sighting"?`${e.speciesId}: ${e.behavior}`:`${e.speciesId}: tracks`).join("; ");
+        facts.push({factId:`${note.actionId}:${interval.startedAt}`,topic:"survey",subjectId:note.habitatId,text:`Completed survey interval: ${evidence||"no sightings or signs recorded"}.`,learnedAt:interval.endedAt,provenance:"Your field notes"});
+      }
+    }
+    for(const p of this.world.relationships.exportSnapshot().promises){
+      if((p.makerId!==this.playerId&&p.recipientId!==this.playerId)||!this.occurred(p.agreedAt)||!this.occurred(p.resolvedAt??p.agreedAt))continue;
+      facts.push({factId:p.id,topic:p.scope,subjectId:p.makerId===this.playerId?p.recipientId:p.makerId,text:`Agreed promise: ${p.description}; deadline at simulation second ${p.deadline}; status ${p.status}.`,learnedAt:p.resolvedAt??p.agreedAt,provenance:"Your agreed promise"});
+    }
+    for(const f of this.world.relationships.exportSnapshot().favors){
+      if(f.witnessId!==this.playerId||!this.occurred(f.recordedAt))continue;
+      facts.push({topic:f.scope,subjectId:f.benefactorId,text:f.description,learnedAt:f.recordedAt,provenance:"Your witnessed favor"});
+    }
+    for(const job of this.world.jobs.exportSnapshot()){
+      if(job.courierId!==this.playerId||!this.occurred(job.acceptedAt)||!this.occurred(job.resolvedAt??job.acceptedAt))continue;
+      facts.push({factId:job.id,topic:"job",subjectId:job.recipientId,text:`Your delivery: ${job.status}; agreed payout ${job.payout} coins.`,learnedAt:job.resolvedAt??job.acceptedAt,provenance:"Your agreed job"});
+    }
+    for(const report of this.world.research.exportSnapshot()){
+      if(report.researcherId!==this.playerId||!this.occurred(report.submittedAt))continue;
+      facts.push({factId:report.id,topic:"research",text:`Your submitted question: ${report.question}; hypothesis: ${report.hypothesis}.`,learnedAt:report.submittedAt,provenance:"Your submitted research"});
+    }
+    return facts;
+  }
+}
+
+type PagedQuery=Extract<GatewayQuery["query"],{kind:"knowledge"|"known_history"}>;
+function paginate(facts:VisibleFact[],query:PagedQuery,checkpoint:Checkpoint,playerId:string):{facts:VisibleFact[];continuation?:string} {
+  const filtered=facts.filter(f=>query.topic===undefined||query.topic===f.topic).sort((a,b)=>(a.learnedAt??0)-(b.learnedAt??0));
+  const fingerprint=createHash("sha256").update(JSON.stringify([checkpoint.campaignId,checkpoint.timelineId,checkpoint.revision,playerId,query.kind,query.topic??null])).digest("hex");
+  let offset=0;
+  if(query.after!==undefined){
+    const match=/^([a-f0-9]{64}):(0|[1-9][0-9]*)$/.exec(query.after);
+    if(!match||match[1]!==fingerprint)throw new Error("Invalid context cursor.");
+    offset=Number(match[2]);
+    if(!Number.isSafeInteger(offset)||offset>filtered.length)throw new Error("Invalid context cursor.");
+  }
+  const limit=query.limit??25;
+  const end=Math.min(offset+limit,filtered.length);
+  return {facts:filtered.slice(offset,end),...(end<filtered.length&&{continuation:`${fingerprint}:${end}`})};
+}
+
+/** Player-only reader. The repository is loaded at the authenticated scope and
+ * current revision; an AI cannot choose a different actor or request raw state.
+ */
+export class PlayerContextReader {
+  constructor(private readonly repository:Pick<CampaignRepository,"load">){}
+  async query(input:unknown,context:TrustedPlayerContext):Promise<GatewayQueryResult>{
+    const parsed=parseGatewayRequest(input);
+    if(parsed.status!=="parsed"||parsed.request.kind!=="query")return failure("malformed","Invalid player context request.");
+    const request=parsed.request;
+    if(!sameScope(request,context))return failure("scope_mismatch","Request is not in this campaign timeline.");
+    if(!context.playerAvailable||typeof context.playerId!=="string"||!context.playerId.trim())return failure("player_unavailable","Player context is unavailable.");
+    try{
+      const checkpoint=await this.repository.load({campaignId:context.campaignId,timelineId:context.timelineId});
+      if(!checkpoint)return failure("not_found","Player context is unavailable.");
+      if(!sameScope(checkpoint,context))return failure("scope_mismatch","Request is not in this campaign timeline.");
+      if(checkpoint.revision!==context.currentRevision)return failure("revision_conflict","Campaign state has changed; refresh your context.");
+      const world=SimulationCoordinator.fromSnapshot(JSON.parse(checkpoint.snapshot.json) as WorldSnapshot).world;
+      const player=world.getPlayer();
+      if(!player||player.id!==context.playerId||player.type!==EntityType.HUMAN||player.status!==EntityStatus.ACTIVE)
+        return failure("player_unavailable","Player context is unavailable.");
+      const projection=new PlayerProjection(world,player.id);
+      const q=request.query;
+      let page:{facts:VisibleFact[];continuation?:string};
+      switch(q.kind){
+        case "status":{
+          const facts=projection.status();
+          // Keep status bounded; longer personal records are separately paginable.
+          page={facts:facts.length<=100?facts:[...facts.slice(0,99),{text:"Additional personal records omitted; query your known history.",provenance:"Context limit"}]};
+          break;
+        }
+        case "known_entity":
+          page={facts:projection.entity(q.entityId)};
+          if(!page.facts.length)return failure("not_found","No known information about this entity.");
+          break;
+        case "knowledge":
+        case "known_history":
+          try{page=paginate(q.kind==="knowledge"?projection.knowledge():projection.history(),q,checkpoint,player.id);}
+          catch{return failure("malformed","Context continuation is invalid or no longer current.");}
+          break;
+      }
+      return {status:"available",revision:checkpoint.revision,view:{playerId:player.id,inWorldTime:world.getTime(),...page}};
+    }catch{return failure("storage_failure","Player context could not be retrieved.");}
+  }
+}

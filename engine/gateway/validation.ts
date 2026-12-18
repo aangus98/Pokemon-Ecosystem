@@ -78,10 +78,11 @@ function parseQuery(input:unknown):ContextQuery {
       exact(value,["kind","entityId"]);return {kind:"known_entity",entityId:text(value.entityId)};
     case "knowledge":
     case "known_history":{
-      exact(value,["kind"],["topic","limit"]);
+      exact(value,["kind"],["topic","limit","after"]);
       const topic=optionalText(value,"topic");
       const limit=optionalInt(value,"limit",1,100);
-      return {kind:value.kind,...(topic!==undefined&&{topic}),...(limit!==undefined&&{limit})};
+      const after=optionalText(value,"after",512);
+      return {kind:value.kind,...(topic!==undefined&&{topic}),...(limit!==undefined&&{limit}),...(after!==undefined&&{after})};
     }
     default:throw new Error("Unknown context query.");
   }
