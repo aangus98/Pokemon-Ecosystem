@@ -24,7 +24,8 @@ import { extractionDigest, loadLegacyReconciliation } from "./legacy-reconciliat
 import type { LegacyReconciliationResult, ReconciledRecord } from "./legacy-reconciliation.js";
 import { loadMechanicsConversion } from "./legacy-mechanics.js";
 import type { DeferredValue, MechanicsConversionPlan } from "./legacy-mechanics.js";
-import { verifyLegacyArchive } from "./legacy-sources.js";
+import { readLegacyInventory, verifyLegacyArchive } from "./legacy-sources.js";
+import type { LegacyChronicle, LegacyChronicleEntry, LegacyChronicleKind, LegacyChronicleSource } from "./legacy-chronicle.js";
 import type { LegacyArchiveReport } from "./legacy-sources.js";
 import { inspectSnapshot } from "../saves/persistence/contracts.js";
 import { WorldState } from "../saves/worldstate.js";
@@ -48,7 +49,9 @@ const ids = (x: unknown, min = 1): x is string[] =>
 
 export type LocationBinding =
   | { readonly identityId: string; readonly atlasPlaceId: string }
-  | { readonly identityId: string; readonly originalWithin: string; readonly slug: string; readonly kind: "settlement" | "landmark" | "habitat" };
+  | { readonly identityId: string; readonly originalWithin: string; readonly slug: string; readonly kind: "settlement" | "landmark" | "habitat";
+      /** Only for a habitat: the engine habitat profile it behaves as, so it can be surveyed. A reviewer's judgement. */
+      readonly habitatProfileId?: string };
 interface Justified { readonly basisRecordIds: readonly string[]; readonly rationale: string }
 export interface ImportManifest {
   readonly version: 1;
@@ -96,10 +99,13 @@ export function parseImportManifest(input: unknown): ImportManifest {
       if (typeof l.atlasPlaceId !== "string" || !words(l.atlasPlaceId, 200)) throw new Error(`Location binding ${l.identityId}: invalid atlasPlaceId.`);
       return { identityId: l.identityId, atlasPlaceId: l.atlasPlaceId };
     }
-    exact(l, ["identityId", "originalWithin", "slug", "kind"], [], `location binding ${l.identityId}`);
+    exact(l, ["identityId", "originalWithin", "slug", "kind"], ["habitatProfileId"], `location binding ${l.identityId}`);
     if (!words(l.originalWithin, 200) || typeof l.slug !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(l.slug) ||
-      !["settlement", "landmark", "habitat"].includes(l.kind as string)) throw new Error(`Location binding ${l.identityId}: invalid original place.`);
-    return { identityId: l.identityId, originalWithin: l.originalWithin, slug: l.slug, kind: l.kind as "settlement" | "landmark" | "habitat" };
+      !["settlement", "landmark", "habitat"].includes(l.kind as string) ||
+      (l.habitatProfileId !== undefined && (l.kind !== "habitat" || typeof l.habitatProfileId !== "string" || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(l.habitatProfileId))))
+      throw new Error(`Location binding ${l.identityId}: invalid original place.`);
+    return { identityId: l.identityId, originalWithin: l.originalWithin, slug: l.slug, kind: l.kind as "settlement" | "landmark" | "habitat",
+      ...(l.habitatProfileId !== undefined && { habitatProfileId: l.habitatProfileId as string }) };
   });
   const placed = new Set<string>([p.identityId]);
   const placements = input.placements.map(x => {
@@ -128,7 +134,7 @@ export function parseImportManifest(input: unknown): ImportManifest {
 // ---------------------------------------------------------------- report
 
 export type ImportCorrectionKind =
-  | "resume_point" | "atlas_binding" | "original_place" | "placement" | "companion" | "not_representable" | "no_player_wallet";
+  | "resume_point" | "atlas_binding" | "original_place" | "placement" | "companion" | "not_representable" | "no_player_wallet" | "player_records";
 /** A consequential judgement the import makes. It must be approved, as written, before activation. */
 export interface ImportCorrection {
   readonly id: string;
@@ -182,6 +188,9 @@ export interface LegacyImportReport {
     readonly unresolved: readonly { readonly decisionId: string; readonly question: string; readonly recordIds: readonly string[]; readonly passageIds: readonly string[] }[];
     /** Records preserved as history but not represented as world state. */
     readonly historyOnly: Readonly<Record<string, number>>;
+    /** What the player character remembers in play: the records they were party to, and gaps in them.
+     * withheld records stay in the campaign ledger for operators only. */
+    readonly chronicle: { readonly entryIds: readonly string[]; readonly gapIds: readonly string[]; readonly withheldIds: readonly string[] };
   };
   /** Location names that match the atlas exactly, offered for unbound places. Suggestions only. */
   readonly bindingSuggestions: readonly { readonly identityId: string; readonly atlasPlaceId: string }[];
@@ -210,6 +219,8 @@ export function buildLegacyImport(inputs: {
   readonly plan: MechanicsConversionPlan;
   readonly conversionSha256: string;
   readonly manifest: unknown;
+  /** The archived sources' titles and digests, cited by the chronicle. */
+  readonly sources: readonly LegacyChronicleSource[];
 }): LegacyImportCandidate {
   const { archive, history, plan } = inputs;
   const manifest = parseImportManifest(inputs.manifest);
@@ -266,10 +277,15 @@ export function buildLegacyImport(inputs: {
     } else {
       const parent = atlasIndex.place(b.originalWithin) ? atlasEntityId(b.originalWithin) : placeEntity.get(b.originalWithin);
       if (!parent) throw new Error(`Location binding ${b.identityId}: ${b.originalWithin} is neither an atlas place nor an earlier binding.`);
-      entityId = addOriginalPlace(world, { parentId: parent, slug: b.slug, name, kind: b.kind }).id;
+      if (b.habitatProfileId !== undefined && !world.ecology.getHabitatProfile(b.habitatProfileId))
+        throw new Error(`Location binding ${b.identityId}: ${b.habitatProfileId} is not an engine habitat profile.`);
+      entityId = addOriginalPlace(world, { parentId: parent, slug: b.slug, name, kind: b.kind,
+        ...(b.habitatProfileId !== undefined && { habitatProfileId: b.habitatProfileId }) }).id;
       correct({ id: `original_place:${b.identityId}`, kind: "original_place", recordIds: place.recordIds,
-        detail: `"${name}" is created as an original ${b.kind} within ${b.originalWithin}; it is not official geography.`,
-        data: { identityId: b.identityId, within: b.originalWithin, slug: b.slug, kind: b.kind } });
+        detail: `"${name}" is created as an original ${b.kind} within ${b.originalWithin}; it is not official geography.` +
+          (b.habitatProfileId ? ` It behaves as the engine's ${b.habitatProfileId} habitat for wildlife and surveys.` : ""),
+        data: { identityId: b.identityId, within: b.originalWithin, slug: b.slug, kind: b.kind,
+          ...(b.habitatProfileId !== undefined && { habitatProfileId: b.habitatProfileId }) } });
     }
     placeEntity.set(b.identityId, entityId);
     entities.push({ identityId: b.identityId, kind: "location", entityId, name, locationEntityId: null, recordIds: place.recordIds });
@@ -459,6 +475,41 @@ export function buildLegacyImport(inputs: {
     } else if (["event", "dialogue", "relationship", "study", "appointment"].includes(r.kind)) historyOnly[r.kind] = (historyOnly[r.kind] ?? 0) + 1;
   }
 
+  // The player's own records: what they were party to before play resumed.
+  const nameOf = (identityId: string) => { const i = identities.get(identityId); return i?.names[0] ?? i?.species?.at(-1) ?? identityId; };
+  const refs = (x: unknown) => (Array.isArray(x) ? x : typeof x === "string" ? [x] : []) as string[];
+  const excluded = new Set([...history.rejectedRecordIds, ...history.overruledRecordIds]);
+  const entries: LegacyChronicleEntry[] = [], withheldIds: string[] = [];
+  for (const r of history.records) {
+    if (!["event", "dialogue", "relationship", "study", "appointment"].includes(r.kind) || excluded.has(r.id)) continue;
+    const f = r.fields;
+    const parties = r.kind === "dialogue" ? [...refs(f.speakerRef), ...refs(f.listenerRefs)]
+      : r.kind === "relationship" ? [...refs(f.fromRef), ...refs(f.toRef)]
+      : r.kind === "study" ? refs(f.investigatorRefs) : refs(f.participantRefs);
+    if (!parties.includes(player.id)) { withheldIds.push(r.id); continue; }
+    const text = r.kind === "dialogue" ? `${nameOf(f.speakerRef as string)}: "${f.utterance as string}"`
+      : r.kind === "relationship" ? `${nameOf(f.fromRef as string)} → ${nameOf(f.toRef as string)}: ${f.nature as string}${f.description ? `. ${f.description as string}` : ""}`
+      : r.kind === "study" ? `Study "${f.title as string}" (${f.status as string})${f.summary ? `: ${f.summary as string}` : ""}${Array.isArray(f.findings) && f.findings.length ? ` Findings: ${(f.findings as string[]).join("; ")}` : ""}`
+      : r.kind === "appointment" ? `${f.summary as string}` : f.summary as string;
+    entries.push({ id: r.id, kind: r.kind as LegacyChronicleKind, text, when: r.storyTime?.label ?? null, date: r.storyTime?.date ?? null, time: r.storyTime?.time ?? null,
+      certainty: r.certainty, entityIds: [...new Set(parties.map(p => beingEntity.get(p)!))],
+      locationId: typeof f.locationRef === "string" ? placeEntity.get(f.locationRef) ?? null : null,
+      ...(r.kind === "appointment" && { status: f.status as string }), passageIds: r.passageIds });
+  }
+  const remembered = new Set(entries.map(e => e.id));
+  const gaps = history.unresolved.filter(u => u.recordIds.some(id => remembered.has(id)))
+    .map(u => ({ id: u.id, question: u.rationale, recordIds: u.recordIds, passageIds: u.passageIds }));
+  const cited = new Set([...entries.flatMap(e => e.passageIds), ...gaps.flatMap(g => g.passageIds)].map(p => p.slice(0, p.lastIndexOf(":"))));
+  const chronicle: LegacyChronicle = { version: 1, campaign, resumeAt: manifest.resume.at,
+    sources: inputs.sources.filter(s => cited.has(s.sourceId)), entries, gaps };
+  world.setLegacyChronicle(chronicle);
+  if (entries.length || withheldIds.length)
+    correct({ id: "player_records", kind: "player_records", recordIds: [...entries.map(e => e.id), ...withheldIds],
+      detail: `${player.names[0]} remembers ${entries.length} record(s) they were party to` +
+        (gaps.length ? `, with ${gaps.length} unresolved gap(s)` : "") +
+        `. ${withheldIds.length} record(s) they were not party to stay in the campaign ledger, visible to operators only.`,
+      data: { entries: entries.map(e => e.id), gaps: gaps.map(g => g.id), withheld: withheldIds } });
+
   // Candidate checkpoint, audited like any stored campaign checkpoint.
   const snapshot = new SimulationCoordinator(world).checkpoint();
   const checkpointJson = JSON.stringify(snapshot);
@@ -472,7 +523,7 @@ export function buildLegacyImport(inputs: {
       manifestSha256: sha256(canonicalJson(manifest)) },
     resume: { at: manifest.resume.at, playerEntityId: playerEntity, locationEntityId: playerLocation },
     entities, wallets, companions, appliedMechanics, deferredMechanics: plan.deferred,
-    continuity: { appointments, historyOnly,
+    continuity: { appointments, historyOnly, chronicle: { entryIds: entries.map(e => e.id), gapIds: gaps.map(g => g.id), withheldIds },
       unresolved: history.unresolved.map(u => ({ decisionId: u.id, question: u.rationale, recordIds: u.recordIds, passageIds: u.passageIds })) },
     bindingSuggestions, notImported, corrections: finished, checkpointSha256: sha256(checkpointJson), diagnostics,
   };
@@ -546,6 +597,7 @@ export function buildLegacyImportFromFiles(paths: {
 }): LegacyImportCandidate {
   const history = loadLegacyReconciliation(paths.archiveDir, paths.extraction, paths.reconciliation);
   const plan = loadMechanicsConversion(paths.archiveDir, paths.extraction, paths.reconciliation, paths.conversion);
-  return buildLegacyImport({ archive: verifyLegacyArchive(paths.archiveDir), history, plan,
+  const sources = readLegacyInventory(paths.archiveDir).sources.map(s => ({ sourceId: s.id, title: s.title, sha256: s.sha256 }));
+  return buildLegacyImport({ archive: verifyLegacyArchive(paths.archiveDir), history, plan, sources,
     conversionSha256: extractionDigest(readFileSync(paths.conversion)), manifest: JSON.parse(readFileSync(paths.manifest, "utf8")) });
 }

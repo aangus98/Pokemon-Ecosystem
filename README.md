@@ -66,6 +66,10 @@ Old levels, XP, stats and talents are kept verbatim and are never converted auto
 
 Write an import manifest that states the resume point, the atlas bindings for legacy places, and who is where. Then `npm run legacy:import -- dry-run …` builds an audited candidate checkpoint and an import report. Nothing is activated. `show` summarizes the candidate. Each consequential judgement is a correction: approve or reject it with `approve` and `reject`, and check the activation gate with `review`. See [the dry-run import guide](docs/phase-II.5.5-dry-run-import.md).
 
+## Continue the legacy campaign (Phase II.5.6)
+
+The dry-run candidate carries a legacy chronicle: the records the player was party to, each citing its source passages. Once the import review is ready, `npm run legacy:activate -- …` re-verifies the whole evidence chain and creates a new private gateway campaign. It also retains every source document as campaign provenance. `npm run campaign:author -- …` adds routes and posted work the sources never described. Then serve the campaign with `gateway:start` and continue in a new conversation, with work, research and care. See [the connected continuation guide](docs/phase-II.5.6-connected-continuation.md).
+
 ## Verify
 
 ```sh

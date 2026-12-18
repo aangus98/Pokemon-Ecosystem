@@ -55,6 +55,13 @@ export function playerChoices(w:WorldState,playerId:string,status:readonly Visib
         {kind:"travel_transport",destinationId:route.destinationId,mode:route.transport.mode}:
         {kind:"travel",destinationId:route.destinationId}});
   }
+  // Work posted at this site is public here; its recipient and destination are part of the offer.
+  for(const offer of w.optionalModule("jobs")?.getOffersAt(place.id)??[]){
+    const destination=w.entities.get(offer.destinationId);
+    if(!destination)continue;
+    out.push({label:`Posted work: ${offer.description} (to ${destination.name}; ${offer.payout} coins; deadline ${new Date(w.getCurrentDate().getTime()+(offer.deadline-w.getTime())*1000).toISOString()})`,
+      intent:{kind:"accept_job",jobId:offer.id}});
+  }
   for(const job of w.optionalModule("jobs")?.exportSnapshot()??[]){
     if(job.courierId===playerId&&job.status==="accepted"&&job.destinationId===place.id)
       out.push({label:"Attempt to complete your accepted delivery",intent:{kind:"complete_job",jobId:job.id}});
