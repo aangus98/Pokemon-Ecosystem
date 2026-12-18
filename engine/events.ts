@@ -45,6 +45,7 @@ export interface EventContext {
   getTime(): SimulationTime;
   setTime(time: SimulationTime): void;
   random: RandomEngine;
+  assertEventModule?(type:string):void;
 }
 export interface EventHandler {
   /** Return true to proceed, false to skip, or a string explaining the skip. */
@@ -88,6 +89,7 @@ export class EventEngine {
     const seen = new Set<string>();
     for (const event of [...snapshot.pending, ...snapshot.history.map(r => r.event)]) {
       validate(event);
+      this.context.assertEventModule?.(event.type);
       if (seen.has(event.id) || event.sequence >= snapshot.nextSequence) throw new Error('Invalid saved event identity.');
       seen.add(event.id);
     }
@@ -96,10 +98,12 @@ export class EventEngine {
     this.history = structuredClone(snapshot.history);
   }
   registerHandler(type: string, handler: EventHandler): void {
+    this.context.assertEventModule?.(type);
     if (!type.trim() || this.handlers.has(type)) throw new Error('Invalid or duplicate event handler.');
     this.handlers.set(type, handler);
   }
   schedule(options: EventOptions): WorldEvent {
+    this.context.assertEventModule?.(options.type);
     validTime(options.dueAt);
     if (options.dueAt < this.context.getTime()) throw new Error('Cannot schedule an event in the past.');
     if (this.nextSequence >= Number.MAX_SAFE_INTEGER) throw new Error('Event sequence overflow.');
