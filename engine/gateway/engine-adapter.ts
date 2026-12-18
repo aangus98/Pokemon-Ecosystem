@@ -174,6 +174,7 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
       if("status" in prepared)return prepared;
       const {simulation,expedition,raw,engineRequest}=prepared,w=simulation.world,i=a.intent;
       const start=w.getTime();
+      const priorReports=new Set(w.knowledge.getReports(a.playerId).map(r=>r.id));
       let result:SimulationActionResult|undefined,facts:VisibleFact[]=[];
       let status:PublicOutcome["status"]="succeeded";
       let createdId:string|undefined;
@@ -186,12 +187,10 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
           w.playerRoutines.remove(i.routineId);
           facts=[{factId:i.routineId,topic:"routine",text:"Removed your routine.",provenance:"Your approved routine"}];break;
         case "advance_routine":{
-          const prior=new Set(w.knowledge.getReports(a.playerId).map(r=>r.id));
           const run=advanceRoutine(simulation,a.playerId,i.routineId,i.requestedSeconds);
           status=run.status;
           facts=[{factId:i.routineId,topic:"routine",text:`Routine advanced ${w.getTime()-start} seconds. ${run.reason}`,provenance:"Committed simulation outcome"},
-            ...run.steps.map(s=>({factId:s.actionId,topic:"action",text:`${s.kind}: ${s.status} (${s.elapsedSeconds} seconds).`,provenance:"Simulation action outcome"})),
-            ...w.knowledge.getReports(a.playerId).filter(r=>!prior.has(r.id)&&r.learnedAt<=w.getTime()).slice(0,32).map(r=>({factId:r.id,topic:r.topic,text:r.text,provenance:r.kind==="reported"?"Notice received; claim unverified":"Your observation",learnedAt:r.learnedAt}))];
+            ...run.steps.map(s=>({factId:s.actionId,topic:"action",text:`${s.kind}: ${s.status} (${s.elapsedSeconds} seconds).`,provenance:"Simulation action outcome"}))];
           break;
         }
         case "create_entity":{
@@ -228,9 +227,11 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
       const elapsedSeconds=w.getTime()-start;
       const outcome=result?actionOutcome(result,w,a.playerId,elapsedSeconds):{status,elapsedSeconds,facts,...(visibleNotice(w,a.playerId)&&{pendingDecision:visibleNotice(w,a.playerId)!})};
       if("code" in outcome)return outcome;
+      const newReports=w.knowledge.getReports(a.playerId).filter(r=>!priorReports.has(r.id)&&r.learnedAt<=w.getTime()).slice(0,32).map(r=>({factId:r.id,topic:r.topic,text:r.text,provenance:r.kind==="reported"?"Notice received; claim unverified":"Your observation",learnedAt:r.learnedAt}));
+      const publicOutcome={...outcome,facts:[...outcome.facts,...newReports]};
       const after=snapshot(prepared);
       after.canonRegistry=extendCanon(raw.canonRegistry??canonBaseline(raw.entities,raw.clock.currentTime),after.entities,after.clock.currentTime,a.commandId);
-      return {status:"resolved",snapshot:inspectSnapshot(JSON.stringify(after)),history:historyDelta(raw,after,a,createdId,outcome),sources:[source],outcome};
+      return {status:"resolved",snapshot:inspectSnapshot(JSON.stringify(after)),history:historyDelta(raw,after,a,createdId,publicOutcome),sources:[source],outcome:publicOutcome};
     }catch{return infeasible();}
   }
 }
