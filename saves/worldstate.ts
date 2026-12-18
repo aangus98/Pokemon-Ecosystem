@@ -27,6 +27,8 @@ import { SocialSystem } from "../systems/social.js";
 import type { SocialSnapshot } from "../systems/social.js";
 import { CognitionSystem } from "../systems/cognition.js";
 import type { CognitionSnapshot } from "../systems/cognition.js";
+import { ContinuitySystem } from "../systems/continuity.js";
+import type { ContinuitySnapshot } from "../systems/continuity.js";
 import type { MindSnapshot } from "../systems/psychology.js";
 import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
@@ -141,6 +143,7 @@ export interface WorldSnapshot {
   agency?: AgencySnapshot;
   social?: SocialSnapshot;
   cognition?: CognitionSnapshot;
+  continuity?: ContinuitySnapshot;
 }
 
 // ==========================================
@@ -188,6 +191,7 @@ interface ModuleInstances {
   agency:AgencySystem;
   social:SocialSystem;
   cognition:CognitionSystem;
+  continuity:ContinuitySystem;
 }
 export class WorldState {
 
@@ -255,6 +259,7 @@ export class WorldState {
   get agency():AgencySystem{return this.requireModule("agency");}
   get social():SocialSystem{return this.requireModule("social");}
   get cognition():CognitionSystem{return this.requireModule("cognition");}
+  get continuity():ContinuitySystem{return this.requireModule("continuity");}
 
   constructor(options: CreateWorldOptions) {
 
@@ -315,7 +320,8 @@ export class WorldState {
       tiers:()=>new TierSystem(this),
       agency:()=>new AgencySystem(this),
       social:()=>new SocialSystem(this),
-      cognition:()=>new CognitionSystem(this)
+      cognition:()=>new CognitionSystem(this),
+      continuity:()=>new ContinuitySystem(this)
     };
     if(options.relationshipSnapshot!==undefined)this.#modulePlan.require("relationships");
     const install=<K extends OptionalModuleId>(id:K)=>{this.#instances[id]=factories[id]();};
@@ -449,6 +455,7 @@ export class WorldState {
     const agencySystem = this.optionalModule("agency");
     const socialSystem = this.optionalModule("social");
     const cognitionSystem = this.optionalModule("cognition");
+    const continuitySystem = this.optionalModule("continuity");
 
     return {
       metadata: structuredClone(this.metadata),
@@ -477,6 +484,7 @@ export class WorldState {
       ...(agencySystem&&!agencySystem.isEmpty() ? { agency: agencySystem.exportSnapshot() } : {}),
       ...(socialSystem&&!socialSystem.isEmpty() ? { social: socialSystem.exportSnapshot() } : {}),
       ...(cognitionSystem&&!cognitionSystem.isEmpty() ? { cognition: cognitionSystem.exportSnapshot() } : {}),
+      ...(continuitySystem&&!continuitySystem.isEmpty() ? { continuity: continuitySystem.exportSnapshot() } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -571,6 +579,7 @@ export class WorldState {
     if(snapshot.agency!==undefined)world.agency.restore(snapshot.agency);
     if(snapshot.social!==undefined)world.social.restore(snapshot.social);
     if(snapshot.cognition!==undefined)world.cognition.restore(snapshot.cognition);
+    if(snapshot.continuity!==undefined)world.continuity.restore(snapshot.continuity);
     world.#live=true;
     return world;
   }

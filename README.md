@@ -90,6 +90,10 @@ Ties between people are directional. During waking hours, people pass newsworthy
 
 Each Pokémon species has its own memory span, learning rate, grasp of human cues, sociality and capacity to plan, and each individual's temperament varies, the same way on every load. Pokémon remember who fed or threatened them for as long as their species does. They react to people from that memory and their temperament, and social species warn each other and learn whom to fear. Only novel choices for species able to plan go to an optional reasoner, which has a budget and whose answer is checked. See [the species cognition guide](docs/phase-II.6.5-species-cognition.md).
 
+## Social continuity (Phase II.6.6)
+
+Every promotion and demotion records a fingerprint of the person's memories, ties, commitments and impressions. `verify` then proves that none of them was lost. A recap gives what someone went through while far from the player. Gossip among distant people is simulated once a day instead of hourly. The Phase II.6 exit gate is covered end to end by `tests/phase-ii6-exit.test.ts`. See [the social continuity guide](docs/phase-II.6.6-social-continuity.md).
+
 ## Verify
 
 ```sh

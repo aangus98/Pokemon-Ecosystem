@@ -163,6 +163,11 @@ export class AgencySystem {
     return null;
   }
 
+  /** IDs of the person's own commitments, of any status. */
+  commitmentIds(npcId: EntityId): string[] {
+    return [...this.commitments.values()].filter(c => c.npcId === npcId).map(c => c.id);
+  }
+
   getCommitment(commitmentId: string): Commitment | undefined {
     return structuredClone(this.commitments.get(commitmentId));
   }

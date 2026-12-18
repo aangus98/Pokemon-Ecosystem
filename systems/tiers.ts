@@ -84,6 +84,7 @@ export class TierSystem {
   private matters = new Map<string, Matter>();
   private pins = new Map<EntityId, { tier: SimulationTier; reason: string }>();
   private transitions: TierTransition[] = [];
+  private listeners: ((changed: readonly TierTransition[]) => void)[] = [];
 
   constructor(private readonly world: TierWorld) {
     world.events.registerHandler(SESSION, { execute: (event, report) => report(this.holdSession(event)) });
@@ -192,7 +193,13 @@ export class TierSystem {
       const t: TierTransition = { entityId: e.id, from: e.simulationTier, to, at: now, reason };
       this.transitions.push(t); changed.push(t);
     }
+    if (changed.length) for (const l of this.listeners) l(structuredClone(changed));
     return structuredClone(changed);
+  }
+
+  /** Be told of every batch of tier changes as it happens. Not saved: owners re-register on construction. */
+  onTransition(listener: (changed: readonly TierTransition[]) => void): void {
+    this.listeners.push(listener);
   }
 
   history(entityId?: EntityId): TierTransition[] {

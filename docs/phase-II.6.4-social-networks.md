@@ -23,6 +23,8 @@ A tie is not regard. Liking still comes only from remembered deeds.
 - **Once only.** Nobody repeats the same account to the same person.
 - **One hour at a time.** Everyone speaks from what they believed at the start of the hour, so a story moves at most one step per hour.
 
+Since II.6.6, a pair in which either person is at `GLOBAL` detail talks once a day, in the last waking hour, instead of hourly.
+
 A telling is a knowledge report (`knowledge.relay`, face to face, arriving a minute later). It records its source and its **hops**, the number of tellings since the first account. A listener's confidence starts at 60, is adjusted by their regard for the teller, and **drops by 10 for each extra telling**.
 
 ## Deeds, hearsay and reputation

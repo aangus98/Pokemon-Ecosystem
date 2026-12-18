@@ -149,6 +149,7 @@ const object = (x: unknown): x is Record<string, unknown> => x !== null && typeo
 const score = (x: unknown): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= 100;
 const text = (x: unknown, max = 4000): x is string => typeof x === "string" && x.trim() === x && x.length > 0 && x.length <= max && !x.includes("\0");
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
+const fnv = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 const NEUTRAL_PERSONALITY: Personality = { openness: 50, conscientiousness: 50, extraversion: 50, agreeableness: 50, emotionalStability: 50,
   ambition: 50, courage: 50, compassion: 50, integrity: 50, patience: 50 };
 
@@ -249,6 +250,15 @@ export class PsychologySystem {
     if (mind.sources.has(e.sourceRef)) throw new Error("Already remembered.");
     return structuredClone(this.form(mind, { at: this.world.getTime(), kind: "evidence", summary: e.summary, participantIds: [e.presenterId], locationId: e.locationId,
       sourceRef: e.sourceRef, claim: { ...e.claim, confidence: 85 }, appraisals: this.deedAppraisal(mind, e.deed, 80), salience: 60 }));
+  }
+
+  /** How many memories the person has formed, and an order-independent digest of each one's
+   * creation number and source, as of now. Reads without perceiving: no side effects. */
+  memoryLedger(npcId: EntityId): { count: number; digest: number; byNumber: (upTo: number) => number } {
+    const memories = this.minds.get(npcId)?.memories ?? [];
+    const seq = (m: Memory) => Number(m.id.slice(m.id.lastIndexOf(":m") + 2));
+    const digestTo = (upTo: number) => memories.reduce((x, m) => seq(m) <= upTo ? (x ^ fnv(`${m.id}|${m.sourceRef}`)) >>> 0 : x, 0);
+    return { count: memories.length, digest: digestTo(Number.MAX_SAFE_INTEGER), byNumber: digestTo };
   }
 
   satisfy(npcId: EntityId, need: NeedId, level = 100): void {

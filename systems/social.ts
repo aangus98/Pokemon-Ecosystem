@@ -23,7 +23,7 @@
  *   telling, to who first saw it or what they held beforehand. */
 import { TIME } from "../engine/clock.js";
 import type { JsonValue } from "../engine/events.js";
-import { EntityStatus, EntityType } from "../engine/types.js";
+import { EntityStatus, EntityType, SimulationTier } from "../engine/types.js";
 import type { EntityId, LocationId, SimulationTime } from "../engine/types.js";
 import { canReachTime } from "../engine/validation.js";
 import type { WorldState } from "../saves/worldstate.js";
@@ -284,6 +284,7 @@ export class SocialSystem {
     for (const [topic, until] of this.topics) if (until !== null && until <= now) this.topics.delete(topic);
     const into = this.secondsIntoDay();
     if (!this.topics.size || into < WAKING.from || into >= WAKING.to) return { status: "quiet" };
+    const finalHour = into >= WAKING.to - TIME.HOUR;
     const mind = this.world.optionalModule("psychology")!;
     const byPlace = new Map<LocationId, EntityId[]>();
     for (const e of this.world.entities.getAll())
@@ -300,6 +301,8 @@ export class SocialSystem {
         for (const to of people) {
           const tie = this.ties.get(`${by}>${to}`);
           if (to === by || !tie || tie.kind === "rival" || tie.closeness < reach) continue;
+          // Far from the player, talk is simulated coarsely: once a day, in the last waking hour.
+          if (!finalHour && (this.tierOf(by) === SimulationTier.GLOBAL || this.tierOf(to) === SimulationTier.GLOBAL)) continue;
           for (const topic of this.topics.keys()) plans.push({ by, to, topic });
         }
       }
@@ -399,6 +402,10 @@ export class SocialSystem {
     const x = this.world.entities.get(a), y = this.world.entities.get(b);
     if (a === b || x?.status !== EntityStatus.ACTIVE || y?.status !== EntityStatus.ACTIVE || !x.locationId || x.locationId !== y.locationId)
       throw new Error("That happens face to face.");
+  }
+
+  private tierOf(x: EntityId): SimulationTier {
+    return this.world.entities.get(x)?.simulationTier ?? SimulationTier.GLOBAL;
   }
 
   private isHuman(x: unknown): x is EntityId {
