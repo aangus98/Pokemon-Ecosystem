@@ -5,17 +5,18 @@ import type {TravelRoute,TransportMode,Terrain} from "./routes.js";
 export interface AuthoredConnection{
   readonly originId:string;readonly destinationId:string;
   readonly distanceKm:number;readonly terrain:Terrain;readonly mode:TransportMode;
-  readonly fareCoins:number;readonly bidirectional?:boolean;
+  readonly fareCoins:number;readonly bidirectional?:boolean;readonly signposted?:boolean;
 }
 const speeds:Record<TransportMode,number>={walk:4.5,bicycle:15,road_vehicle:50,rail:90,ferry:24};
 const terrainMultiplier:Record<Terrain,number>={road:1,forest:1.5,mountain:2.5,coast:1.2,sea:1.1,urban:1.4};
 function validConnection(c:AuthoredConnection,world:WorldState):void{
-  if(!c||typeof c!=="object"||Object.keys(c).some(k=>!["originId","destinationId","distanceKm","terrain","mode","fareCoins","bidirectional"].includes(k))||
+  if(!c||typeof c!=="object"||Object.keys(c).some(k=>!["originId","destinationId","distanceKm","terrain","mode","fareCoins","bidirectional","signposted"].includes(k))||
     !["walk","bicycle","road_vehicle","rail","ferry"].includes(c.mode)||
     !["road","forest","mountain","coast","sea","urban"].includes(c.terrain)||
     !Number.isFinite(c.distanceKm)||c.distanceKm<=0||c.distanceKm>100000||
     !Number.isSafeInteger(c.fareCoins)||c.fareCoins<0||c.fareCoins>1_000_000||
     c.bidirectional!==undefined&&typeof c.bidirectional!=="boolean"||
+    c.signposted!==undefined&&typeof c.signposted!=="boolean"||
     c.mode==="walk"&&c.fareCoins!==0||
     c.terrain==="sea"&&c.mode!=="ferry"||
     c.mode==="ferry"&&c.terrain!=="sea"&&c.terrain!=="coast"||
@@ -35,7 +36,7 @@ export function calculateTravelSeconds(c:Pick<AuthoredConnection,"distanceKm"|"m
  * owns the trusted geography configuration transaction. */
 export function addTransportConnection(world:WorldState,c:AuthoredConnection):readonly TravelRoute[]{
   validConnection(c,world);
-  const seconds=calculateTravelSeconds(c),metadata={terrain:c.terrain,mode:c.mode,distanceKm:c.distanceKm,fareCoins:c.fareCoins};
+  const seconds=calculateTravelSeconds(c),metadata={terrain:c.terrain,mode:c.mode,distanceKm:c.distanceKm,fareCoins:c.fareCoins,...(c.signposted&&{signposted:true})};
   const routes:TravelRoute[]=[{originId:c.originId,destinationId:c.destinationId,durationSeconds:seconds,transport:metadata}];
   if(c.bidirectional)routes.push({originId:c.destinationId,destinationId:c.originId,durationSeconds:seconds,transport:metadata});
   if(routes.some(r=>r.originId===r.destinationId||world.routes.getTransport(r.originId,r.destinationId)))

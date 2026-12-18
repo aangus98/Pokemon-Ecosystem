@@ -6,7 +6,7 @@ import type { LocationId, SimulationTime } from "./types.js";
 
 export type Terrain = "road"|"forest"|"mountain"|"coast"|"sea"|"urban";
 export type TransportMode = "walk"|"bicycle"|"road_vehicle"|"rail"|"ferry";
-export interface RouteTransport {readonly mode:TransportMode;readonly terrain:Terrain;readonly distanceKm:number;readonly fareCoins:number;}
+export interface RouteTransport {readonly mode:TransportMode;readonly terrain:Terrain;readonly distanceKm:number;readonly fareCoins:number;readonly signposted?:boolean;}
 const ACCESS_EVENT = "routes.access-change";
 type RouteWorld = Pick<WorldState, "entities" | "events" | "getTime" | "getCurrentDate">;
 
@@ -60,6 +60,7 @@ export class RouteNetwork {
         !["road","forest","mountain","coast","sea","urban"].includes(t.terrain)||
         !Number.isFinite(t.distanceKm)||t.distanceKm<=0||t.distanceKm>100000||
         !Number.isSafeInteger(t.fareCoins)||t.fareCoins<0||t.fareCoins>1_000_000||
+        (t.signposted!==undefined&&typeof t.signposted!=="boolean")||
         (t.mode==="walk"&&t.fareCoins!==0)||
         (t.terrain==="sea"&&!["ferry"].includes(t.mode)))throw new Error("Invalid route transport specification.");
     }

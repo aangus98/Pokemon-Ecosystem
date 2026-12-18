@@ -20,3 +20,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+      - name: Create and audit regional fieldwork campaign
+        run: |
+          npm run fieldwork:create -- "$RUNNER_TEMP/fieldwork.sqlite" smoke main
+          RPG_DB_PATH="$RUNNER_TEMP/fieldwork.sqlite" node --import tsx engine/service/diagnose-cli.ts smoke main

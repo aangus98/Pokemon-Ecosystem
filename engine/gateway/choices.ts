@@ -44,6 +44,17 @@ export function playerChoices(w:WorldState,playerId:string,status:readonly Visib
     if(w.isModuleEnabled("jobs")&&place.name===EXPEDITION_STOPS.store&&!w.jobs.getDelivery(EXPEDITION_DELIVERY_JOB_ID)&&w.getTime()<EXPEDITION_DELIVERY_DEADLINE)
       out.push({label:`Parcel delivery offer at the store (${EXPEDITION_DELIVERY_PAYOUT} coins; deadline 09:00)`,intent:{kind:"accept_job",jobId:EXPEDITION_DELIVERY_JOB_ID}});
   }
+  // A separately authored sign is locally visible without revealing remote
+  // access restrictions, hidden route failures, or unadvertised paths.
+  for(const route of w.routes.getRoutesFrom(place.id)){
+    if(route.transport?.signposted!==true)continue;
+    const destination=w.entities.get(route.destinationId);
+    if(!destination)continue;
+    out.push({label:`Signposted ${route.transport.mode} to ${destination.name} (nominal fare ${route.transport.fareCoins} coins; access checked on departure)`,
+      intent:route.transport.fareCoins>0?
+        {kind:"travel_transport",destinationId:route.destinationId,mode:route.transport.mode}:
+        {kind:"travel",destinationId:route.destinationId}});
+  }
   for(const job of w.optionalModule("jobs")?.exportSnapshot()??[]){
     if(job.courierId===playerId&&job.status==="accepted"&&job.destinationId===place.id)
       out.push({label:"Attempt to complete your accepted delivery",intent:{kind:"complete_job",jobId:job.id}});
