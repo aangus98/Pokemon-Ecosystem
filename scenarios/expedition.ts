@@ -13,7 +13,8 @@ export type ExpeditionSnapshot = WorldSnapshot & { fieldCampaign?: FieldCampaign
 
 const WORLD_NAME = "Saltmarsh Expedition";
 const START_DATE = "2027-05-30T08:00:00Z";
-const JOB_ID = "survey-office-parcel";
+export const EXPEDITION_DELIVERY_JOB_ID = "survey-office-parcel";
+const JOB_ID = EXPEDITION_DELIVERY_JOB_ID;
 export const TRAIL_NOTICE_TOPIC = "estuary-trail";
 
 const STOPS = {
