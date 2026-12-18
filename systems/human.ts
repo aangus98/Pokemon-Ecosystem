@@ -210,6 +210,8 @@ export class HumanRoutines {
     if (this.findActiveCare(npcId, this.world.events.getPending())) {
       return "NPC is attending to urgent care.";
     }
+    const engaged = this.world.optionalModule("agency")?.engagedIn(npcId);
+    if (engaged) return `NPC is committed to: ${engaged.activity}.`;
     return true;
   }
 
