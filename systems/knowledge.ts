@@ -1,3 +1,5 @@
+import { parseRouteCause, routeNoticePolicy } from "../engine/interruption-policy.js";
+import type { RouteCause } from "../engine/interruption-policy.js";
 import type { EventRecord } from "../engine/events.js";
 import { EntityStatus, EntityType } from "../engine/types.js";
 import type { EntityId, LocationId, SimulationTime } from "../engine/types.js";
@@ -8,7 +10,7 @@ const OBSERVATION = "knowledge.observation";
 const DELIVERY = "knowledge.notice-delivery";
 const ALERT = "knowledge.player-alert";
 
-type KnowledgeWorld = Pick<WorldState, "entities" | "events" | "getTime" | "getCurrentDate" | "getPlayerId">;
+type KnowledgeWorld = WorldState;
 
 interface Claim {
   topic: string;
@@ -17,6 +19,7 @@ interface Claim {
 
 interface NoticeOptions {
   interruptPlayer?: boolean;
+  routeCause?: RouteCause;
 }
 
 interface ForwardedNotice extends NoticeOptions {
@@ -57,7 +60,8 @@ export class KnowledgeSystem {
         ) throw new Error("Invalid forwarded observation.");
         if (this.activeHuman(recipientId) && canReachTime(world, world.getTime() + travelSeconds)) {
           this.scheduleDelivery(senderId, recipientId, { topic, text }, event.id, world.getTime() + travelSeconds, {
-            interruptPlayer: interruptPlayer === true
+            interruptPlayer: interruptPlayer === true,
+            routeCause: parseRouteCause(payload.routeCause)
           });
         }
       }
@@ -72,7 +76,7 @@ export class KnowledgeSystem {
         const payload = event.payload;
         if (
           recipient && recipient === world.getPlayerId() &&
-          payload && typeof payload === "object" && !Array.isArray(payload) && payload.interruptPlayer === true
+          payload && typeof payload === "object" && !Array.isArray(payload) && (payload.interruptPlayer === true || (()=>{const cause=parseRouteCause(payload.routeCause);return !!cause&&routeNoticePolicy(world,recipient,cause)==="decision";})())
         ) {
           // Record delivery before the separate acknowledgment can pause advancement.
           world.events.schedule({
@@ -109,7 +113,8 @@ export class KnowledgeSystem {
       payload: {
         topic, text, ...(forward && {
           recipientId: forward.recipientId, travelSeconds: forward.travelSeconds,
-          ...(forward.interruptPlayer && { interruptPlayer: true })
+          ...(forward.interruptPlayer && { interruptPlayer: true }),
+          ...(forward.routeCause && {routeCause:{...forward.routeCause}})
         })
       }
     }).id;
@@ -146,7 +151,7 @@ export class KnowledgeSystem {
       dueAt,
       entityIds: [recipientId, senderId],
       payload: {
-        topic: claim.topic, text: claim.text, sourceReportId, ...(options.interruptPlayer && { interruptPlayer: true })
+        topic: claim.topic, text: claim.text, sourceReportId, ...(options.interruptPlayer && { interruptPlayer: true }), ...(options.routeCause&&{routeCause:{...options.routeCause}})
       }
     }).id;
   }
