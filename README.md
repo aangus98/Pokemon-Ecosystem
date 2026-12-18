@@ -98,6 +98,10 @@ Every promotion and demotion records a fingerprint of the person's memories, tie
 
 Each species has a profile covering anatomy, locomotion, metabolism, senses, environmental tolerance, reproduction, heritability and abilities. Profiles are checked for coherence on load and against the species' ecology and habitats. They are original game design: canonical attributes such as elemental types resolve only from verified official claims. See [the biological profiles guide](docs/phase-II.7.1-biological-profiles.md).
 
+## Individual physiology (Phase II.7.2)
+
+Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energy and growth all follow its species' biology, its activity, its habitat and the care it gets. Sustained stress brings illness and accidents bring injury, and both heal faster with rest and treatment. A tired, hurt, unwell or drained Pokémon refuses exertion and commands. See [the individual physiology guide](docs/phase-II.7.2-individual-physiology.md).
+
 ## Verify
 
 ```sh

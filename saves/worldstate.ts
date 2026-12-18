@@ -31,6 +31,8 @@ import { ContinuitySystem } from "../systems/continuity.js";
 import type { ContinuitySnapshot } from "../systems/continuity.js";
 import { BiologySystem } from "../systems/biology.js";
 import type { BiologySnapshot } from "../systems/biology.js";
+import { PhysiologySystem } from "../systems/physiology.js";
+import type { PhysiologySnapshot } from "../systems/physiology.js";
 import type { MindSnapshot } from "../systems/psychology.js";
 import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
@@ -147,6 +149,7 @@ export interface WorldSnapshot {
   cognition?: CognitionSnapshot;
   continuity?: ContinuitySnapshot;
   biology?: BiologySnapshot;
+  physiology?: PhysiologySnapshot;
 }
 
 // ==========================================
@@ -196,6 +199,7 @@ interface ModuleInstances {
   cognition:CognitionSystem;
   continuity:ContinuitySystem;
   biology:BiologySystem;
+  physiology:PhysiologySystem;
 }
 export class WorldState {
 
@@ -265,6 +269,7 @@ export class WorldState {
   get cognition():CognitionSystem{return this.requireModule("cognition");}
   get continuity():ContinuitySystem{return this.requireModule("continuity");}
   get biology():BiologySystem{return this.requireModule("biology");}
+  get physiology():PhysiologySystem{return this.requireModule("physiology");}
 
   constructor(options: CreateWorldOptions) {
 
@@ -327,7 +332,8 @@ export class WorldState {
       social:()=>new SocialSystem(this),
       cognition:()=>new CognitionSystem(this),
       continuity:()=>new ContinuitySystem(this),
-      biology:()=>new BiologySystem(this)
+      biology:()=>new BiologySystem(this),
+      physiology:()=>new PhysiologySystem(this)
     };
     if(options.relationshipSnapshot!==undefined)this.#modulePlan.require("relationships");
     const install=<K extends OptionalModuleId>(id:K)=>{this.#instances[id]=factories[id]();};
@@ -463,6 +469,7 @@ export class WorldState {
     const cognitionSystem = this.optionalModule("cognition");
     const continuitySystem = this.optionalModule("continuity");
     const biologySystem = this.optionalModule("biology");
+    const physiologySystem = this.optionalModule("physiology");
 
     return {
       metadata: structuredClone(this.metadata),
@@ -493,6 +500,7 @@ export class WorldState {
       ...(cognitionSystem&&!cognitionSystem.isEmpty() ? { cognition: cognitionSystem.exportSnapshot() } : {}),
       ...(continuitySystem&&!continuitySystem.isEmpty() ? { continuity: continuitySystem.exportSnapshot() } : {}),
       ...(biologySystem&&!biologySystem.isEmpty() ? { biology: biologySystem.exportSnapshot() } : {}),
+      ...(physiologySystem&&!physiologySystem.isEmpty() ? { physiology: physiologySystem.exportSnapshot() } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -589,6 +597,7 @@ export class WorldState {
     if(snapshot.cognition!==undefined)world.cognition.restore(snapshot.cognition);
     if(snapshot.continuity!==undefined)world.continuity.restore(snapshot.continuity);
     if(snapshot.biology!==undefined)world.biology.restore(snapshot.biology);
+    if(snapshot.physiology!==undefined)world.physiology.restore(snapshot.physiology);
     world.#live=true;
     return world;
   }
