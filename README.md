@@ -82,6 +82,10 @@ Each person gets the detail their situation needs. That depends on where they ar
 
 NPCs keep agendas of obligations, agreements, duty sessions and steps of their own plans, and their routines give way to these. A request is weighed in character and against the agenda. The answer is to agree, refuse with reasons, or counter with another time or a price. What an asker offers in return becomes a real promise. People pursue their own goals, going in person to ask each other for help, and can be refused, all without the player. See [the independent choices guide](docs/phase-II.6.3-independent-choices.md).
 
+## Social networks (Phase II.6.4)
+
+Ties between people are directional. During waking hours, people pass newsworthy stories to those they are close enough to, telling their own version, so different people come to believe different things. Every account can be traced back to its source. Hearsay about someone's deeds shapes their reputation, which is scoped to a place. Evidence convinces more than any telling and can be handed on. See [the social networks guide](docs/phase-II.6.4-social-networks.md).
+
 ## Verify
 
 ```sh

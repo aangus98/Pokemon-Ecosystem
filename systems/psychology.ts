@@ -36,6 +36,8 @@ export interface Appraisal {
   readonly effect: "upholds" | "violates";
   /** Who acted. The NPC themselves, or another person. */
   readonly agentId: EntityId;
+  /** How much it counts, in percent: less than 100 for hearsay and things only shown. Absent means 100. */
+  readonly weight?: number;
 }
 export interface Feeling {
   readonly emotion: Emotion;
@@ -44,7 +46,7 @@ export interface Feeling {
   readonly durationSeconds: number;
   readonly targetId: EntityId | null;
 }
-export type MemoryKind = "conversation" | "witnessed" | "told" | "agreement" | "kept_promise" | "broken_promise" | "favor" | "decision" | "authored";
+export type MemoryKind = "conversation" | "witnessed" | "told" | "agreement" | "kept_promise" | "broken_promise" | "favor" | "decision" | "evidence" | "authored";
 export interface Memory {
   readonly id: string;
   /** When it happened, in simulation seconds. Authored history may be negative. */
@@ -238,6 +240,17 @@ export class PsychologySystem {
   }
 
   /** Mark a need as met, now. Trusted code calls this when an activity satisfies it. */
+  /** Something the person was shown (a document, photo or specimen) and what it supports. */
+  recordEvidence(npcId: EntityId, e: { sourceRef: string; summary: string; presenterId: EntityId; locationId: LocationId | null;
+    claim: { topic: string; text: string }; deed?: { agentId: EntityId; value: string; effect: "upholds" | "violates" } }): Memory {
+    if (!this.isNpc(npcId) || !text(e.sourceRef, 300) || !text(e.summary) || !text(e.claim.topic, 200) || !text(e.claim.text)) throw new Error("Invalid evidence.");
+    this.perceive();
+    const mind = this.mind(npcId);
+    if (mind.sources.has(e.sourceRef)) throw new Error("Already remembered.");
+    return structuredClone(this.form(mind, { at: this.world.getTime(), kind: "evidence", summary: e.summary, participantIds: [e.presenterId], locationId: e.locationId,
+      sourceRef: e.sourceRef, claim: { ...e.claim, confidence: 85 }, appraisals: this.deedAppraisal(mind, e.deed, 80), salience: 60 }));
+  }
+
   satisfy(npcId: EntityId, need: NeedId, level = 100): void {
     if (!this.isNpc(npcId) || !(NEEDS as readonly string[]).includes(need) || !score(level)) throw new Error("Invalid need satisfaction.");
     const mind = this.mind(npcId);
@@ -275,12 +288,15 @@ export class PsychologySystem {
         add(e.id, r.learnedAt, `report:${r.id}`, mind => {
           if (r.kind === "observed")
             this.form(mind, { at: r.learnedAt, kind: "witnessed", summary: r.text, participantIds: [], locationId: r.locationId, sourceRef: `report:${r.id}`,
-              claim: { topic: r.topic, text: r.text, confidence: 90 }, appraisals: [], salience: 50 });
+              claim: { topic: r.topic, text: r.text, confidence: 90 }, appraisals: this.deedAppraisal(mind, r.deed, 100), salience: 50 });
           else {
-            // How far a report is believed depends on what the listener remembers of the teller.
+            // How far a report is believed depends on what the listener remembers of the teller,
+            // and on how many tellings it has been through.
             const teller = this.dispositionOf(mind, r.senderId, r.learnedAt);
+            const confidence = clamp(60 + Math.trunc(teller.regard / 3) - 10 * ((r.hops ?? 1) - 1), 10, 85);
+            // Hearsay about someone's deed counts for at most half of seeing it, and less if doubted.
             this.form(mind, { at: r.learnedAt, kind: "told", summary: `${this.nameOf(r.senderId)} reported: ${r.text}`, participantIds: [r.senderId], locationId: null,
-              sourceRef: `report:${r.id}`, claim: { topic: r.topic, text: r.text, confidence: clamp(60 + Math.trunc(teller.regard / 3), 10, 85) }, appraisals: [], salience: 45 });
+              sourceRef: `report:${r.id}`, claim: { topic: r.topic, text: r.text, confidence }, appraisals: this.deedAppraisal(mind, r.deed, Math.trunc(confidence / 2)), salience: 45 });
           }
         });
       }
@@ -439,7 +455,7 @@ export class PsychologySystem {
       let last = Number.MIN_SAFE_INTEGER;
       for (const m of r.memories) {
         if (!object(m) || !text(m.id, 160) || !Number.isSafeInteger(m.at) || m.at > this.world.getTime() || m.at < last || !text(m.summary, 8000) ||
-          !["conversation", "witnessed", "told", "agreement", "kept_promise", "broken_promise", "favor", "decision", "authored"].includes(m.kind) ||
+          !["conversation", "witnessed", "told", "agreement", "kept_promise", "broken_promise", "favor", "decision", "evidence", "authored"].includes(m.kind) ||
           !Array.isArray(m.participantIds) || !text(m.sourceRef, 300) || mind.sources.has(m.sourceRef) || !score(m.salience) ||
           !Array.isArray(m.appraisals) || !object(m.regard) || (m.feeling !== null && (!object(m.feeling) || !(EMOTIONS as readonly string[]).includes(m.feeling.emotion) ||
           !score(m.feeling.intensity) || !Number.isSafeInteger(m.feeling.durationSeconds) || m.feeling.durationSeconds <= 0)) ||
@@ -462,7 +478,7 @@ export class PsychologySystem {
     let feeling: Feeling | null = null;
     const regard: Record<EntityId, number> = {};
     for (const a of m.appraisals) {
-      const weight = mind.values[a.value], self = a.agentId === mind.npcId;
+      const weight = Math.trunc(mind.values[a.value] * (a.weight ?? 100) / 100), self = a.agentId === mind.npcId;
       const intensity = clamp(Math.trunc(
         self ? (a.effect === "upholds" ? weight / 2 : weight * personality.integrity / 100)
           : (a.effect === "upholds" ? weight * 0.8 : weight * (50 + (100 - personality.agreeableness) / 2) / 100)), 0, 100);
@@ -481,6 +497,12 @@ export class PsychologySystem {
     } else mind.memories.push(memory);
     mind.sources.add(memory.sourceRef);
     return memory;
+  }
+
+  private deedAppraisal(mind: Mind, deed: { agentId: EntityId; value: string; effect: "upholds" | "violates" } | undefined, weight: number): Appraisal[] {
+    // People know their own deeds; being told of them changes nothing.
+    if (!deed || deed.agentId === mind.npcId || !(VALUES as readonly string[]).includes(deed.value) || weight <= 0) return [];
+    return [{ value: deed.value as ValueId, effect: deed.effect, agentId: deed.agentId, ...(weight < 100 && { weight }) }];
   }
 
   private dispositionOf(mind: Mind, otherId: EntityId, at: number): Disposition {
