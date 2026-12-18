@@ -58,6 +58,10 @@ Write an extraction file of structured records, each quoting its evidence verbat
 
 Run `npm run legacy:reconcile -- init <archive> <extraction.json> <reconciliation.json> --by <reviewer>` to start a reconciliation file. Record reviewer decisions there: merged aliases, preferred values, dates, custody and explicit unresolved gaps. `open` lists what still needs a decision; `identities`, `custody` and `balances` show the reconciled view. See [the reconciliation guide](docs/phase-II.5.3-reconciliation.md).
 
+## Convert legacy mechanics (Phase II.5.4)
+
+Old levels, XP, stats and talents are kept verbatim and are never converted automatically. `npm run legacy:mechanics -- targets` lists what they can map to. `init` starts a conversion file of proposals. `approve` and `reject` record decisions pinned to each proposal's exact content. `plan` shows what applies now, what is deferred to later phases, and what stays archive-only. See [the mechanics conversion guide](docs/phase-II.5.4-mechanics-conversion.md).
+
 ## Verify
 
 ```sh

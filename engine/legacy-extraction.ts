@@ -71,7 +71,7 @@ const oneOf = (...values: string[]) => ({ type: "enum", values }) as const;
 /** The shape of each kind of history record. Historical game mechanics are
  * kept verbatim as archival text (`recordedMechanics`); II.5.4 proposes conversions. */
 export const LEGACY_RECORD_SCHEMAS: Readonly<Record<LegacyRecordKind, KindSchema>> = {
-  character: { required: { name: text }, optional: { aliases: texts, role: text, description: text }, storyTime: "optional" },
+  character: { required: { name: text }, optional: { aliases: texts, role: text, description: text, recordedMechanics: texts }, storyTime: "optional" },
   pokemon: {
     required: { species: text },
     optional: { nickname: text, aliases: texts, keeperRef: ref("character"), sex: text, description: text, recordedMechanics: texts },

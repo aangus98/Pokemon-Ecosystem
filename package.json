@@ -18,7 +18,8 @@
     "fieldwork:create": "node --import tsx engine/service/fieldwork-create-cli.ts",
     "legacy:inventory": "node --import tsx engine/service/legacy-inventory-cli.ts",
     "legacy:extract": "node --import tsx engine/service/legacy-extract-cli.ts",
-    "legacy:reconcile": "node --import tsx engine/service/legacy-reconcile-cli.ts"
+    "legacy:reconcile": "node --import tsx engine/service/legacy-reconcile-cli.ts",
+    "legacy:mechanics": "node --import tsx engine/service/legacy-mechanics-cli.ts"
   },
   "license": "MIT",
   "directories": {
