@@ -1,6 +1,7 @@
+import { reasoningPlan } from "./reasoning.js";
 import { createHash } from "node:crypto";
 import type { CampaignRepository, CommandReceipt, TimelineRef, HistoryDraft } from "../../saves/persistence/contracts.js";
-import type { GatewayExecute, GatewayProposal, GatewayService, GatewayQuery, TrustedPlayerContext, GatewayFailure, GatewayExecutionResult, AuthorizedIntent, PublicOutcome, VisibleFact } from "./contracts.js";
+import type { ContextAssemblyRequest, PlayerApproval, ProposalOrigin, GatewayExecute, GatewayProposal, GatewayService, GatewayQuery, TrustedPlayerContext, GatewayFailure, GatewayExecutionResult, AuthorizedIntent, PublicOutcome, VisibleFact } from "./contracts.js";
 import { parseGatewayRequest, validateAuthorization } from "./validation.js";
 import { PlayerContextReader } from "./context.js";
 import { SimulationGatewayAdapter } from "./engine-adapter.js";
@@ -8,6 +9,9 @@ import { SimulationGatewayAdapter } from "./engine-adapter.js";
 /** Trusted server-side proposal storage, not a player/model input. */
 export interface ProposalStore {
   load(scope:TimelineRef,proposalId:string):Promise<GatewayProposal|null>;
+  /** A durable store may supply the independently recorded trusted approval. */
+  loadApproval?(scope:TimelineRef,proposalId:string,playerId:string):Promise<PlayerApproval|null>;
+  loadOrigin?(scope:TimelineRef,proposalId:string,playerId:string):Promise<ProposalOrigin|null>;
 }
 const source={sourceId:"gateway-command-v1",locator:"engine:gateway-command-v1"};
 function failure(code:GatewayFailure["code"],message:string):GatewayFailure{return {status:"rejected",code,message};}
@@ -64,6 +68,7 @@ export class TransactionalGateway implements GatewayService {
   constructor(private readonly repository:Pick<CampaignRepository,"load"|"loadCommand"|"commit">,private readonly proposals:ProposalStore){
     this.reader=new PlayerContextReader(repository);
   }
+  assemble(request:ContextAssemblyRequest,context:TrustedPlayerContext){return this.reader.assemble(request,context);}
   query(request:GatewayQuery,context:TrustedPlayerContext){return this.reader.query(request,context);}
   validate(request:GatewayExecute,proposal:GatewayProposal,context:TrustedPlayerContext){return validateAuthorization(request,proposal,context);}
   async execute(input:GatewayExecute,context:TrustedPlayerContext):Promise<GatewayExecutionResult>{
@@ -79,7 +84,13 @@ export class TransactionalGateway implements GatewayService {
       if(!proposal)return failure("not_found","No matching proposal is available.");
       // A retry must still match its original trusted approval. Relax only the
       // revision gate for receipt lookup; never for fresh engine execution.
-      const auth=this.validate(request,proposal,{...context,currentRevision:request.expectedRevision});
+      const approval=this.proposals.loadApproval?await this.proposals.loadApproval(scope,request.proposalId,context.playerId):context.approval;
+      if(!approval)return failure("approval_required","A player decision is required.");
+      if(this.proposals.loadApproval&&context.approval){
+        const supplied=this.validate(request,proposal,{...context,currentRevision:request.expectedRevision});
+        if(supplied.status==="rejected")return supplied;
+      }
+      const auth=this.validate(request,proposal,{...context,approval,currentRevision:request.expectedRevision});
       if(auth.status==="rejected")return auth;
       const a=auth.authorized,digest=fingerprint(a);
       const receipt=await this.repository.loadCommand(scope,a.commandId);
@@ -88,12 +99,13 @@ export class TransactionalGateway implements GatewayService {
       const checkpoint=await this.repository.load(scope);
       if(!checkpoint)return failure("not_found","Campaign timeline is unavailable.");
       if(checkpoint.revision!==a.expectedRevision)return stale();
+      const origin=await this.proposals.loadOrigin?.(scope,a.proposalId,a.playerId);
       const result=this.engine.resolve(a,checkpoint);
       if(result.status==="rejected")return result;
       const outcome=parseOutcome(result.outcome);
       const common={sourceId:source.sourceId,correlationId:a.commandId,actorId:a.playerId};
       const records:HistoryDraft[]=[
-        {...common,kind:"command",simulationTime:checkpoint.snapshot.simulationTime,payloadJson:JSON.stringify({type:"gateway-command-v1",fingerprint:digest,intent:a.intent,proposalId:a.proposalId,expectedRevision:a.expectedRevision})},
+        {...common,kind:"command",simulationTime:checkpoint.snapshot.simulationTime,payloadJson:JSON.stringify({type:"gateway-command-v1",fingerprint:digest,intent:a.intent,proposalId:a.proposalId,expectedRevision:a.expectedRevision,proposal:{version:proposal.version,kind:"propose",campaignId:a.campaignId,timelineId:a.timelineId,proposalId:a.proposalId,expectedRevision:a.expectedRevision,intent:a.intent},reasoningPlan:reasoningPlan(a.intent),...(origin&&{origin})})},
         ...result.history,
         {...common,kind:"outcome",simulationTime:result.snapshot.simulationTime,payloadJson:JSON.stringify({type:"gateway-outcome-v1",fingerprint:digest,outcome})}
       ];
