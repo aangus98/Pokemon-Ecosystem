@@ -70,6 +70,8 @@ test("transport paid gateway action saves one fare, persists through reload, and
   if(paid.status!=="committed")assert.fail();
   assert.equal(paid.outcome.elapsedSeconds,3960);
   assert.ok(paid.outcome.facts.some(f=>f.topic==="transport"&&f.text.includes("20 coins")));
+  const retry=await h.act({kind:"travel_transport",destinationId:island.id,mode:"ferry"},0,"ferry-1");
+  assert.equal(retry.status,"already_committed");
   const head=(await h.repo.load(scope))!;
   const restored=SimulationCoordinator.fromSnapshot(JSON.parse(head.snapshot.json));
   assert.equal(restored.world.economy.getWallet(p.id).balance,80);
@@ -91,5 +93,27 @@ test("lack of funds or route closure rejects boarding without mutations and dupl
   w.routes.scheduleAccessChange(coast.id,island.id,0,false);
   s.advanceTo(0);
   assert.equal(transportQuote(w,p.id,island.id,"ferry"),undefined);
+ }finally{db.close();}
+});
+
+test("mid-journey closure stops a paid service without refunding an already boarded fare",async()=>{
+ const db=new DatabaseSync(":memory:");
+ try{
+  const {w,coast,island,p,s}=scenario(),h=harness(db,p.id);
+  addTransportConnection(w,{originId:coast.id,destinationId:island.id,distanceKm:24,mode:"ferry",terrain:"sea",fareCoins:20});
+  w.routes.scheduleAccessChange(coast.id,island.id,60,false);
+  await h.repo.initialize({...scope,name:"Closure",snapshot:inspectSnapshot(JSON.stringify(s.checkpoint()))});
+  const result=await h.act({kind:"travel_transport",destinationId:island.id,mode:"ferry"},0,"blocked-ferry");
+  assert.equal(result.status,"committed");
+  if(result.status!=="committed")assert.fail();
+  assert.equal(result.outcome.status,"blocked");
+  assert.equal(result.outcome.elapsedSeconds,60);
+  const persisted=SimulationCoordinator.fromSnapshot(JSON.parse((await h.repo.load(scope))!.snapshot.json));
+  assert.equal(persisted.world.economy.getWallet(p.id).balance,80);
+  assert.equal(persisted.world.getPlayer()?.locationId,coast.id);
+  assert.equal(persisted.world.routes.getTransport(coast.id,island.id)?.closed,true);
+  const again=await h.act({kind:"travel_transport",destinationId:island.id,mode:"ferry"},0,"blocked-ferry");
+  assert.equal(again.status,"already_committed");
+  assert.equal((await h.repo.load(scope))?.revision,1);
  }finally{db.close();}
 });
