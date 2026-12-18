@@ -1,3 +1,6 @@
+import { prepareCorrection,CorrectionError } from "../corrections.js";
+import type { CorrectionApproval,CorrectionAuthority } from "../corrections.js";
+import type { CommitResult } from "../../saves/persistence/contracts.js";
 import { createServer } from "node:http";
 import type { IncomingMessage,ServerResponse,Server } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -10,7 +13,7 @@ import type { AdminInspector } from "../gateway/admin-inspection.js";
 import { parseTransportRequest } from "./requests.js";
 import type { Principal,TokenAuthenticator } from "./auth.js";
 
-const paths={query:"query",assemble:"assemble",propose:"propose",execute:"execute",review:"review",approve:"approve","admin/checkpoint":"admin_checkpoint","admin/history":"admin_history"} as const;
+const paths={query:"query",assemble:"assemble",propose:"propose",execute:"execute",review:"review",approve:"approve","correction/preview":"correction_preview","correction/apply":"correction_apply","admin/checkpoint":"admin_checkpoint","admin/history":"admin_history"} as const;
 const errors={malformed:400,scope_mismatch:403,revision_conflict:409,approval_required:409,approval_mismatch:409,proposal_mismatch:409,player_unavailable:403,infeasible:422,unsupported:422,not_found:404,command_conflict:409,storage_failure:503} satisfies Record<GatewayFailure["code"],number>;
 const fail=(code:string,message:string)=>({status:"rejected",code,message});
 const same=(a:TimelineRef,b:TimelineRef)=>a.campaignId===b.campaignId&&a.timelineId===b.timelineId;
@@ -41,7 +44,7 @@ function finish(res:ServerResponse,id:string,result:{status:string;code?:string}
   send(res,id,status,result);
 }
 interface ServiceOptions{
-  readonly repository:Pick<CampaignRepository,"load"|"loadCommand"|"commit">;
+  readonly repository:Pick<CampaignRepository,"load"|"loadCommand"|"commit">&{commitCorrection?(approval:CorrectionApproval,authority:CorrectionAuthority):Promise<CommitResult>};
   readonly proposals:SqliteProposalStore;
   readonly auth:TokenAuthenticator;
   readonly inspector?:AdminInspector;
@@ -84,7 +87,7 @@ export function createGatewayServer(options:ServiceOptions):Server{
     if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,id,405,fail("method_not_allowed","Use POST."));}
     const admin=kind==="admin_checkpoint"||kind==="admin_history";
     if((admin&&principal.role!=="admin")||(!admin&&principal.role==="admin")||
-      ((kind==="approve"||kind==="review")&&principal.role!=="player")){
+      ((kind==="approve"||kind==="review"||kind==="correction_preview"||kind==="correction_apply")&&principal.role!=="player")){
       res.setHeader("Connection","close");return send(res,id,403,fail("forbidden","This credential cannot access that operation."));
     }
     const request=parseTransportRequest(await jsonBody(req));
@@ -100,6 +103,26 @@ export function createGatewayServer(options:ServiceOptions):Server{
     const context=await playerContext(principal);
     if(!context)return send(res,id,403,fail("player_unavailable","Player context is unavailable."));
     switch(request.kind){
+      case "correction_preview":
+      case "correction_apply":{
+        if(principal.role!=="player"||!options.repository.commitCorrection)return send(res,id,403,fail("forbidden","Correction authority is unavailable."));
+        const authority:CorrectionAuthority={campaignId:context.campaignId,timelineId:context.timelineId,playerId:context.playerId,principalId:principal.principalId,role:"player"};
+        const proposal=request.kind==="correction_preview"?request.proposal:request.approval;
+        try{
+          if(request.kind==="correction_preview"&&proposal.expectedRevision!==context.currentRevision)
+            return finish(res,id,fail("revision_conflict","Campaign state has changed; request a fresh correction preview."));
+          const checkpoint=await options.repository.load(proposal,proposal.expectedRevision);
+          if(!checkpoint)return finish(res,id,fail("not_found","Correction checkpoint is unavailable."));
+          const {preview,commit}=prepareCorrection(checkpoint,request.kind==="correction_preview"?request.proposal:(()=>{const {approvalDigest,...p}=request.approval;return p;})(),authority);
+          if(request.kind==="correction_preview")return finish(res,id,preview);
+          const result=await options.repository.commitCorrection(request.approval,authority);
+          if(result.status==="committed"||result.status==="already_committed")return send(res,id,200,{status:result.status,revision:result.checkpoint.revision,proposalId:proposal.proposalId,commandId:commit.commandId,before:preview.before,after:preview.after});
+          return finish(res,id,fail(result.status,result.status==="revision_conflict"?"Campaign state has changed; request a fresh correction preview.":"Correction could not be committed."));
+        }catch(error){
+          if(error instanceof CorrectionError)return finish(res,id,fail(error.code,error.message));
+          throw error;
+        }
+      }
       case "query":return finish(res,id,await gateway.query(request,context));
       case "assemble":return finish(res,id,await gateway.assemble(request,context));
       case "propose":return finish(res,id,await options.proposals.register(request,context));

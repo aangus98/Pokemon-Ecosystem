@@ -1,3 +1,5 @@
+import { parseCorrectionProposal,correctionCommandId } from "../corrections.js";
+import type { CorrectionApproval,CorrectionPreview,CorrectionResult } from "../corrections.js";
 import { createHash,randomUUID } from "node:crypto";
 import type { TimelineRef } from "../../saves/persistence/contracts.js";
 import type { AssembledPlayerContext,ContextAssemblyRequest,ContextQuery,GatewayExecutionResult,GatewayProposal,GatewayQueryResult,PlayerIntent } from "../gateway/contracts.js";
@@ -158,6 +160,24 @@ export class PlayerApprovalClient {
     const proposal=readProposal(r.proposal);
     if(!same(proposal,this.#initial)||proposal.proposalId!==proposalId)throw invalid();
     return {status:"available",proposal,approved:r.approved,currentRevision:r.currentRevision};
+  }
+  async previewCorrection(entityId:string,newName:string,reason:string,expectedRevision:number,proposalId:string=randomUUID()):Promise<CorrectionPreview>{
+    const p=parseCorrectionProposal({campaignId:this.#initial.campaignId,timelineId:this.#initial.timelineId,proposalId,expectedRevision,entityId,newName,reason});
+    if(!p)throw new GatewayClientError("malformed","Invalid correction proposal.");
+    const r=await this.#transport.call("correction/preview",{version:1,kind:"correction_preview",...p});
+    const received=parseCorrectionProposal(r.proposal);
+    if(r.status!=="available"||!received||JSON.stringify(received)!==JSON.stringify(p)||typeof r.before!=="string"||r.after!==p.newName||
+       !Array.isArray(r.impact)||!r.impact.every(x=>typeof x==="string")||typeof r.approvalDigest!=="string"||!/^[0-9a-f]{64}$/.test(r.approvalDigest))throw invalid();
+    return {status:"available",proposal:p,before:r.before,after:p.newName,impact:r.impact,approvalDigest:r.approvalDigest};
+  }
+  async applyCorrection(approval:CorrectionApproval):Promise<CorrectionResult>{
+    const {approvalDigest,...input}=approval,p=parseCorrectionProposal(input);
+    if(!p||!same(p,this.#initial)||typeof approvalDigest!=="string"||!/^[0-9a-f]{64}$/.test(approvalDigest))
+      throw new GatewayClientError("malformed","Invalid correction approval.");
+    const r=await this.#transport.call("correction/apply",{version:1,kind:"correction_apply",...p,approvalDigest});
+    if((r.status!=="committed"&&r.status!=="already_committed")||r.revision!==p.expectedRevision+1||r.proposalId!==p.proposalId||
+       r.commandId!==correctionCommandId(p)||typeof r.before!=="string"||r.after!==p.newName)throw invalid();
+    return {status:r.status,revision:r.revision,proposalId:p.proposalId,commandId:r.commandId,before:r.before,after:p.newName};
   }
   async approve(input:GatewayProposal):Promise<Recorded>{
     const p=readProposal(input);

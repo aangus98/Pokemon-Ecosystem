@@ -1,3 +1,4 @@
+import type { CorrectionApproval } from "../corrections.js";
 import { GatewayClientError,ModelGatewayClient,PlayerApprovalClient } from "./gateway-client.js";
 import type { ContextQuery,GatewayProposal,PlayerChoice,PlayerIntent,VisibleFact } from "../gateway/contracts.js";
 
@@ -6,7 +7,7 @@ export interface PlayIO {
   write(line:string):void;
 }
 const clean=(s:string)=>s.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,c=>JSON.stringify(c).slice(1,-1).replace(c,"?"));
-const help="Commands: status, choices, choose N (or N), history [topic], knowledge [topic], next, context, propose <intent JSON>, recover <proposal ID>, quit";
+const help="Commands: status, choices, choose N (or N), history [topic], knowledge [topic], next, context, propose <intent JSON>, recover <proposal ID>, correct <JSON>, retry-correction <approval JSON>, quit";
 
 /** Human interface. The human explicitly approves the canonical server proposal;
  * no reasoner or menu choice alone is permitted to commit. */
@@ -81,6 +82,25 @@ export async function runConnectedPlay(model:ModelGatewayClient,player:PlayerApp
       }else if(/^(history|knowledge)( |$)/.test(input)){
         const [command,...words]=input.split(" "),topic=words.join(" ").trim();
         await view({kind:command==="history"?"known_history":"knowledge",...(topic&&{topic})});
+      }else if(input.startsWith("correct ")){
+        const request=JSON.parse(input.slice(8)) as {entityId:string;newName:string;reason:string};
+        if(!request||Object.keys(request).length!==3)throw Error("Invalid correction input");
+        const preview=await player.previewCorrection(request.entityId,request.newName,request.reason,(await player.session()).revision);
+        say("Administrative correction at revision "+preview.proposal.expectedRevision+": "+JSON.stringify({before:preview.before,after:preview.after,reason:preview.proposal.reason}));
+        for(const line of preview.impact)say(line);
+        if(await io.read("Type CORRECT to authorize this exact historical correction: ")!=="CORRECT"){say("Correction not authorized.");continue;}
+        const approval={...preview.proposal,approvalDigest:preview.approvalDigest};
+        say("Retain for retry-correction: "+JSON.stringify(approval));
+        const receipt=await player.applyCorrection(approval);
+        menu=undefined;next=undefined;
+        say(receipt.status+"; revision "+receipt.revision+"; corrected "+receipt.before+" → "+receipt.after);
+      }else if(input.startsWith("retry-correction ")){
+        const approval=JSON.parse(input.slice(17)) as CorrectionApproval;
+        say("Retry exact previously reviewed correction: "+JSON.stringify(approval));
+        if(await io.read("Type CORRECT to explicitly authorize retry: ")!=="CORRECT"){say("Correction not authorized.");continue;}
+        const receipt=await player.applyCorrection(approval);
+        menu=undefined;next=undefined;
+        say(receipt.status+"; revision "+receipt.revision+"; corrected "+receipt.before+" → "+receipt.after);
       }else if(input.startsWith("recover ")){
         await reviewAndExecute(input.slice(8).trim());
       }else if(input.startsWith("propose ")){

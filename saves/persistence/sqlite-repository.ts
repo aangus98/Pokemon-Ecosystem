@@ -1,3 +1,5 @@
+import { prepareCorrection,CorrectionError } from "../../engine/corrections.js";
+import type { CorrectionApproval,CorrectionAuthority } from "../../engine/corrections.js";
 import { assertCanonContinuity } from "../../engine/canon.js";
 import { createHash } from "node:crypto";
 import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
@@ -237,6 +239,24 @@ export class SqliteCampaignRepository implements CampaignRepository {
   }
 
   async commit(request: CommitCheckpoint): Promise<CommitResult> {
+    return this.commitInternal(request);
+  }
+
+  /** Separate trusted player authorization boundary. No caller-supplied snapshot,
+   * audit history or arbitrary patch is accepted here. Rebuild from the exact
+   * reviewed checkpoint and verify its digest before entering the transaction. */
+  async commitCorrection(approval:CorrectionApproval,authority:CorrectionAuthority):Promise<CommitResult>{
+    validateTimelineRef(approval);
+    revision(approval.expectedRevision);
+    const {approvalDigest,...proposal}=approval;
+    const base=this.read(approval,approval.expectedRevision);
+    if(!base)return {status:"not_found"};
+    const prepared=prepareCorrection(base,proposal,authority);
+    if(prepared.preview.approvalDigest!==approvalDigest)throw new CorrectionError("approval_mismatch","Correction authorization does not match the preview.");
+    return this.commitInternal(prepared.commit,true);
+  }
+
+  private commitInternal(request: CommitCheckpoint, authorizedCorrection=false): CommitResult {
     validateTimelineRef(request);
     text(request.commandId, "command ID");
     revision(request.expectedRevision);
@@ -269,7 +289,7 @@ export class SqliteCampaignRepository implements CampaignRepository {
       const nextIndex = this.validateCheckpoint(next);
       assertIdentityContinuity(previousIndex, nextIndex);
       const oldWorld=JSON.parse(latest.snapshot.json) as WorldSnapshot,newWorld=JSON.parse(snapshot.json) as WorldSnapshot;
-      assertCanonContinuity(oldWorld.canonRegistry,newWorld.canonRegistry,oldWorld.entities,newWorld.entities,latest.snapshot.simulationTime,snapshot.simulationTime,request.commandId);
+      if(!authorizedCorrection)assertCanonContinuity(oldWorld.canonRegistry,newWorld.canonRegistry,oldWorld.entities,newWorld.entities,latest.snapshot.simulationTime,snapshot.simulationTime,request.commandId);
       for (const entry of request.history) {
         if (entry.simulationTime < latest.snapshot.simulationTime || entry.simulationTime > snapshot.simulationTime) {
           throw new Error("Ledger time is outside the committed simulation interval.");
