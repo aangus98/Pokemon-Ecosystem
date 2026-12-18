@@ -17,6 +17,8 @@ export interface ActivityOption {
   reschedulable?: boolean;
   continuing?: boolean;
   roles?: readonly string[];
+  /** A need this activity meets, such as rest or sustenance. */
+  satisfies?: string;
 }
 
 export const defaultNpcProfile: NpcProfile = { role: "unassigned", personality: neutralPersonality };
@@ -44,6 +46,7 @@ export function validateOptions(options: readonly ActivityOption[], dueAt: Simul
       (option.deadline !== undefined && (!Number.isSafeInteger(option.deadline) || option.deadline < dueAt)) ||
       (option.reschedulable !== undefined && typeof option.reschedulable !== "boolean") ||
       (option.continuing !== undefined && typeof option.continuing !== "boolean") ||
+      (option.satisfies !== undefined && !["rest", "sustenance", "safety", "belonging", "purpose"].includes(option.satisfies)) ||
       (option.roles !== undefined && (
         !Array.isArray(option.roles) || !option.roles.length ||
         option.roles.some((role: unknown) => typeof role !== "string" || !role.trim())
@@ -57,8 +60,11 @@ export function chooseActivity(
   options: readonly ActivityOption[],
   profile: NpcProfile,
   now: SimulationTime,
-  isOpen: (locationId: LocationId) => boolean
+  isOpen: (locationId: LocationId) => boolean,
+  /** How pressing a need is, 0–100. Only a need at 50 or more changes a choice. */
+  urgency: (need: string) => number = () => 0
 ): ActivityOption | undefined {
+  const pressing = (o: ActivityOption) => { const u = o.satisfies ? urgency(o.satisfies) : 0; return u >= 50 ? u : 0; };
   const noDeadline = Number.MAX_SAFE_INTEGER + 1;
   return options.filter(option =>
     (option.deadline === undefined || option.deadline >= now) &&
@@ -68,6 +74,7 @@ export function chooseActivity(
     priority[b.priority] - priority[a.priority] ||
     (a.deadline ?? noDeadline) - (b.deadline ?? noDeadline) ||
     Number(a.reschedulable !== false) - Number(b.reschedulable !== false) ||
+    pressing(b) - pressing(a) ||
     profile.personality[b.trait] - profile.personality[a.trait] ||
     Number(b.continuing === true) - Number(a.continuing === true)
   )[0];

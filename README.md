@@ -70,6 +70,10 @@ Write an import manifest that states the resume point, the atlas bindings for le
 
 The dry-run candidate carries a legacy chronicle: the records the player was party to, each citing its source passages. Once the import review is ready, `npm run legacy:activate -- …` re-verifies the whole evidence chain and creates a new private gateway campaign. It also retains every source document as campaign provenance. `npm run campaign:author -- …` adds routes and posted work the sources never described. Then serve the campaign with `gateway:start` and continue in a new conversation, with work, research and care. See [the connected continuation guide](docs/phase-II.5.6-connected-continuation.md).
 
+## NPC psychology (Phase II.6.1)
+
+Non-player characters have values, needs, goals, dated memories of what actually happened to them, and beliefs and emotions worked out from those memories. `world.psychology.consider(npc, request)` gives an in-character answer, with the reasons behind it. Conversations are remembered word for word but win no favor by themselves. Players see only an NPC's outward bearing. See [the NPC psychology guide](docs/phase-II.6.1-npc-psychology.md).
+
 ## Verify
 
 ```sh

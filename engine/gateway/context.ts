@@ -84,6 +84,9 @@ class PlayerProjection {
         if(entity.type===EntityType.HUMAN){
           this.know(entity.id,"A person you can currently approach.");
           facts.push({subjectId:entity.id,text:"A person is present.",provenance:"Current surroundings"});
+          // Only an outward bearing strong enough to notice; never its cause, memories or beliefs.
+          const bearing=this.world.optionalModule("psychology")?.demeanor(entity.id);
+          if(bearing)facts.push({subjectId:entity.id,text:`They seem ${BEARING[bearing]}.`,provenance:"Current surroundings; your impression"});
         }
         // Local businesses and places are visible as entities, not their accounts or operations.
         if(entity.type===EntityType.BUSINESS||entity.type===EntityType.LOCATION){
@@ -206,6 +209,8 @@ class PlayerProjection {
     return facts;
   }
 }
+
+const BEARING:Record<string,string>={joy:"cheerful",gratitude:"warm",pride:"pleased with themselves",anger:"angry",fear:"frightened",sadness:"downcast",shame:"embarrassed"};
 
 function chronicleProvenance(e:LegacyChronicleEntry):string{
   return `Legacy campaign record${e.certainty==="inferred"?" (reviewer-accepted inference)":""}; passages ${e.passageIds.join(", ")}`;
