@@ -1,0 +1,28 @@
+import type { PlayerIntent, ReasoningPlan } from "./contracts.js";
+
+/** Host policy, not model authority. These are ceilings for one request, not
+ * a provider call or token-cost estimate. Normal mechanics never need a model. */
+export function reasoningPlan(intent?:PlayerIntent):ReasoningPlan {
+  if(!intent||intent.kind==="dialogue"||intent.kind==="create_entity"){
+    return {policyVersion:1,mode:"creative",reason:"Scene, dialogue or local creative proposal; engine validates consequential changes.",maxModelCalls:1,maxFacts:48,maxContextBytes:16384};
+  }
+  if(intent.kind==="submit_research"){
+    return {policyVersion:1,mode:"interpretive",reason:"Interpret or explain evidence; the engine alone reviews reports and awards progression.",maxModelCalls:1,maxFacts:48,maxContextBytes:16384};
+  }
+  return {policyVersion:1,mode:"engine_only",reason:"Existing simulation rules determine routine actions and their outcomes.",maxModelCalls:0,maxFacts:24,maxContextBytes:8192};
+}
+export function intentFocus(intent?:PlayerIntent):{ids:string[];topics:string[]} {
+  if(!intent)return {ids:[],topics:[]};
+  switch(intent.kind){
+    case "dialogue":return {ids:[intent.npcId],topics:["dialogue"]};
+    case "travel":return {ids:[intent.destinationId],topics:["action"]};
+    case "care":return {ids:[intent.companionId],topics:["action"]};
+    case "survey":return {ids:intent.trackerId?[intent.trackerId]:[],topics:["survey","research"]};
+    case "submit_research":return {ids:[],topics:["survey","research"]};
+    case "create_entity":return {ids:[intent.locationId],topics:["creation"]};
+    case "accept_job":case "complete_job":return {ids:[],topics:["job"]};
+    case "resume_action":case "cancel_action":return {ids:[],topics:["action","decision"]};
+    case "acknowledge_event":return {ids:[],topics:["decision"]};
+    case "wait":return {ids:[],topics:["decision","action"]};
+  }
+}
