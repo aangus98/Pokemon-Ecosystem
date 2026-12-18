@@ -3,6 +3,8 @@ import { inspectSnapshot } from "../../saves/persistence/contracts.js";
 import type { WorldSnapshot } from "../../saves/worldstate.js";
 import { Expedition, EXPEDITION_DELIVERY_JOB_ID } from "../../scenarios/expedition.js";
 import type { ExpeditionSnapshot } from "../../scenarios/expedition.js";
+import { DIALOGUE_DURATION, dialogueTranscript } from "../../systems/dialogue.js";
+import { draftCreation } from "./creation.js";
 import { CARE_DURATION } from "../../systems/companions.js";
 import { SimulationCoordinator } from "../simulation.js";
 import type { SimulationActionResult } from "../simulation.js";
@@ -39,6 +41,9 @@ function snapshot(prepared:Prepared):WorldSnapshot{
   const extensions=Object.fromEntries(Object.entries(prepared.raw).filter(([key])=>!worldKeys.includes(key)));
   return {...extensions,...result};
 }
+function reservedCreationIds(expedition?:Expedition):string[]{
+  return expedition?[...Object.values(expedition.stops),expedition.shopId,expedition.reviewerId,expedition.rationId,expedition.companionId]:[];
+}
 function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailure{
   if(a.campaignId!==checkpoint.campaignId||a.timelineId!==checkpoint.timelineId)return reject("scope_mismatch","Action is outside this timeline.");
   if(a.expectedRevision!==checkpoint.revision)return reject("revision_conflict","Campaign state has changed.");
@@ -58,6 +63,12 @@ function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailu
 
   let engineRequest:ActionRequest|undefined;
   switch(i.kind){
+    case "dialogue":
+      engineRequest={kind:"dialogue",actorId:a.playerId,npcId:i.npcId,playerWords:i.playerWords,npcWords:i.npcWords,durationSeconds:DIALOGUE_DURATION};break;
+    case "create_entity":
+      if(!draftCreation(i,a,w,reservedCreationIds(expedition)))return infeasible();
+      if(w.events.getPending().some(e=>e.dueAt<=w.getTime()&&requiresPlayerDecision(e)))return infeasible();
+      break;
     case "travel":{
       const duration=p.locationId===null?undefined:w.routes.getDuration(p.locationId,i.destinationId);
       if(duration===undefined)return infeasible();
@@ -89,7 +100,7 @@ function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailu
   return {simulation,expedition,raw,engineRequest};
 }
 
-function historyDelta(before:WorldSnapshot,after:WorldSnapshot,a:AuthorizedIntent):HistoryDraft[]{
+function historyDelta(before:WorldSnapshot,after:WorldSnapshot,a:AuthorizedIntent,createdId?:string):HistoryDraft[]{
   const rows:HistoryDraft[]=[];
   const common={sourceId:source.sourceId,correlationId:a.commandId};
   const oldEvents=new Set(before.events.history.map(r=>r.event.id));
@@ -104,7 +115,15 @@ function historyDelta(before:WorldSnapshot,after:WorldSnapshot,a:AuthorizedInten
     if(oldActions.has(r.action.id))continue;
     const fields={...common,simulationTime:r.endedAt,actorId:r.action.request.actorId};
     rows.push({...fields,kind:"action",payloadJson:JSON.stringify(r)});
+    const transcript=dialogueTranscript(r);
+    if(transcript)rows.push({...fields,kind:"dialogue",topic:"dialogue",entityIds:[transcript.playerId,transcript.npcId],payloadJson:JSON.stringify(transcript)});
     if(r.roll)rows.push({...fields,kind:"roll",payloadJson:JSON.stringify(r.roll)});
+  }
+  if(createdId!==undefined){
+    for(const entity of after.entities){
+      if(entity.id!==createdId)continue;
+      rows.push({...common,kind:"state_change",topic:"creation",simulationTime:entity.createdAt,actorId:a.playerId,entityIds:[entity.id],payloadJson:JSON.stringify({type:"entity_created",entity})});
+    }
   }
   const oldWallet=before.economy?.wallets.find(w=>w.actorId===a.playerId);
   const newWallet=after.economy?.wallets.find(w=>w.actorId===a.playerId);
@@ -116,8 +135,12 @@ function historyDelta(before:WorldSnapshot,after:WorldSnapshot,a:AuthorizedInten
 function actionOutcome(result:SimulationActionResult,world:World,playerId:string,elapsedSeconds:number):PublicOutcome|GatewayFailure{
   if(result.status==="rejected")return infeasible();
   const notice=visibleNotice(world,playerId);
+  const transcript=result.status==="succeeded"?dialogueTranscript(result):undefined;
+  const dialogueFacts:VisibleFact[]=transcript?[{factId:transcript.actionId,topic:"dialogue",subjectId:transcript.npcId,
+    text:transcript.playerWords,provenance:"Your recorded words"},{factId:transcript.actionId,topic:"dialogue",subjectId:transcript.npcId,
+    text:transcript.npcWords,provenance:"Other participant's recorded words; claims unverified"}]:[];
   return {status:result.status,elapsedSeconds,facts:[{factId:result.action.id,topic:"action",
-    text:`Your ${result.action.request.kind} action: ${result.status}.`,provenance:"Simulation outcome"}],
+    text:`Your ${result.action.request.kind} action: ${result.status}.`,provenance:"Simulation outcome"},...dialogueFacts],
     ...(notice&&{pendingDecision:notice})};
 }
 
@@ -137,8 +160,17 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
       const start=w.getTime();
       let result:SimulationActionResult|undefined,facts:VisibleFact[]=[];
       let status:PublicOutcome["status"]="succeeded";
+      let createdId:string|undefined;
       if(engineRequest)result=simulation.submitAction(engineRequest);
       else switch(i.kind){
+        case "create_entity":{
+          const entity=draftCreation(i,a,w,reservedCreationIds(expedition));
+          if(!entity)return infeasible();
+          w.entities.register(entity);
+          createdId=entity.id;
+          facts=[{subjectId:entity.id,topic:"creation",text:`Created ${entity.type}: ${entity.name}.`,provenance:"Committed local canon addition"}];
+          break;
+        }
         case "survey":result=expedition!.campaign.surveyBlind();break;
         case "accept_job":{
           const job=expedition!.acceptDelivery();
@@ -166,7 +198,7 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
       const outcome=result?actionOutcome(result,w,a.playerId,elapsedSeconds):{status,elapsedSeconds,facts,...(visibleNotice(w,a.playerId)&&{pendingDecision:visibleNotice(w,a.playerId)!})};
       if("code" in outcome)return outcome;
       const after=snapshot(prepared);
-      return {status:"resolved",snapshot:inspectSnapshot(JSON.stringify(after)),history:historyDelta(raw,after,a),sources:[source],outcome};
+      return {status:"resolved",snapshot:inspectSnapshot(JSON.stringify(after)),history:historyDelta(raw,after,a,createdId),sources:[source],outcome};
     }catch{return infeasible();}
   }
 }

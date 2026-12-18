@@ -1,3 +1,4 @@
+import { dialogueTranscript } from "../../systems/dialogue.js";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { CampaignRepository, Checkpoint, HistoryDraft, LegacyImport } from "./contracts.js";
@@ -24,6 +25,7 @@ export function auditLegacyReferences(raw: WorldSnapshot): void {
   function action(a: PendingAction): void {
     requireId(a.request.actorId,"action actor");
     if (a.originId !== null) requireId(a.originId,"action origin");
+    if (a.request.kind==="dialogue") requireId(a.request.npcId,"dialogue participant");
     if (a.request.kind==="move") requireId(a.request.destinationId,"action destination");
     if (a.request.kind==="care") requireId(a.request.companionId,"action companion");
     if (a.request.kind==="survey") {
@@ -55,6 +57,8 @@ export function legacyHistory(raw: WorldSnapshot, sourceId: string): HistoryDraf
   for (const r of raw.actions?.history ?? []) {
     const common = {simulationTime:r.endedAt,actorId:r.action.request.actorId,sourceId,correlationId:r.action.id};
     rows.push({...common,kind:"action",payloadJson:JSON.stringify(r)});
+    const transcript=dialogueTranscript(r);
+    if(transcript)rows.push({...common,kind:"dialogue",topic:"dialogue",entityIds:[transcript.playerId,transcript.npcId],payloadJson:JSON.stringify(transcript)});
     if (r.roll) rows.push({...common,kind:"roll",payloadJson:JSON.stringify(r.roll)});
   }
   rows.push({kind:"state_change",simulationTime:raw.clock.currentTime,sourceId,correlationId:"legacy-import",payloadJson:JSON.stringify({type:"legacy-import",worldId:raw.metadata.worldId})});

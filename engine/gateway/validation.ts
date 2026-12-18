@@ -59,6 +59,13 @@ export function parsePlayerIntent(input:unknown):PlayerIntent {
     case "submit_research":
       exact(value,["kind","question","hypothesis"]);
       return {kind:"submit_research",question:text(value.question,4000),hypothesis:text(value.hypothesis,4000)};
+    case "dialogue":
+      exact(value,["kind","npcId","playerWords","npcWords"]);
+      return {kind:"dialogue",npcId:text(value.npcId),playerWords:text(value.playerWords,2000),npcWords:text(value.npcWords,2000)};
+    case "create_entity":
+      exact(value,["kind","entityType","name","locationId"]);
+      if(value.entityType!=="human"&&value.entityType!=="location"&&value.entityType!=="business")throw new Error("Invalid creation type.");
+      return {kind:"create_entity",entityType:value.entityType,name:text(value.name,120),locationId:text(value.locationId)};
     case "resume_action":
     case "cancel_action":
       exact(value,["kind","actionId"]);

@@ -31,7 +31,9 @@ test("player intentions encode requests only; all planned action adapter variant
     {kind:"accept_job",jobId:"parcel"},{kind:"complete_job",jobId:"parcel"},
     {kind:"submit_research",question:"What changes with tide?",hypothesis:"Feeding varies with tide."},
     {kind:"resume_action",actionId:"action-1"},{kind:"cancel_action",actionId:"action-1"},
-    {kind:"acknowledge_event",eventId:"event-1"}
+    {kind:"acknowledge_event",eventId:"event-1"},
+    {kind:"dialogue",npcId:"npc",playerWords:"Hello",npcWords:"Welcome"},
+    {kind:"create_entity",entityType:"human",name:"Resident",locationId:"town"}
   ];
   for(const intent of intents) assert.deepEqual(parsePlayerIntent(intent),intent);
   for(const invalid of [{kind:"wait",requestedSeconds:0},{kind:"wait",requestedSeconds:1.5},
@@ -50,6 +52,10 @@ test("AI cannot supply dice, elapsed time, consequences, extra authority or hidd
     {...proposal,intent:{...proposal.intent,actorId:"npc"}},
     {...proposal,intent:{kind:"complete_job",jobId:"parcel",payout:9999}},
     {...proposal,intent:{kind:"submit_research",question:"x",hypothesis:"y",grade:"accepted"}},
+    {...proposal,intent:{kind:"dialogue",npcId:"npc",playerWords:"Hi",npcWords:"Hello",trust:100}},
+    {...proposal,intent:{kind:"dialogue",npcId:"npc",playerWords:"Hi",npcWords:"Hello",durationSeconds:0}},
+    {...proposal,intent:{kind:"create_entity",entityType:"human",name:"Resident",locationId:"town",id:"existing"}},
+    {...proposal,intent:{kind:"create_entity",entityType:"business",name:"Workshop",locationId:"town",balance:100000}},
     {...proposal,playerApproved:true},
     {...execution,approval:context.approval},
     {...execution,snapshot:{wallet:9999}},

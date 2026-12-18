@@ -1,3 +1,4 @@
+import { dialogueTranscript } from "../../systems/dialogue.js";
 import { createHash } from "node:crypto";
 import type { CampaignRepository, Checkpoint, TimelineRef } from "../../saves/persistence/contracts.js";
 import type { WorldSnapshot } from "../../saves/worldstate.js";
@@ -45,6 +46,7 @@ class PlayerProjection {
     for(const r of world.actions.exportSnapshot().history){
       if(r.action.request.actorId!==playerId||!this.occurred(r.endedAt))continue;
       if(r.action.originId)this.know(r.action.originId,"Location of your recorded action.",r.endedAt);
+      if(r.action.request.kind==="dialogue"&&r.status==="succeeded")this.know(r.action.request.npcId,"Someone you spoke with.",r.endedAt);
       if(r.action.request.kind==="move"&&r.status==="succeeded")this.know(r.action.request.destinationId,"A location you visited.",r.endedAt);
     }
   }
@@ -61,6 +63,20 @@ class PlayerProjection {
     if(player.locationId){
       const location=this.world.entities.get(player.locationId);
       if(location)facts.push({subjectId:location.id,text:`Current location: ${location.name}.`,provenance:"Current player state"});
+    }
+    if(player.locationId!==null){
+      for(const entity of this.world.entities.getByLocation(player.locationId)){
+        if(entity.id===player.id||entity.status!==EntityStatus.ACTIVE||!this.occurred(entity.createdAt)||!this.occurred(entity.updatedAt))continue;
+        if(entity.type===EntityType.HUMAN){
+          this.know(entity.id,"A person you can currently approach.");
+          facts.push({subjectId:entity.id,text:"A person is present.",provenance:"Current surroundings"});
+        }
+        // Local businesses and places are visible as entities, not their accounts or operations.
+        if(entity.type===EntityType.BUSINESS||entity.type===EntityType.LOCATION){
+          this.know(entity.id,"A local place you can observe.");
+          facts.push({subjectId:entity.id,text:`Local ${entity.type}: ${entity.name}.`,provenance:"Current surroundings"});
+        }
+      }
     }
     const wallet=this.world.economy.getWallet(this.playerId);
     facts.push({text:`Balance: ${wallet.balance} coins.`,provenance:"Your wallet"});
@@ -107,11 +123,12 @@ class PlayerProjection {
   }
 
   entity(id:string):VisibleFact[] {
+    const currentFacts=this.localFacts();
     const known=this.known.get(id);
     if(!known)return [];
     // Only inspect self/current location/possessions/present companions, not remote
     // truth. A previously known name/role may have changed without an observation.
-    const current=this.localFacts().filter(f=>f.subjectId===id);
+    const current=currentFacts.filter(f=>f.subjectId===id);
     return current.length?current:[known];
   }
 
@@ -128,6 +145,11 @@ class PlayerProjection {
     for(const r of this.world.actions.exportSnapshot().history){
       if(r.action.request.actorId!==this.playerId||!this.occurred(r.endedAt))continue;
       facts.push({factId:r.action.id,topic:"action",text:`Your ${r.action.request.kind} action: ${r.status}; elapsed ${r.elapsedSeconds} seconds.`,learnedAt:r.endedAt,provenance:"Your action record"});
+      const transcript=dialogueTranscript(r);
+      if(transcript){
+        facts.push({factId:transcript.actionId,topic:"dialogue",subjectId:transcript.npcId,learnedAt:transcript.spokenAt,text:transcript.playerWords,provenance:"Your recorded words"});
+        facts.push({factId:transcript.actionId,topic:"dialogue",subjectId:transcript.npcId,learnedAt:transcript.spokenAt,text:transcript.npcWords,provenance:"Other participant's recorded words; claims unverified"});
+      }
       // Raw check, roll, reason and interruption event payload may reveal hidden facts.
     }
     for(const note of this.world.actions.getSurveyNotes(this.playerId)){

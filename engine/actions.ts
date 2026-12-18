@@ -29,6 +29,7 @@ interface ActionOptions {
 // feasibility beyond entity state, and any consequential check and stakes.
 export type ActionRequest =
   | (ActionOptions & { kind: "wait" })
+  | (ActionOptions & { kind: "dialogue"; npcId: EntityId; playerWords: string; npcWords: string })
   | (ActionOptions & { kind: "survey"; trackerId?: EntityId; station?: "blind"; supervisorId?: EntityId })
   | (ActionOptions & { kind: "care"; task: CareTask; companionId: EntityId })
   | (ActionOptions & { kind: "move"; destinationId: LocationId; viaRoute?: true; check?: ActionCheck });
