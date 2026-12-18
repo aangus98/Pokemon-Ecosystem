@@ -55,6 +55,10 @@ function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailu
   const w=simulation.world,p=w.getPlayer();
   if(!p||p.id!==a.playerId||p.type!==EntityType.HUMAN||p.status!==EntityStatus.ACTIVE)return reject("player_unavailable","The player is unavailable.");
   const pending=w.actions.getPending(),i=a.intent;
+  if((i.kind==="survey"&&(!w.isModuleEnabled("wildlife")||(i.trackerId!==undefined&&!w.isModuleEnabled("companions"))))||
+     (i.kind==="care"&&!w.isModuleEnabled("companions"))||
+     ((i.kind==="accept_job"||i.kind==="complete_job")&&!w.isModuleEnabled("jobs"))||
+     (i.kind==="submit_research"&&!w.isModuleEnabled("research")))return unsupported();
   if(i.kind==="resume_action"||i.kind==="cancel_action"){
     if(!pending||pending.id!==i.actionId||pending.request.actorId!==a.playerId)return infeasible();
   }else if(i.kind==="acknowledge_event"){

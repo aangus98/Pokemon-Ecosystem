@@ -46,6 +46,8 @@ export class Expedition {
 
   private constructor(readonly simulation: SimulationCoordinator, campaign?: FieldCampaignSnapshot) {
     const world = this.world;
+    for(const module of ["human","relationships","ecology","wildlife","economy","companions","jobs","research"])
+      if(!world.isModuleEnabled(module))throw new Error("Saltmarsh Expedition requires module: "+module+".");
     const player = world.getPlayer();
     if (world.getMetadata().name !== WORLD_NAME || !player) throw new Error("This save is not a Saltmarsh Expedition.");
     this.playerId = player.id;

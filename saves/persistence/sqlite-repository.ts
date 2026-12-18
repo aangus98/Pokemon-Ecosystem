@@ -1,3 +1,4 @@
+import { assertModuleContinuity } from "../../engine/modules.js";
 import { prepareCorrection,CorrectionError } from "../../engine/corrections.js";
 import type { CorrectionApproval,CorrectionAuthority } from "../../engine/corrections.js";
 import { assertCanonContinuity } from "../../engine/canon.js";
@@ -289,6 +290,7 @@ export class SqliteCampaignRepository implements CampaignRepository {
       const nextIndex = this.validateCheckpoint(next);
       assertIdentityContinuity(previousIndex, nextIndex);
       const oldWorld=JSON.parse(latest.snapshot.json) as WorldSnapshot,newWorld=JSON.parse(snapshot.json) as WorldSnapshot;
+      assertModuleContinuity(oldWorld.configuration?.modules,newWorld.configuration?.modules);
       if(!authorizedCorrection)assertCanonContinuity(oldWorld.canonRegistry,newWorld.canonRegistry,oldWorld.entities,newWorld.entities,latest.snapshot.simulationTime,snapshot.simulationTime,request.commandId);
       for (const entry of request.history) {
         if (entry.simulationTime < latest.snapshot.simulationTime || entry.simulationTime > snapshot.simulationTime) {

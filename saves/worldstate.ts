@@ -29,6 +29,8 @@ import type { EventSnapshot } from "../engine/events.js";
 
 import { extendCanon,validateCanon } from "../engine/canon.js";
 import type { CanonSnapshot } from "../engine/canon.js";
+import { createModuleManifest,resolveModules } from "../engine/modules.js";
+import type { ModuleManifest,ModulePlan,OptionalModuleId } from "../engine/modules.js";
 import { EntityRegistry } from "../engine/entities.js";
 import { RouteNetwork } from "../engine/routes.js";
 import type { TravelRoute } from "../engine/routes.js";
@@ -64,6 +66,7 @@ export interface WorldConfiguration {
     | "original";
 
   availableRegions: "all" | string[];
+  modules?: ModuleManifest;
 }
 
 // ==========================================
@@ -141,6 +144,16 @@ export const DEFAULT_CONFIGURATION:
 // World State Manager
 // ==========================================
 
+interface ModuleInstances {
+  human:HumanRoutines;
+  relationships:RelationshipSystem;
+  ecology:EcologySystem;
+  wildlife:WildlifeSystem;
+  economy:EconomySystem;
+  companions:CompanionSystem;
+  jobs:JobSystem;
+  research:ResearchSystem;
+}
 export class WorldState {
 
   private metadata: WorldMetadata;
@@ -158,15 +171,27 @@ export class WorldState {
   public readonly random: RandomEngine;
   public readonly events: EventEngine;
   public readonly actions: ActionEngine;
-  public readonly humanRoutines: HumanRoutines;
   public readonly knowledge: KnowledgeSystem;
-  public readonly relationships: RelationshipSystem;
-  public readonly ecology: EcologySystem;
-  public readonly economy: EconomySystem;
-  public readonly companions: CompanionSystem;
-  public readonly research: ResearchSystem;
-  public readonly jobs: JobSystem;
-  public readonly wildlife: WildlifeSystem;
+  readonly #modulePlan:ModulePlan;
+  readonly #instances:Partial<ModuleInstances>={};
+  getModuleManifest():ModuleManifest{return this.#modulePlan.manifest();}
+  isModuleEnabled(id:string):boolean{return this.#modulePlan.enabled(id);}
+  assertEventModule(type:string):void{this.#modulePlan.assertEvent(type);}
+  optionalModule<K extends OptionalModuleId>(id:K):ModuleInstances[K]|undefined{return this.#instances[id];}
+  private requireModule<K extends OptionalModuleId>(id:K):ModuleInstances[K]{
+    this.#modulePlan.require(id);
+    const instance=this.optionalModule(id);
+    if(!instance)throw new Error("Module has not been initialized: "+id+".");
+    return instance;
+  }
+  get humanRoutines():HumanRoutines{return this.requireModule("human");}
+  get relationships():RelationshipSystem{return this.requireModule("relationships");}
+  get ecology():EcologySystem{return this.requireModule("ecology");}
+  get wildlife():WildlifeSystem{return this.requireModule("wildlife");}
+  get economy():EconomySystem{return this.requireModule("economy");}
+  get companions():CompanionSystem{return this.requireModule("companions");}
+  get jobs():JobSystem{return this.requireModule("jobs");}
+  get research():ResearchSystem{return this.requireModule("research");}
 
   constructor(options: CreateWorldOptions) {
 
@@ -196,6 +221,9 @@ export class WorldState {
       ...options.configuration
     });
 
+    this.#modulePlan=resolveModules(this.configuration.modules===undefined?createModuleManifest():this.configuration.modules);
+    this.configuration.modules=this.#modulePlan.manifest();
+
     this.clock = {
       startDate: startDate.toISOString(),
       currentTime: 0
@@ -207,16 +235,38 @@ export class WorldState {
       : new RandomEngine(options.seed);
     this.events = new EventEngine(this, options.eventSnapshot);
     this.routes = new RouteNetwork(this);
-    this.humanRoutines = new HumanRoutines(this);
     this.knowledge = new KnowledgeSystem(this);
-    this.relationships = new RelationshipSystem(this, options.relationshipSnapshot);
-    this.ecology = new EcologySystem(this);
-    this.wildlife = new WildlifeSystem(this);
-    this.economy = new EconomySystem(this);
-    this.companions = new CompanionSystem(this);
-    this.actions = new ActionEngine(this, options.actionSnapshot);
-    this.jobs = new JobSystem(this);
-    this.research = new ResearchSystem(this);
+    // Core action infrastructure has optional hooks, installed below in
+    // dependency order. Existing typed system accessors remain fail-closed.
+    const factories:{[K in OptionalModuleId]:()=>ModuleInstances[K]}={
+      human:()=>new HumanRoutines(this),
+      relationships:()=>new RelationshipSystem(this,options.relationshipSnapshot),
+      ecology:()=>new EcologySystem(this),
+      wildlife:()=>new WildlifeSystem(this),
+      economy:()=>new EconomySystem(this),
+      companions:()=>new CompanionSystem(this),
+      jobs:()=>new JobSystem(this),
+      research:()=>new ResearchSystem(this)
+    };
+    if(options.relationshipSnapshot!==undefined)this.#modulePlan.require("relationships");
+    const install=<K extends OptionalModuleId>(id:K)=>{this.#instances[id]=factories[id]();};
+    // All optional constructor hooks register handlers only; actions are
+    // created first, since jobs/economy/research use this core service.
+    this.actions=new ActionEngine(this,options.actionSnapshot);
+    for(const id of this.#modulePlan.order())if(Object.hasOwn(factories,id))install(id as OptionalModuleId);
+    this.assertActionModules(options.actionSnapshot);
+
+  }
+
+  private assertActionModules(snapshot?:ActionSnapshot):void{
+    if(!snapshot)return;
+    for(const action of [...snapshot.history.map(r=>r.action),...(snapshot.pending?[snapshot.pending]:[])]){
+      if(action.request.kind==="care")this.#modulePlan.require("companions");
+      if(action.request.kind==="survey"){
+        this.#modulePlan.require("wildlife");
+        if(action.request.trackerId)this.#modulePlan.require("companions");
+      }
+    }
   }
 
   // ========================================
@@ -317,10 +367,10 @@ export class WorldState {
     const entities = this.entities.export();
     if(this.canonRegistry!==undefined)this.canonRegistry=extendCanon(this.canonRegistry,entities,this.getTime());
     const routes = this.routes.exportSnapshot();
-    const economy = this.economy.exportSnapshot();
-    const deliveries = this.jobs.exportSnapshot();
-    const companions = this.companions.exportSnapshot();
-    const researchReports = this.research.exportSnapshot();
+    const economy = this.optionalModule("economy")?.exportSnapshot();
+    const deliveries = this.optionalModule("jobs")?.exportSnapshot();
+    const companions = this.optionalModule("companions")?.exportSnapshot();
+    const researchReports = this.optionalModule("research")?.exportSnapshot();
 
     return {
       metadata: structuredClone(this.metadata),
@@ -335,15 +385,15 @@ export class WorldState {
       entities,
       ...(this.canonRegistry!==undefined&&{canonRegistry:structuredClone(this.canonRegistry)}),
       ...(routes.length > 0 ? { routes } : {}),
-      ...(economy.wallets.length || economy.shops.length ? { economy } : {}),
-      ...(deliveries.length > 0 ? { deliveries } : {}),
-      ...(companions.length > 0 ? { companions } : {}),
-      ...(researchReports.length > 0 ? { researchReports } : {}),
+      ...(economy&&(economy.wallets.length || economy.shops.length) ? { economy } : {}),
+      ...(deliveries&&deliveries.length > 0 ? { deliveries } : {}),
+      ...(companions&&companions.length > 0 ? { companions } : {}),
+      ...(researchReports&&researchReports.length > 0 ? { researchReports } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
       actions: this.actions.exportSnapshot(),
-      relationships: this.relationships.exportSnapshot()
+      ...(this.isModuleEnabled("relationships")&&{relationships:this.relationships.exportSnapshot()})
     };
   }
 
@@ -373,7 +423,7 @@ export class WorldState {
 
       startDate: snapshot.clock.startDate,
 
-      configuration: snapshot.configuration,
+      configuration: {...snapshot.configuration,modules:resolveModules(snapshot.configuration?.modules).manifest()},
 
       randomSnapshot: snapshot.random,
       eventSnapshot: snapshot.events,
@@ -384,6 +434,9 @@ export class WorldState {
     world.metadata = structuredClone(
       snapshot.metadata
     );
+    // The effective historical plan is pinned above; retain the exact legacy
+    // schema representation instead of upgrading it during an ordinary load.
+    if(snapshot.configuration?.modules===undefined)delete world.configuration.modules;
 
     world.setTime(snapshot.clock.currentTime);
 

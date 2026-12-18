@@ -79,6 +79,7 @@ export interface ActionSnapshot {
 }
 
 interface ActionContext {
+  isModuleEnabled?(id:string):boolean;
   entities: EntityRegistry;
   events: EventEngine;
   random: RandomEngine;
@@ -213,7 +214,7 @@ export class ActionEngine {
       }
 
       this.context.entities.move(request.actorId, request.destinationId, this.context.getTime());
-      this.context.companions.followMovement(request.actorId, action.originId, request.destinationId);
+      if(this.context.isModuleEnabled?.("companions")!==false)this.context.companions.followMovement(request.actorId, action.originId, request.destinationId);
       return this.finish(action, "succeeded", check?.stakes.success ?? null, roll);
     } finally {
       this.advancing = false;
