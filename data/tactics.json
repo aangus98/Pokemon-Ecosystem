@@ -1,0 +1,22 @@
+{
+  "note": "Original game design for tactical encounters (category: original; source: living-world-design-register). Not canon facts. Terrain costs, ability ranges, power and accuracy are tuning values for the simulation. Elemental type interactions are never stored here; they resolve only from verified official claims in the canon source register.",
+  "sourceIds": ["living-world-design-register"],
+  "terrain": {
+    "open":     { "cost": { "walk": 1, "swim": 3, "burrow": 2, "climb": 1, "fly": 1 }, "cover": 0,   "water": false, "blocksSight": false },
+    "shallows": { "cost": { "walk": 2, "swim": 1, "burrow": 3, "climb": 2, "fly": 1 }, "cover": 0,   "water": true,  "blocksSight": false },
+    "water":    { "cost": { "swim": 1, "fly": 1 },                                     "cover": 10,  "water": true,  "blocksSight": false },
+    "mud":      { "cost": { "walk": 2, "swim": 2, "burrow": 1, "climb": 3, "fly": 1 }, "cover": 0,   "water": false, "blocksSight": false },
+    "reeds":    { "cost": { "walk": 2, "swim": 2, "burrow": 2, "climb": 2, "fly": 1 }, "cover": 30,  "water": false, "blocksSight": false },
+    "rock":     { "cost": { "climb": 2 },                                              "cover": 100, "water": false, "blocksSight": true }
+  },
+  "movementPerRound": 3,
+  "retreatHealth": 40,
+  "abilities": {
+    "strike":       { "use": "attack", "range": 1, "power": 10, "accuracy": 70, "description": "Any body can bite, butt or shove at close quarters." },
+    "plunge-dive":  { "use": "attack", "range": 2, "power": 18, "accuracy": 60, "description": "A diving strike from the air." },
+    "pincer-grip":  { "use": "attack", "range": 1, "power": 24, "accuracy": 75, "description": "Clamps hard on whatever it reaches." },
+    "water-jet":    { "use": "attack", "range": 4, "power": 20, "accuracy": 70, "needsWater": true, "description": "A jet of water forced through the body, only when it can draw water." },
+    "froth-shield": { "use": "screen", "cover": 30, "description": "A screen of froth that hides it until its next turn." },
+    "mud-burrow":   { "use": "screen", "cover": 100, "needsTerrain": "mud", "description": "Digs into mud and is out of reach until its next turn." }
+  }
+}
