@@ -123,6 +123,9 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 ## Careers and employment (Phase II.8.2)
 `systems/careers.ts` adds employers, positions with credential and skill requirements, screened applications, offers the applicant may accept or decline, and contracts. Wages are paid weekly from the employer's own funds, pro rata below 80% of the hours, and unpaid wages become arrears. Promotion needs the next role's requirements and eight good weeks. Workers may resign with notice, and a dismissal needs a reason. Hours are capped at 60 contracted a week and 12 worked a day. See [docs/phase-II.8.2-careers-employment.md](docs/phase-II.8.2-careers-employment.md).
 
+## Scientific methods (Phase II.8.3)
+`systems/science.ts` adds study plans with competing hypotheses, a margin of meaningful difference, and a sampling method. Raw data are kept unedited, with corrections recorded alongside. Controlled studies use random assignment, and field counts depend on the observer's skill. The analysis reports a 95% interval and flags confounds, and its evidence grade rewards good design rather than record counts. Revisions are versioned and post-hoc changes are disclosed. A concluded study is closed, so an inconclusive result stays inconclusive. See [docs/phase-II.8.3-scientific-methods.md](docs/phase-II.8.3-scientific-methods.md).
+
 ## Verify
 
 ```sh
