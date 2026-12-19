@@ -102,6 +102,9 @@ Each species has a profile covering anatomy, locomotion, metabolism, senses, env
 
 Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energy and growth all follow its species' biology, its activity, its habitat and the care it gets. Sustained stress brings illness and accidents bring injury, and both heal faster with rest and treatment. A tired, hurt, unwell or drained Pokémon refuses exertion and commands. See [the individual physiology guide](docs/phase-II.7.2-individual-physiology.md).
 
+## Evolution (Phase II.7.3)
+`systems/evolution.ts`: evolution as a documented biological process. Each process checks maturity, growth, experience, health, nutrition and surroundings, then needs a sustained or stimulus trigger. The transformation takes time, pauses if conditions lapse, and records the evidence for every condition. Bundled processes never state an outcome: it resolves only from verified official claims. See [docs/phase-II.7.3-evolution.md](docs/phase-II.7.3-evolution.md).
+
 ## Verify
 
 ```sh

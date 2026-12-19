@@ -1,0 +1,46 @@
+{
+  "note": "Original game design for how a Pokémon's development is modelled as a biological process (category: original; source: living-world-design-register). Not canon facts. Each process sets the conditions a body must meet; it never states what a species becomes. The outcome resolves only from a verified, uncontested official claim (predicate development.evolves-into) in the canon source register, and is otherwise unresolved, so the process can become ready but cannot complete.",
+  "sourceIds": ["living-world-design-register"],
+  "processes": [
+    {
+      "id": "wingull-development",
+      "speciesId": "wingull",
+      "kind": "maturation",
+      "into": null,
+      "description": "A seasoned, fully grown adult in good condition develops over several days of rest in coastal air.",
+      "requires": { "maturity": 1, "grown": 0.95, "experience": 900, "health": 70, "nutrition": 50, "environment": { "salinity": ["brackish", "marine"] } },
+      "trigger": { "kind": "sustained", "hours": 72 },
+      "durationHours": 72
+    },
+    {
+      "id": "wooper-development",
+      "speciesId": "wooper",
+      "kind": "maturation",
+      "into": null,
+      "description": "A grown, experienced adult kept wet in fresh or brackish water at mild temperatures develops over two days.",
+      "requires": { "maturity": 1, "grown": 0.9, "experience": 600, "health": 70, "nutrition": 50, "environment": { "inWater": true, "salinity": ["fresh", "brackish"], "temperatureC": [8, 24] } },
+      "trigger": { "kind": "sustained", "hours": 72 },
+      "durationHours": 48
+    },
+    {
+      "id": "krabby-development",
+      "speciesId": "krabby",
+      "kind": "maturation",
+      "into": null,
+      "description": "A large, experienced adult in salt water develops through a long, sheltered moult.",
+      "requires": { "maturity": 1, "grown": 0.95, "experience": 800, "health": 75, "nutrition": 60, "environment": { "inWater": true, "salinity": ["brackish", "marine"], "temperatureC": [10, 26] } },
+      "trigger": { "kind": "sustained", "hours": 96 },
+      "durationHours": 96
+    },
+    {
+      "id": "poliwag-development",
+      "speciesId": "poliwag",
+      "kind": "metamorphosis",
+      "into": null,
+      "description": "A well-fed juvenile immersed in fresh water in the warmer seasons changes its body over two days.",
+      "requires": { "maturity": 0.8, "grown": 0.8, "experience": 400, "health": 70, "nutrition": 60, "environment": { "inWater": true, "salinity": ["fresh"], "temperatureC": [12, 24], "seasons": ["spring", "summer"] } },
+      "trigger": { "kind": "sustained", "hours": 48 },
+      "durationHours": 48
+    }
+  ]
+}
