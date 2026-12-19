@@ -193,6 +193,12 @@ export class BiologySystem {
     return { status: "official", types: official[0]!.value.split(",").map(s => s.trim()).filter(Boolean), sourceIds: [...new Set(official.flatMap(c => c.sourceIds))] };
   }
 
+  /** An ability as any known species' body defines it. */
+  findAbility(abilityId: string): BiologicalProfile["abilities"][number] | undefined {
+    for (const p of this.profiles.values()) { const a = p.abilities.find(x => x.id === abilityId); if (a) return structuredClone(a); }
+    return undefined;
+  }
+
   /** How well it can move in a way: 0 if its body cannot. */
   movement(speciesId: string, mode: Movement): number {
     return this.require(speciesId).locomotion[mode] ?? 0;

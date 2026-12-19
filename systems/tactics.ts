@@ -154,6 +154,13 @@ export class TacticsSystem {
     return structuredClone(out);
   }
 
+  /** End it now, as a referee or the parties may; nobody wins by it. */
+  stop(encounterId: string): Encounter {
+    const e = this.require(encounterId);
+    if (e.status === "active") this.encounters.set(encounterId, { ...e, status: "ended", winner: null });
+    return this.encounter(encounterId)!;
+  }
+
   /** Run rounds until it ends, everyone acting for themselves. */
   resolve(encounterId: string): Encounter {
     while (this.require(encounterId).status === "active") this.round(encounterId);
