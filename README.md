@@ -120,6 +120,9 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 ## Education and credentials (Phase II.8.1)
 `systems/education.ts` covers skills built from practice, study and mentoring (both theory and practice are needed, returns diminish, and learning is limited to 16 hours a day), competency checks by qualified assessors, and qualifications awarded only when every requirement is met, with the evidence attached. Credentials can be verified and revoked. Authored expertise is recorded as background. See [docs/phase-II.8.1-education-credentials.md](docs/phase-II.8.1-education-credentials.md).
 
+## Careers and employment (Phase II.8.2)
+`systems/careers.ts` adds employers, positions with credential and skill requirements, screened applications, offers the applicant may accept or decline, and contracts. Wages are paid weekly from the employer's own funds, pro rata below 80% of the hours, and unpaid wages become arrears. Promotion needs the next role's requirements and eight good weeks. Workers may resign with notice, and a dismissal needs a reason. Hours are capped at 60 contracted a week and 12 worked a day. See [docs/phase-II.8.2-careers-employment.md](docs/phase-II.8.2-careers-employment.md).
+
 ## Verify
 
 ```sh
