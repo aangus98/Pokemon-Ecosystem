@@ -115,11 +115,32 @@ export class PhysiologySystem {
       const d = this.world.getCurrentDate(), into = d.getUTCMinutes() * TIME.MINUTE + d.getUTCSeconds();
       this.world.events.schedule({ type: TICK, kind: "recurring", dueAt: now + TIME.HOUR - into, repeatEvery: TIME.HOUR, entityIds: [] });
     }
+    this.world.optionalModule("evolution")?.watch();
     return this.state(pokemonId);
   }
 
   hasBody(pokemonId: EntityId): boolean {
     return this.bodies.has(pokemonId);
+  }
+
+  pokemonIds(): EntityId[] {
+    return [...this.bodies.keys()];
+  }
+
+  /** What its surroundings provide now: set surroundings, else its habitat, else comfortable care. */
+  surroundingsOf(pokemonId: EntityId): Surroundings {
+    return structuredClone(this.surroundings(this.integrate(this.require(pokemonId), this.world.getTime())));
+  }
+
+  /** It becomes another species (II.7.3). It keeps its genes, age, condition and history; its size scales to the new body at the same share of adult size. */
+  metamorphose(pokemonId: EntityId, intoSpeciesId: string): State {
+    const biology = this.biology();
+    if (!biology.getProfile(intoSpeciesId)) throw new Error("No biological profile for that species.");
+    this.commit(pokemonId, b => {
+      const share = Math.min(1, b.massKg / biology.bodySize(b.speciesId, b.genes).massKg);
+      return { ...b, speciesId: intoSpeciesId, massKg: round(biology.bodySize(intoSpeciesId, b.genes).massKg * share), streaks: {}, hoursDry: 0 };
+    });
+    return this.state(pokemonId);
   }
 
   /** The body now. Looking changes nothing. */
@@ -189,6 +210,7 @@ export class PhysiologySystem {
     const s = this.state(pokemonId), biology = this.biology(), reasons: string[] = [];
     const ability = e.abilityId ? biology.getProfile(s.speciesId)!.abilities.find(a => a.id === e.abilityId) : undefined;
     if (e.abilityId && !ability) reasons.push("Its body cannot do that.");
+    if (this.world.optionalModule("evolution")?.isTransforming(pokemonId)) reasons.push("Transforming.");
     if (s.health < 30) reasons.push("Too unwell.");
     if (s.fatigue >= 80) reasons.push("Too tired.");
     if (s.conditions.some(c => c.kind === "injury" && c.severity >= 50)) reasons.push("Too badly hurt.");
@@ -206,6 +228,7 @@ export class PhysiologySystem {
       }
       return { ...b, fatigue, elementalEnergy: clamp(b.elementalEnergy - elementalCost), conditions };
     });
+    this.world.optionalModule("evolution")?.recordExperience(pokemonId, e.intensity * e.durationMinutes, "exertion");
     const after = this.state(pokemonId);
     return { status: "done", fatigue: after.fatigue, elementalEnergy: after.elementalEnergy, strained };
   }

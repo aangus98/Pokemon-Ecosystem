@@ -173,6 +173,14 @@ export class CognitionSystem {
   }
 
   /** How the Pokémon feels about an individual, from impressions it still remembers. */
+  /** Its species changed (II.7.3 evolution): it keeps its traits and everything it has learned, and thinks with the new species' capacities. */
+  reassignSpecies(pokemonId: EntityId, speciesId: string): PokemonMind {
+    const mind = this.require(pokemonId);
+    if (!this.species.has(speciesId)) throw new Error("No cognition for that species.");
+    this.minds.set(pokemonId, { ...mind, speciesId });
+    return structuredClone(this.minds.get(pokemonId)!);
+  }
+
   regard(pokemonId: EntityId, otherId: EntityId): { trust: number; familiarity: number; bond: boolean } {
     const mind = this.require(pokemonId), s = this.species.get(mind.speciesId)!, now = this.world.getTime();
     const span = this.span(s);
