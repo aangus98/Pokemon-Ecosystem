@@ -37,9 +37,11 @@ export const BUILTIN_MODULES:readonly ModuleDefinition[]=Object.freeze([
   {id:"evolution",version:1,required:false,dependencies:[dependency("physiology")],eventPrefixes:["evolution."]},
   {id:"populations",version:1,required:false,dependencies:[dependency("biology"),dependency("ecology")],eventPrefixes:["populations."]},
   {id:"welfare",version:1,required:false,dependencies:[dependency("physiology")],eventPrefixes:["welfare."]},
-  {id:"tactics",version:1,required:false,dependencies:[dependency("physiology")],eventPrefixes:["tactics."]}
+  {id:"tactics",version:1,required:false,dependencies:[dependency("physiology")],eventPrefixes:["tactics."]},
+  {id:"medicine",version:1,required:false,dependencies:[dependency("physiology")],eventPrefixes:["medicine."]},
+  {id:"competition",version:1,required:false,dependencies:[dependency("tactics"),dependency("medicine"),dependency("welfare")],eventPrefixes:["competition."]}
 ]);
-export type OptionalModuleId="human"|"relationships"|"ecology"|"wildlife"|"economy"|"companions"|"jobs"|"research"|"psychology"|"tiers"|"agency"|"social"|"cognition"|"continuity"|"biology"|"physiology"|"evolution"|"populations"|"welfare"|"tactics";
+export type OptionalModuleId="human"|"relationships"|"ecology"|"wildlife"|"economy"|"companions"|"jobs"|"research"|"psychology"|"tiers"|"agency"|"social"|"cognition"|"continuity"|"biology"|"physiology"|"evolution"|"populations"|"welfare"|"tactics"|"medicine"|"competition";
 export class ModuleConfigurationError extends Error{}
 
 /** Resolves required modules, exact dependency versions and topological order.

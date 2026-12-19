@@ -114,6 +114,9 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 ## Tactical combat (Phase II.7.6)
 `systems/tactics.ts` runs grid encounters with terrain, movement scaled by locomotion, cover and line of sight, range, and proficiency that grows with use. Every ability a body has can be used, with no move cap. Injury weakens attackers and drives retreat. Type interactions apply only from verified claims. Companions enter and act through welfare requests and can refuse; wild Pokémon choose whether to engage. See [docs/phase-II.7.6-tactical-combat.md](docs/phase-II.7.6-tactical-combat.md).
 
+## Medicine and competition (Phase II.7.7)
+`systems/medicine.ts`: clinics, consent (from the custodian, or as an emergency), examinations with fitness certification, treatment, fluids, nutrition support, staged rehabilitation through to clearance, and private records. `systems/competition.ts`: competitions with safety-checked rules, entry that needs clearance, freshness and the Pokémon's own agreement, refereed bouts that stop before harm, and skills contests for noncombat abilities. This completes Phase II.7; `tests/phase-ii7-exit.test.ts` checks the exit gate. See [docs/phase-II.7.7-medicine-competition.md](docs/phase-II.7.7-medicine-competition.md).
+
 ## Verify
 
 ```sh
