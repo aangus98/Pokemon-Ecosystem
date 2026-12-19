@@ -1,0 +1,14 @@
+{
+  "note": "Original game design for how wild populations change over time (category: original; source: living-world-design-register). Not canon facts. Densities, storm chances and mortality factors are tuning values for the simulation.",
+  "sourceIds": ["living-world-design-register"],
+  "climate": {
+    "stormChance": { "winter": 0.12, "spring": 0.08, "summer": 0.06, "autumn": 0.1 },
+    "temperatureSpreadC": 4
+  },
+  "species": [
+    { "speciesId": "wingull", "adultsPerHa": 2, "youngMortalityFactor": 3, "stormYoungMortality": 0.03 },
+    { "speciesId": "wooper", "adultsPerHa": 6, "youngMortalityFactor": 4, "stormYoungMortality": 0.02 },
+    { "speciesId": "krabby", "adultsPerHa": 8, "youngMortalityFactor": 4, "stormYoungMortality": 0.02 },
+    { "speciesId": "poliwag", "adultsPerHa": 10, "youngMortalityFactor": 5, "stormYoungMortality": 0.03 }
+  ]
+}

@@ -105,6 +105,9 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 ## Evolution (Phase II.7.3)
 `systems/evolution.ts`: evolution as a documented biological process. Each process checks maturity, growth, experience, health, nutrition and surroundings, then needs a sustained or stimulus trigger. The transformation takes time, pauses if conditions lapse, and records the evidence for every condition. Bundled processes never state an outcome: it resolves only from verified official claims. See [docs/phase-II.7.3-evolution.md](docs/phase-II.7.3-evolution.md).
 
+## Ecological dynamics (Phase II.7.4)
+`systems/populations.ts`: wild populations change day by day on their own. The model covers seeded weather, seasonal food and capacity, breeding seasons, deaths by age, storms, weather and starvation, maturation, disturbance, and migration along linked sites. Wooper move from the estuary to the pond each autumn, driven only by seasonal food. See [docs/phase-II.7.4-ecological-dynamics.md](docs/phase-II.7.4-ecological-dynamics.md).
+
 ## Verify
 
 ```sh
