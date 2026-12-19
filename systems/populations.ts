@@ -52,7 +52,10 @@ export interface Weather { readonly date: string; readonly season: Season; reado
 export interface Movement { readonly at: SimulationTime; readonly speciesId: string; readonly from: EntityId; readonly to: EntityId; readonly animals: number; readonly reason: "disturbance" | "season" | "food" }
 export interface CensusEntry { readonly siteId: EntityId; readonly speciesId: string; readonly adults: number; readonly young: number; readonly total: number; readonly capacity: number }
 export interface MonthlyCensus { readonly at: SimulationTime; readonly date: string; readonly season: Season; readonly entries: readonly CensusEntry[] }
+/** One individual entering or leaving a wild population by human hand (custody, release, relocation). */
+export interface Adjustment { readonly ref: string; readonly at: SimulationTime; readonly siteId: EntityId; readonly speciesId: string; readonly delta: 1 | -1; readonly reason: string }
 export interface PopulationsSnapshot {
+  readonly adjustments?: readonly Adjustment[];
   readonly sites: readonly Site[];
   readonly populations: readonly Population[];
   readonly disturbances: readonly Disturbance[];
@@ -78,6 +81,7 @@ export class PopulationsSystem {
   private disturbances: Disturbance[] = [];
   private movementLog: Movement[] = [];
   private monthlyLog: MonthlyCensus[] = [];
+  private adjustmentLog: Adjustment[] = [];
 
   constructor(private readonly world: PopulationsWorld) {
     world.events.registerHandler(TICK, { execute: (_e, report) => report(this.day()) });
@@ -118,6 +122,23 @@ export class PopulationsSystem {
     const x: Disturbance = { siteId, from: d.from, until: d.until, kind: d.kind };
     this.disturbances.push(x);
     return structuredClone(x);
+  }
+
+  /** An individual leaves (−1) or joins (+1) a watched site's wild population. Each ref counts once per site, however often it is applied. */
+  adjust(ref: string, siteId: EntityId, speciesId: string, delta: 1 | -1, reason: string): { applied: boolean } {
+    if (typeof ref !== "string" || !ref.trim() || (delta !== 1 && delta !== -1) || typeof reason !== "string" || !reason.trim()) throw new Error("Invalid adjustment.");
+    if (!this.sites.has(siteId) || !TUNING.has(speciesId)) return { applied: false };
+    if (this.adjustmentLog.some(a => a.ref === ref && a.siteId === siteId)) return { applied: false };
+    const k = this.key(siteId, speciesId), p = this.populations.get(k) ?? { siteId, speciesId, adults: 0, young: 0, totals: structuredClone(ZERO) };
+    const adults = delta === 1 ? p.adults + 1 : Math.max(0, p.adults - Math.min(1, p.adults)), young = delta === -1 && p.adults < 1 ? Math.max(0, p.young - (1 - p.adults)) : p.young;
+    this.populations.set(k, { ...p, adults: r3(adults), young: r3(young),
+      totals: { ...p.totals, ...(delta === 1 ? { immigrated: r3(p.totals.immigrated + 1) } : { emigrated: r3(p.totals.emigrated + 1) }) } });
+    this.adjustmentLog.push({ ref, at: this.world.getTime(), siteId, speciesId, delta, reason });
+    return { applied: true };
+  }
+
+  adjustments(): Adjustment[] {
+    return structuredClone(this.adjustmentLog);
   }
 
   // ---------------------------------------------------------------- reading (changes nothing)
@@ -174,7 +195,7 @@ export class PopulationsSystem {
   }
 
   exportSnapshot(): PopulationsSnapshot {
-    return structuredClone({ sites: [...this.sites.values()], populations: [...this.populations.values()], disturbances: this.disturbances, movements: this.movementLog, monthly: this.monthlyLog });
+    return structuredClone({ adjustments: this.adjustmentLog, sites: [...this.sites.values()], populations: [...this.populations.values()], disturbances: this.disturbances, movements: this.movementLog, monthly: this.monthlyLog });
   }
 
   restore(s: unknown): void {
@@ -195,6 +216,8 @@ export class PopulationsSystem {
     this.disturbances = structuredClone(s.disturbances as Disturbance[]);
     this.movementLog = structuredClone(s.movements as Movement[]);
     this.monthlyLog = structuredClone(s.monthly as MonthlyCensus[]);
+    if (s.adjustments !== undefined && !Array.isArray(s.adjustments)) throw new Error("Invalid saved adjustments.");
+    this.adjustmentLog = structuredClone((s.adjustments ?? []) as Adjustment[]);
   }
 
   // ---------------------------------------------------------------- one day

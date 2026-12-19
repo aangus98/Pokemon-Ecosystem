@@ -1,0 +1,11 @@
+{
+  "note": "Original game design for companion welfare and domestication (category: original; source: living-world-design-register). Not canon facts. Tolerances and rates are tuning values for the simulation.",
+  "sourceIds": ["living-world-design-register"],
+  "species": [
+    { "speciesId": "wingull", "carrierToleranceHours": 6, "habituationPerDay": 2, "maxHabituation": 70 },
+    { "speciesId": "wooper", "carrierToleranceHours": 12, "habituationPerDay": 3, "maxHabituation": 90 },
+    { "speciesId": "krabby", "carrierToleranceHours": 12, "habituationPerDay": 1, "maxHabituation": 60 },
+    { "speciesId": "poliwag", "carrierToleranceHours": 2, "habituationPerDay": 2, "maxHabituation": 80 }
+  ],
+  "default": { "carrierToleranceHours": 6, "habituationPerDay": 2, "maxHabituation": 70 }
+}

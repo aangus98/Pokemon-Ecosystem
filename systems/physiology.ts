@@ -204,19 +204,26 @@ export class PhysiologySystem {
 
   // ---------------------------------------------------------------- exertion
 
-  /** Ask the body for effort. It refuses when too tired, unwell, badly injured, drained, or simply unable. */
-  exert(pokemonId: EntityId, e: { intensity: 1 | 2 | 3; durationMinutes: number; abilityId?: string }): ExertionResult {
+  /** Why its body would refuse this effort now; empty if it would not. Looking changes nothing. */
+  exertionBlockers(pokemonId: EntityId, e: { intensity: 1 | 2 | 3; durationMinutes: number; abilityId?: string }): string[] {
     if (![1, 2, 3].includes(e.intensity) || !Number.isInteger(e.durationMinutes) || e.durationMinutes < 1 || e.durationMinutes > 240) throw new Error("Invalid exertion.");
-    const s = this.state(pokemonId), biology = this.biology(), reasons: string[] = [];
-    const ability = e.abilityId ? biology.getProfile(s.speciesId)!.abilities.find(a => a.id === e.abilityId) : undefined;
+    const s = this.state(pokemonId), reasons: string[] = [];
+    const ability = e.abilityId ? this.biology().getProfile(s.speciesId)!.abilities.find(a => a.id === e.abilityId) : undefined;
     if (e.abilityId && !ability) reasons.push("Its body cannot do that.");
     if (this.world.optionalModule("evolution")?.isTransforming(pokemonId)) reasons.push("Transforming.");
     if (s.health < 30) reasons.push("Too unwell.");
     if (s.fatigue >= 80) reasons.push("Too tired.");
     if (s.conditions.some(c => c.kind === "injury" && c.severity >= 50)) reasons.push("Too badly hurt.");
-    const elementalCost = ability?.kind === "elemental" ? 10 * e.intensity : 0;
-    if (elementalCost > s.elementalEnergy) reasons.push("Drained of elemental energy.");
+    if ((ability?.kind === "elemental" ? 10 * e.intensity : 0) > s.elementalEnergy) reasons.push("Drained of elemental energy.");
+    return reasons;
+  }
+
+  /** Ask the body for effort. It refuses when too tired, unwell, badly injured, drained, or simply unable. */
+  exert(pokemonId: EntityId, e: { intensity: 1 | 2 | 3; durationMinutes: number; abilityId?: string }): ExertionResult {
+    const reasons = this.exertionBlockers(pokemonId, e);
     if (reasons.length) return { status: "refused", reasons };
+    const ability = e.abilityId ? this.biology().getProfile(this.require(pokemonId).speciesId)!.abilities.find(a => a.id === e.abilityId) : undefined;
+    const elementalCost = ability?.kind === "elemental" ? 10 * e.intensity : 0;
     let strained = false;
     this.commit(pokemonId, b => {
       const fatigue = clamp(b.fatigue + e.intensity * e.durationMinutes / 4);

@@ -35,9 +35,10 @@ export const BUILTIN_MODULES:readonly ModuleDefinition[]=Object.freeze([
   {id:"biology",version:1,required:false,dependencies:[dependency("core")],eventPrefixes:["biology."]},
   {id:"physiology",version:1,required:false,dependencies:[dependency("biology")],eventPrefixes:["physiology."]},
   {id:"evolution",version:1,required:false,dependencies:[dependency("physiology")],eventPrefixes:["evolution."]},
-  {id:"populations",version:1,required:false,dependencies:[dependency("biology"),dependency("ecology")],eventPrefixes:["populations."]}
+  {id:"populations",version:1,required:false,dependencies:[dependency("biology"),dependency("ecology")],eventPrefixes:["populations."]},
+  {id:"welfare",version:1,required:false,dependencies:[dependency("physiology")],eventPrefixes:["welfare."]}
 ]);
-export type OptionalModuleId="human"|"relationships"|"ecology"|"wildlife"|"economy"|"companions"|"jobs"|"research"|"psychology"|"tiers"|"agency"|"social"|"cognition"|"continuity"|"biology"|"physiology"|"evolution"|"populations";
+export type OptionalModuleId="human"|"relationships"|"ecology"|"wildlife"|"economy"|"companions"|"jobs"|"research"|"psychology"|"tiers"|"agency"|"social"|"cognition"|"continuity"|"biology"|"physiology"|"evolution"|"populations"|"welfare";
 export class ModuleConfigurationError extends Error{}
 
 /** Resolves required modules, exact dependency versions and topological order.
