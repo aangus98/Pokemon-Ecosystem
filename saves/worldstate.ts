@@ -39,6 +39,8 @@ import { PopulationsSystem } from "../systems/populations.js";
 import type { PopulationsSnapshot } from "../systems/populations.js";
 import { WelfareSystem } from "../systems/welfare.js";
 import type { WelfareSnapshot } from "../systems/welfare.js";
+import { TacticsSystem } from "../systems/tactics.js";
+import type { TacticsSnapshot } from "../systems/tactics.js";
 import type { MindSnapshot } from "../systems/psychology.js";
 import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
@@ -159,6 +161,7 @@ export interface WorldSnapshot {
   evolution?: EvolutionSnapshot;
   populations?: PopulationsSnapshot;
   welfare?: WelfareSnapshot;
+  tactics?: TacticsSnapshot;
 }
 
 // ==========================================
@@ -212,6 +215,7 @@ interface ModuleInstances {
   evolution:EvolutionSystem;
   populations:PopulationsSystem;
   welfare:WelfareSystem;
+  tactics:TacticsSystem;
 }
 export class WorldState {
 
@@ -285,6 +289,7 @@ export class WorldState {
   get evolution():EvolutionSystem{return this.requireModule("evolution");}
   get populations():PopulationsSystem{return this.requireModule("populations");}
   get welfare():WelfareSystem{return this.requireModule("welfare");}
+  get tactics():TacticsSystem{return this.requireModule("tactics");}
 
   constructor(options: CreateWorldOptions) {
 
@@ -351,7 +356,8 @@ export class WorldState {
       physiology:()=>new PhysiologySystem(this),
       evolution:()=>new EvolutionSystem(this),
       populations:()=>new PopulationsSystem(this),
-      welfare:()=>new WelfareSystem(this)
+      welfare:()=>new WelfareSystem(this),
+      tactics:()=>new TacticsSystem(this)
     };
     if(options.relationshipSnapshot!==undefined)this.#modulePlan.require("relationships");
     const install=<K extends OptionalModuleId>(id:K)=>{this.#instances[id]=factories[id]();};
@@ -491,6 +497,7 @@ export class WorldState {
     const evolutionSystem = this.optionalModule("evolution");
     const populationsSystem = this.optionalModule("populations");
     const welfareSystem = this.optionalModule("welfare");
+    const tacticsSystem = this.optionalModule("tactics");
 
     return {
       metadata: structuredClone(this.metadata),
@@ -525,6 +532,7 @@ export class WorldState {
       ...(evolutionSystem&&!evolutionSystem.isEmpty() ? { evolution: evolutionSystem.exportSnapshot() } : {}),
       ...(populationsSystem&&!populationsSystem.isEmpty() ? { populations: populationsSystem.exportSnapshot() } : {}),
       ...(welfareSystem&&!welfareSystem.isEmpty() ? { welfare: welfareSystem.exportSnapshot() } : {}),
+      ...(tacticsSystem&&!tacticsSystem.isEmpty() ? { tactics: tacticsSystem.exportSnapshot() } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -625,6 +633,7 @@ export class WorldState {
     if(snapshot.evolution!==undefined)world.evolution.restore(snapshot.evolution);
     if(snapshot.populations!==undefined)world.populations.restore(snapshot.populations);
     if(snapshot.welfare!==undefined)world.welfare.restore(snapshot.welfare);
+    if(snapshot.tactics!==undefined)world.tactics.restore(snapshot.tactics);
     world.#live=true;
     return world;
   }

@@ -111,6 +111,9 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 ## Companionship and welfare (Phase II.7.5)
 `systems/welfare.ts`: legal custody kept separate from trust and attachment, plus containment, habituation and welfare assessment. Pokémon decline unsafe, risky or untrusted demands, and fatigue alone is enough to refuse. Welfare that stays critical leads to relocation to a sanctuary. Every relocation, and every individual in the wild populations, is counted exactly once. See [docs/phase-II.7.5-companionship-welfare.md](docs/phase-II.7.5-companionship-welfare.md).
 
+## Tactical combat (Phase II.7.6)
+`systems/tactics.ts` runs grid encounters with terrain, movement scaled by locomotion, cover and line of sight, range, and proficiency that grows with use. Every ability a body has can be used, with no move cap. Injury weakens attackers and drives retreat. Type interactions apply only from verified claims. Companions enter and act through welfare requests and can refuse; wild Pokémon choose whether to engage. See [docs/phase-II.7.6-tactical-combat.md](docs/phase-II.7.6-tactical-combat.md).
+
 ## Verify
 
 ```sh
