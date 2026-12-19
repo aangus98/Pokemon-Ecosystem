@@ -1,0 +1,41 @@
+{
+  "note": "Original game design for skills, study and qualifications (category: original; source: living-world-design-register). Not canon facts. Skill names, difficulty and qualification requirements are tuning values for the simulation.",
+  "sourceIds": ["living-world-design-register"],
+  "skills": [
+    { "id": "field-observation", "name": "Field observation", "difficulty": 60 },
+    { "id": "species-identification", "name": "Species identification", "difficulty": 70 },
+    { "id": "specimen-handling", "name": "Specimen handling", "difficulty": 80 },
+    { "id": "data-recording", "name": "Data recording", "difficulty": 60 },
+    { "id": "data-analysis", "name": "Data analysis", "difficulty": 120 },
+    { "id": "research-design", "name": "Research design", "difficulty": 150 },
+    { "id": "scientific-writing", "name": "Scientific writing", "difficulty": 110 },
+    { "id": "pokemon-handling", "name": "Pokémon handling", "difficulty": 80 },
+    { "id": "veterinary-care", "name": "Veterinary care", "difficulty": 160 }
+  ],
+  "qualifications": [
+    {
+      "id": "field-naturalist-certificate", "name": "Field Naturalist Certificate", "prerequisites": [],
+      "skills": { "field-observation": 40, "species-identification": 40 },
+      "assessments": [{ "skillId": "species-identification", "difficulty": 40 }],
+      "supervisedHours": {}
+    },
+    {
+      "id": "laboratory-assistant-certificate", "name": "Laboratory Assistant Certificate", "prerequisites": ["field-naturalist-certificate"],
+      "skills": { "specimen-handling": 50, "data-recording": 50 },
+      "assessments": [{ "skillId": "specimen-handling", "difficulty": 50 }],
+      "supervisedHours": { "specimen-handling": 20 }
+    },
+    {
+      "id": "qualified-researcher", "name": "Qualified Researcher", "prerequisites": ["laboratory-assistant-certificate"],
+      "skills": { "research-design": 60, "data-analysis": 60, "scientific-writing": 50 },
+      "assessments": [{ "skillId": "research-design", "difficulty": 60 }, { "skillId": "data-analysis", "difficulty": 60 }],
+      "supervisedHours": { "research-design": 40 }
+    },
+    {
+      "id": "veterinary-technician", "name": "Veterinary Technician", "prerequisites": [],
+      "skills": { "veterinary-care": 60, "pokemon-handling": 50 },
+      "assessments": [{ "skillId": "veterinary-care", "difficulty": 60 }],
+      "supervisedHours": { "veterinary-care": 60 }
+    }
+  ]
+}

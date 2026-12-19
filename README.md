@@ -117,6 +117,9 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 ## Medicine and competition (Phase II.7.7)
 `systems/medicine.ts`: clinics, consent (from the custodian, or as an emergency), examinations with fitness certification, treatment, fluids, nutrition support, staged rehabilitation through to clearance, and private records. `systems/competition.ts`: competitions with safety-checked rules, entry that needs clearance, freshness and the Pokémon's own agreement, refereed bouts that stop before harm, and skills contests for noncombat abilities. This completes Phase II.7; `tests/phase-ii7-exit.test.ts` checks the exit gate. See [docs/phase-II.7.7-medicine-competition.md](docs/phase-II.7.7-medicine-competition.md).
 
+## Education and credentials (Phase II.8.1)
+`systems/education.ts` covers skills built from practice, study and mentoring (both theory and practice are needed, returns diminish, and learning is limited to 16 hours a day), competency checks by qualified assessors, and qualifications awarded only when every requirement is met, with the evidence attached. Credentials can be verified and revoked. Authored expertise is recorded as background. See [docs/phase-II.8.1-education-credentials.md](docs/phase-II.8.1-education-credentials.md).
+
 ## Verify
 
 ```sh

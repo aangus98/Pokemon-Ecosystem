@@ -45,6 +45,8 @@ import { MedicineSystem } from "../systems/medicine.js";
 import type { MedicineSnapshot } from "../systems/medicine.js";
 import { CompetitionSystem } from "../systems/competition.js";
 import type { CompetitionSnapshot } from "../systems/competition.js";
+import { EducationSystem } from "../systems/education.js";
+import type { EducationSnapshot } from "../systems/education.js";
 import type { MindSnapshot } from "../systems/psychology.js";
 import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
@@ -168,6 +170,7 @@ export interface WorldSnapshot {
   tactics?: TacticsSnapshot;
   medicine?: MedicineSnapshot;
   competition?: CompetitionSnapshot;
+  education?: EducationSnapshot;
 }
 
 // ==========================================
@@ -224,6 +227,7 @@ interface ModuleInstances {
   tactics:TacticsSystem;
   medicine:MedicineSystem;
   competition:CompetitionSystem;
+  education:EducationSystem;
 }
 export class WorldState {
 
@@ -300,6 +304,7 @@ export class WorldState {
   get tactics():TacticsSystem{return this.requireModule("tactics");}
   get medicine():MedicineSystem{return this.requireModule("medicine");}
   get competition():CompetitionSystem{return this.requireModule("competition");}
+  get education():EducationSystem{return this.requireModule("education");}
 
   constructor(options: CreateWorldOptions) {
 
@@ -369,7 +374,8 @@ export class WorldState {
       welfare:()=>new WelfareSystem(this),
       tactics:()=>new TacticsSystem(this),
       medicine:()=>new MedicineSystem(this),
-      competition:()=>new CompetitionSystem(this)
+      competition:()=>new CompetitionSystem(this),
+      education:()=>new EducationSystem(this)
     };
     if(options.relationshipSnapshot!==undefined)this.#modulePlan.require("relationships");
     const install=<K extends OptionalModuleId>(id:K)=>{this.#instances[id]=factories[id]();};
@@ -512,6 +518,7 @@ export class WorldState {
     const tacticsSystem = this.optionalModule("tactics");
     const medicineSystem = this.optionalModule("medicine");
     const competitionSystem = this.optionalModule("competition");
+    const educationSystem = this.optionalModule("education");
 
     return {
       metadata: structuredClone(this.metadata),
@@ -549,6 +556,7 @@ export class WorldState {
       ...(tacticsSystem&&!tacticsSystem.isEmpty() ? { tactics: tacticsSystem.exportSnapshot() } : {}),
       ...(medicineSystem&&!medicineSystem.isEmpty() ? { medicine: medicineSystem.exportSnapshot() } : {}),
       ...(competitionSystem&&!competitionSystem.isEmpty() ? { competition: competitionSystem.exportSnapshot() } : {}),
+      ...(educationSystem&&!educationSystem.isEmpty() ? { education: educationSystem.exportSnapshot() } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -652,6 +660,7 @@ export class WorldState {
     if(snapshot.tactics!==undefined)world.tactics.restore(snapshot.tactics);
     if(snapshot.medicine!==undefined)world.medicine.restore(snapshot.medicine);
     if(snapshot.competition!==undefined)world.competition.restore(snapshot.competition);
+    if(snapshot.education!==undefined)world.education.restore(snapshot.education);
     world.#live=true;
     return world;
   }
