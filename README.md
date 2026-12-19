@@ -126,6 +126,9 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 ## Scientific methods (Phase II.8.3)
 `systems/science.ts` adds study plans with competing hypotheses, a margin of meaningful difference, and a sampling method. Raw data are kept unedited, with corrections recorded alongside. Controlled studies use random assignment, and field counts depend on the observer's skill. The analysis reports a 95% interval and flags confounds, and its evidence grade rewards good design rather than record counts. Revisions are versioned and post-hoc changes are disclosed. A concluded study is closed, so an inconclusive result stays inconclusive. See [docs/phase-II.8.3-scientific-methods.md](docs/phase-II.8.3-scientific-methods.md).
 
+## Scientific institutions (Phase II.8.4)
+`systems/institutions.ts` adds institutions with directors, ethics boards and editors. Studies that involve Pokémon need independent ethics approval before collecting data. Funding calls are ranked by plan strength, credentials and standing, and paid from real funds. Concluded studies go through peer review, which checks claims against the recorded finding. Reviewers can miss problems, and disputes correct the record while keeping the history. Replication changes confidence without rewriting observations. Standing rises and falls with this work. See [docs/phase-II.8.4-scientific-institutions.md](docs/phase-II.8.4-scientific-institutions.md).
+
 ## Verify
 
 ```sh

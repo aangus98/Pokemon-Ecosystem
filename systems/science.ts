@@ -36,6 +36,8 @@
  *   - A hypothesis added after data were seen is exploratory, so at most it is
  *     "suggested".
  *   - A margin changed after data were seen lowers the grade.
+ * - **Ethics.** If the study is placed with an institution (II.8.4) and still
+ *   needs ethics approval, no data can be recorded.
  * - **Conclusions are final.** `conclude` records the analysis as a finding.
  *   The study then takes no more data or revisions, and an inconclusive finding
  *   stays inconclusive. */
@@ -149,6 +151,8 @@ export class ScienceSystem {
   record(studyId: string, o: { observerId: EntityId; unitId: string; group: string; value: number; conditions?: Readonly<Record<string, string>>; note?: string }): DataRecord {
     const s = this.open(studyId), v = this.current(s);
     if (!s.team.includes(o.observerId)) throw new Error("Only a member of the study team can record data.");
+    const blocked = this.world.optionalModule("institutions")?.mayCollect(studyId);
+    if (blocked) throw new Error(blocked);
     if (o.group !== v.control && o.group !== v.treatment) throw new Error(`Unknown group; this study compares "${v.control}" and "${v.treatment}".`);
     if (!Number.isFinite(o.value)) throw new Error("A value must be a number.");
     if (v.design === "controlled" && s.assignments[o.unitId] !== o.group)
