@@ -108,6 +108,9 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 ## Ecological dynamics (Phase II.7.4)
 `systems/populations.ts`: wild populations change day by day on their own. The model covers seeded weather, seasonal food and capacity, breeding seasons, deaths by age, storms, weather and starvation, maturation, disturbance, and migration along linked sites. Wooper move from the estuary to the pond each autumn, driven only by seasonal food. See [docs/phase-II.7.4-ecological-dynamics.md](docs/phase-II.7.4-ecological-dynamics.md).
 
+## Companionship and welfare (Phase II.7.5)
+`systems/welfare.ts`: legal custody kept separate from trust and attachment, plus containment, habituation and welfare assessment. Pokémon decline unsafe, risky or untrusted demands, and fatigue alone is enough to refuse. Welfare that stays critical leads to relocation to a sanctuary. Every relocation, and every individual in the wild populations, is counted exactly once. See [docs/phase-II.7.5-companionship-welfare.md](docs/phase-II.7.5-companionship-welfare.md).
+
 ## Verify
 
 ```sh
