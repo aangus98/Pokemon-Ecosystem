@@ -412,7 +412,7 @@ export class WorldState {
       currentTime: 0
     };
 
-    this.entities = new EntityRegistry();
+    this.entities = new EntityRegistry(() => this.metadata.worldId);
     this.random = options.randomSnapshot
       ? RandomEngine.fromSnapshot(options.randomSnapshot)
       : new RandomEngine(options.seed);

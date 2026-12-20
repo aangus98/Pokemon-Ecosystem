@@ -437,8 +437,16 @@ export class MarketsSystem {
       }
       const employed = this.employed(m.id), unemployed = m.labourForce - employed, rate = m.labourForce ? unemployed / m.labourForce : 0;
       let wage = m.wage;
-      if (rate < 0.05 && m.labourForce) { wage = Math.round(m.wage * 101) / 100; changes.push(`Few out of work (${Math.round(rate * 100)}%): wages rise.`); }
-      else if (rate > 0.15) { wage = Math.max(Math.ceil(m.baseWage / 2), Math.round(m.wage * 99) / 100); changes.push(`${Math.round(rate * 100)}% out of work: wages fall.`); }
+      // Wages follow what employers can pay (II.10.5). They are bid up only by employers whose
+      // takings would pay a full staff at the going wage and who still have jobs to fill. They
+      // ease when most of those in work are employed at a loss, and fall when many are out of work.
+      const open = this.sortedProducers().filter(x => x.marketId === m.id && x.closedAt === undefined);
+      const vacancies = open.filter(x => (x.lastTakings ?? 0) >= x.workersNeeded * m.wage).reduce((n, x) => n + Math.max(0, x.workersNeeded - x.workers), 0);
+      const atLoss = open.filter(x => x.workers > 0 && (x.lastTakings ?? 0) < x.workers * m.wage).reduce((n, x) => n + x.workers, 0);
+      const floor = Math.ceil(m.baseWage / 2);
+      if (rate < 0.05 && m.labourForce && vacancies > 0) { wage = Math.round(m.wage * 101) / 100; changes.push(`Few out of work (${Math.round(rate * 100)}%) and ${vacancies} jobs open: wages rise.`); }
+      else if (rate > 0.15) { wage = Math.max(floor, Math.round(m.wage * 99) / 100); changes.push(`${Math.round(rate * 100)}% out of work: wages fall.`); }
+      else if (employed > 0 && atLoss > employed / 2 && m.wage > floor) { wage = Math.max(floor, Math.round(m.wage * 99) / 100); changes.push(`Most employers cannot cover their wages: wages ease.`); }
       this.setMarket(m.id, { wage });
       this.labour.push({ at: now, marketId: m.id, labourForce: m.labourForce, employed, unemployed, wage, changes });
     }

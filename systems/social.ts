@@ -128,6 +128,14 @@ export class SocialSystem {
   }
 
   /** Everyone the person has a tie to, closest first. */
+  /** Every tie, grouped by who feels it, each group ordered as network() orders it: one copy for a whole day's round. */
+  networks(): Map<EntityId, Tie[]> {
+    const out = new Map<EntityId, Tie[]>();
+    for (const t of structuredClone([...this.ties.values()])) { const list = out.get(t.fromId); if (list) list.push(t); else out.set(t.fromId, [t]); }
+    for (const list of out.values()) list.sort((a, b) => b.closeness - a.closeness || a.toId.localeCompare(b.toId));
+    return out;
+  }
+
   network(fromId: EntityId): Tie[] {
     return structuredClone([...this.ties.values()].filter(t => t.fromId === fromId).sort((a, b) => b.closeness - a.closeness || a.toId.localeCompare(b.toId)));
   }

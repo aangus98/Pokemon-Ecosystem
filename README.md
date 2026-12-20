@@ -168,6 +168,10 @@ The world now changes over the years for reasons it can show. Settlements grow w
 
 Time can now be skipped by the minute, hour, day, week, month or year, until a date, or until the next event that needs the player. Months and years follow the calendar. Skips stop early for a decision the player must make, and each one is logged with why it stopped. A year skipped in one command leaves the world exactly as a year taken a day at a time. Routine module ticks are tallied instead of stored one by one, so long skips no longer hit the event limit or bloat saves. Players can wait by the calendar through the gateway. Nothing in the simulation reads the wall clock, so the world never moves while nobody plays. See [docs/phase-II.10.4-adaptive-time.md](docs/phase-II.10.4-adaptive-time.md).
 
+## Long-term stress testing (Phase II.10.5)
+
+A synthetic coastal province can now be run for a century. It begins with six founding couples, a council, a bank and a field station whose founder publishes its first study. `npm run stress -- --years 100` audits every year for coherent dates, identities, accounts and archives, replays the second half from a mid-century save, and checks the Phase II.10 exit gate. Over the century the province reaches six generations: the founder's legacy passes to her descendants, play continues as her child and grandchild, and the station and its institute outlive her with their founding research on record. A 50-year replay reproduces the world exactly, and the run takes about two minutes, leaving a 6.4 MB save. Long runs exposed several problems, now fixed: random identifiers, accounts and ledgers that grew without limit, runaway wages and costs that rose year on year. See [docs/phase-II.10.5-long-term-stress.md](docs/phase-II.10.5-long-term-stress.md).
+
 ## Verify
 
 ```sh

@@ -36,9 +36,19 @@ export function generateEntityId(
   return `${type}-${randomUUID()}`;
 }
 
+/** A UUID-shaped identifier derived from a basis and a counter (FNV-1a), so that a
+ * world replayed from the same save names the entities it creates identically. */
+export function derivedEntityId(type: EntityType, basis: string, n: number): EntityId {
+  const fnv = (text: string) => { let h = 0x811c9dc5; for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
+  const hex = [0, 1, 2, 3].map(k => fnv(`${basis}|${type}|${n}|${k}`).toString(16).padStart(8, "0")).join("");
+  const variant = "89ab"[parseInt(hex[16]!, 16) % 4];
+  return `${type}-${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 // Create a foundational entity
 export function createEntity(
-  options: CreateEntityOptions
+  options: CreateEntityOptions,
+  id?: EntityId
 ): BaseEntity {
   const name = options.name.trim();
 
@@ -54,7 +64,7 @@ export function createEntity(
   }
 
   return {
-    id: generateEntityId(options.type),
+    id: id ?? generateEntityId(options.type),
     name,
     type: options.type,
     status: EntityStatus.ACTIVE,
@@ -75,6 +85,9 @@ export class EntityRegistry {
   private entities = new Map<EntityId, BaseEntity>();
   private observer?: (id: EntityId, time: SimulationTime) => void;
 
+  /** With a basis (the world's ID), new entities get derived identifiers instead of random ones (II.10.5). */
+  constructor(private readonly basis?: () => string) {}
+
   /** Told whenever an entity appears, moves or changes status, with the time it happened. */
   observe(observer: (id: EntityId, time: SimulationTime) => void): void {
     this.observer = observer;
@@ -94,7 +107,10 @@ export class EntityRegistry {
 
   // Create and register an entity
   create(options: CreateEntityOptions): BaseEntity {
-    const entity = createEntity(options);
+    let id: EntityId | undefined;
+    const basis = this.basis?.();
+    if (basis) for (let n = this.entities.size; ; n++) { id = derivedEntityId(options.type, basis, n); if (!this.entities.has(id)) break; }
+    const entity = createEntity(options, id);
 
     this.register(entity);
 
@@ -109,6 +125,12 @@ export class EntityRegistry {
       ? structuredClone(entity)
       : undefined;
   }
+
+  /** An entity's name, without copying the entity: for hot loops (II.10.5). */
+  nameOf(id: EntityId): string | undefined { return this.entities.get(id)?.name; }
+
+  /** Where an entity is, without copying the entity. */
+  locationOf(id: EntityId): LocationId | null | undefined { return this.entities.get(id)?.locationId; }
 
   // Check whether an entity exists
   has(id: EntityId): boolean {

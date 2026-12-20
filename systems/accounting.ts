@@ -32,7 +32,16 @@
  *   - every organization treasury equals its account.
  *   It also reports money issued into the world and money left unattributed.
  *   A world saved before accounting existed can adopt its balances as
- *   labelled opening entries. */
+ *   labelled opening entries.
+ * - **Closing the books (II.10.5).** The journal keeps every transaction of the
+ *   current calendar year and the two before it. Older years are closed as they
+ *   fall out of that window: each becomes a summary of its transactions (how
+ *   many, the first and last IDs, totals by cause) and of every account's net
+ *   movement. The balances at the end of the last closed year are kept as the
+ *   books' opening balances. Balances, audits and statements carry on
+ *   across closed years: a statement shows a closed year as one summary line. A
+ *   closed transaction can no longer be reversed. This keeps a century of
+ *   accounts to a bounded journal while the record of every year survives. */
 
 import { EntityType } from "../engine/types.js";
 import type { EntityId, SimulationTime } from "../engine/types.js";
@@ -52,9 +61,25 @@ export interface Audit {
   readonly reconciliation: readonly { readonly account: string; readonly ledger: number; readonly actual: number; readonly ok: boolean }[];
   readonly reconciles: boolean; readonly issued: number; readonly unattributed: number;
 }
-export interface AccountingSnapshot { readonly journal: Transaction[]; readonly households: Household[] }
+/** A calendar year whose transactions have been summarised. */
+export interface ClosedYear {
+  readonly year: number; readonly from: SimulationTime; readonly to: SimulationTime;
+  readonly transactions: number; readonly firstId: string; readonly lastId: string;
+  /** Count and total moved (the sum of positive postings) by cause; "none" for no cause. */
+  readonly causes: Readonly<Record<string, { readonly transactions: number; readonly amount: number }>>;
+  /** Each account's net movement over the year, for every account that moved. */
+  readonly net: Readonly<Record<string, number>>;
+}
+export interface AccountingSnapshot {
+  readonly journal: Transaction[]; readonly households: Household[]; readonly closed?: ClosedYear[]; readonly next?: number;
+  /** Non-zero balances at the end of the last closed year. */
+  readonly opening?: Readonly<Record<string, number>>;
+}
 
-type AccountingWorld = Pick<WorldState, "entities" | "getTime" | "optionalModule">;
+/** Calendar years kept in full besides the current one. */
+export const RETAINED_YEARS = 2;
+
+type AccountingWorld = Pick<WorldState, "entities" | "getTime" | "getCurrentDate" | "optionalModule">;
 
 const ACCOUNT = /^(person|organization|business|household|world):[A-Za-z0-9._:-]{1,160}$/;
 const text = (v: unknown): v is string => typeof v === "string" && !!v.trim() && v.length <= 200;
@@ -63,6 +88,9 @@ export class AccountingSystem {
   private journal: Transaction[] = [];
   private households = new Map<string, Household>();
   private balances = new Map<string, number>();
+  private closed: ClosedYear[] = [];
+  private opening: Record<string, number> = {};
+  private next = 1;
 
   constructor(private readonly world: AccountingWorld) {}
 
@@ -77,7 +105,7 @@ export class AccountingSystem {
     }
     if (lines.reduce((s, p) => s + p.amount, 0) !== 0) throw new Error("A transaction must balance: its postings sum to zero.");
     const t: Transaction = {
-      id: `tx-${String(this.journal.length + 1).padStart(7, "0")}`, at: this.world.getTime(), memo: o.memo, cause: o.cause ?? null,
+      id: this.newId(), at: this.world.getTime(), memo: o.memo, cause: o.cause ?? null,
       postings: lines.map(p => ({ ...p })), reverses: null
     };
     this.append(t);
@@ -87,12 +115,15 @@ export class AccountingSystem {
   /** Undo a transaction by posting its opposite. Nothing is erased. */
   reverse(transactionId: string, reason: string): Transaction {
     const t = this.journal.find(x => x.id === transactionId);
-    if (!t) throw new Error("Unknown transaction.");
+    if (!t) {
+      const year = this.closedYearOf(transactionId);
+      throw new Error(year ? `That transaction is in ${year.year}, whose books are closed.` : "Unknown transaction.");
+    }
     if (!text(reason)) throw new Error("A reversal needs a reason.");
     if (t.reverses || this.journal.some(x => x.reverses === transactionId)) throw new Error("That transaction is already a reversal or reversed.");
     this.checkCanReverse(t);
     const r: Transaction = {
-      id: `tx-${String(this.journal.length + 1).padStart(7, "0")}`, at: this.world.getTime(), memo: `Reversal of ${t.id}: ${reason}`, cause: t.cause,
+      id: this.newId(), at: this.world.getTime(), memo: `Reversal of ${t.id}: ${reason}`, cause: t.cause,
       postings: t.postings.map(p => ({ account: p.account, amount: -p.amount })), reverses: t.id
     };
     this.append(r);
@@ -105,6 +136,14 @@ export class AccountingSystem {
     return [...this.balances].sort(([a], [b]) => a.localeCompare(b)).map(([account, balance]) => ({ account, balance }));
   }
   transaction(id: string): Transaction | undefined { const t = this.journal.find(x => x.id === id); return t && structuredClone(t); }
+  /** The closed years, oldest first. */
+  closedYears(): ClosedYear[] { return structuredClone(this.closed); }
+  /** The closed year a transaction was summarised into, if it was. */
+  closedYearOf(id: string): ClosedYear | undefined {
+    const n = this.number(id);
+    const y = n === null ? undefined : this.closed.find(c => this.number(c.firstId)! <= n && n <= this.number(c.lastId)!);
+    return y && structuredClone(y);
+  }
   transactions(filter: { account?: string; cause?: string } = {}): Transaction[] {
     return structuredClone(this.journal.filter(t => (!filter.account || t.postings.some(p => p.account === filter.account)) && (!filter.cause || t.cause === filter.cause)));
   }
@@ -114,6 +153,14 @@ export class AccountingSystem {
     const set = new Set(typeof accounts === "string" ? [accounts] : accounts), from = period.from ?? 0, to = period.to ?? this.world.getTime();
     let opening = 0, balance = 0;
     const lines: StatementLine[] = [];
+    for (const c of this.closed) {
+      if (c.from > to) break;
+      const amount = [...set].reduce((sum, a) => sum + (c.net[a] ?? 0), 0);
+      if (c.to < from) { opening += amount; balance += amount; continue; }
+      if (amount === 0) continue;
+      balance += amount;
+      lines.push({ transactionId: `closed:${c.year}`, at: c.to, memo: `Closed year ${c.year}: ${c.transactions} transactions summarised`, amount, balance, counterparties: [] });
+    }
     for (const t of this.journal) {
       if (t.at > to) break;
       const mine = t.postings.filter(p => set.has(p.account)), amount = mine.reduce((s, p) => s + p.amount, 0);
@@ -166,7 +213,7 @@ export class AccountingSystem {
     const unbalanced = this.journal.filter(t => t.postings.reduce((s, p) => s + p.amount, 0) !== 0).map(t => t.id);
     const total = [...this.balances.values()].reduce((s, x) => s + x, 0);
     return structuredClone({
-      transactions: this.journal.length, balanced: !unbalanced.length && total === 0, unbalanced,
+      transactions: this.closed.reduce((n, c) => n + c.transactions, 0) + this.journal.length, balanced: !unbalanced.length && total === 0, unbalanced,
       ...this.reconciliation(), issued: -this.balance(ISSUANCE), unattributed: this.balance(UNATTRIBUTED)
     });
   }
@@ -181,17 +228,73 @@ export class AccountingSystem {
     return out;
   }
 
-  isEmpty(): boolean { return !this.journal.length && !this.households.size; }
-  exportSnapshot(): AccountingSnapshot { return structuredClone({ journal: this.journal, households: [...this.households.values()] }); }
+  isEmpty(): boolean { return !this.journal.length && !this.households.size && !this.closed.length; }
+  exportSnapshot(): AccountingSnapshot {
+    return structuredClone({ journal: this.journal, households: [...this.households.values()], ...(this.closed.length && { closed: this.closed, next: this.next, opening: Object.fromEntries(Object.entries(this.opening).sort(([x], [y]) => x.localeCompare(y))) }) });
+  }
   restore(snapshot: unknown): void {
     const s = snapshot as AccountingSnapshot;
-    if (!s || !Array.isArray(s.journal) || !Array.isArray(s.households)) throw new Error("Invalid accounting snapshot.");
-    this.journal = []; this.balances.clear();
-    for (const t of structuredClone(s.journal)) this.append(t);
+    if (!s || !Array.isArray(s.journal) || !Array.isArray(s.households) || (s.closed !== undefined && !Array.isArray(s.closed))) throw new Error("Invalid accounting snapshot.");
+    this.journal = []; this.balances.clear(); this.closed = []; this.opening = {};
+    let last = 0;
+    for (const c of structuredClone(s.closed ?? [])) {
+      const first = this.number(c?.firstId), end = this.number(c?.lastId);
+      if (!c || first === null || end === null || first !== last + 1 || end < first || !Number.isSafeInteger(c.year) || c.to < c.from || !c.net || typeof c.net !== "object") throw new Error("Invalid closed year.");
+      last = end;
+      this.closed.push(c);
+    }
+    if (this.closed.length && (!s.opening || typeof s.opening !== "object")) throw new Error("Invalid accounting snapshot: closed years without opening balances.");
+    for (const [a, v] of Object.entries(s.opening ?? {})) {
+      if (!Number.isSafeInteger(v)) throw new Error("Invalid opening balance.");
+      if (v !== 0) { this.balances.set(a, v); this.opening[a] = v; }
+    }
+    this.next = s.next ?? 1;
+    for (const t of structuredClone(s.journal)) {
+      const n = this.number(t?.id);
+      if (n === null || n <= last) throw new Error("Invalid accounting snapshot: transactions out of order.");
+      last = n;
+      this.append(t);
+    }
+    this.next = Math.max(this.next, last + 1);
     this.households = new Map(structuredClone(s.households).map(h => [h.id, h]));
   }
 
   // ---------------------------------------------------------------- internals
+  private newId(): string {
+    this.closeOldYears();
+    return `tx-${String(this.next++).padStart(7, "0")}`;
+  }
+  private number(id: unknown): number | null {
+    const m = typeof id === "string" ? /^tx-(\d+)$/.exec(id) : null;
+    return m ? Number(m[1]) : null;
+  }
+  private yearOf(at: SimulationTime): number {
+    return new Date(this.world.getCurrentDate().getTime() + (at - this.world.getTime()) * 1000).getUTCFullYear();
+  }
+  private yearStart(year: number): SimulationTime {
+    return Math.max(0, Math.round((Date.UTC(year, 0, 1) - this.world.getCurrentDate().getTime()) / 1000) + this.world.getTime());
+  }
+  /** Close every year older than the retained window, oldest first. */
+  private closeOldYears(): void {
+    const keepFrom = this.yearOf(this.world.getTime()) - RETAINED_YEARS;
+    while (this.journal.length && this.yearOf(this.journal[0]!.at) < keepFrom) {
+      const year = this.yearOf(this.journal[0]!.at), end = this.yearStart(year + 1);
+      let n = 0;
+      while (n < this.journal.length && this.journal[n]!.at < end) n++;
+      const txs = this.journal.slice(0, n);
+      const causes: Record<string, { transactions: number; amount: number }> = {}, moved: Record<string, number> = {};
+      for (const t of txs) {
+        const c = (causes[t.cause ?? "none"] ??= { transactions: 0, amount: 0 });
+        c.transactions++; c.amount += t.postings.reduce((sum, p) => sum + Math.max(0, p.amount), 0);
+        for (const p of t.postings) moved[p.account] = (moved[p.account] ?? 0) + p.amount;
+      }
+      const net: Record<string, number> = {};
+      for (const a of Object.keys(moved).sort()) { net[a] = moved[a]!; const v = (this.opening[a] ?? 0) + moved[a]!; if (v) this.opening[a] = v; else delete this.opening[a]; }
+      const prev = this.closed.at(-1);
+      this.closed.push({ year, from: prev ? prev.to + 1 : this.yearStart(year), to: end - 1, transactions: n, firstId: txs[0]!.id, lastId: txs.at(-1)!.id, causes, net });
+      this.journal = this.journal.slice(n);
+    }
+  }
   private append(t: Transaction): void {
     this.journal.push(t);
     for (const p of t.postings) this.balances.set(p.account, (this.balances.get(p.account) ?? 0) + p.amount);

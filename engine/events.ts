@@ -143,6 +143,12 @@ export class EventEngine {
     this.pending.set(copy.id, copy);
     return structuredClone(copy);
   }
+  /** The next event due, as a copy, without copying and sorting the whole queue. */
+  private peek(): WorldEvent | undefined {
+    let best: WorldEvent | undefined;
+    for (const e of this.pending.values()) if (!best || compare(e, best) < 0) best = e;
+    return best && structuredClone(best);
+  }
   getPending(): WorldEvent[] { return structuredClone([...this.pending.values()].sort(compare)); }
   getHistory(): EventRecord[] { return structuredClone(this.history); }
   getRoutineTally(): RoutineTally[] { return structuredClone([...this.routine.values()].sort((a, b) => a.type.localeCompare(b.type))); }
@@ -189,7 +195,7 @@ export class EventEngine {
     this.processing = true;
     try {
       while (true) {
-        const event = this.getPending()[0];
+        const event = this.peek();
         if (!event || event.dueAt > target) break;
         if (processed.length >= maxEvents) throw new Error('Event processing limit reached; resume from current state.');
         this.context.setTime(Math.max(this.context.getTime(), event.dueAt));

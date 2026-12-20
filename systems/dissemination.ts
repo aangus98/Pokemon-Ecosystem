@@ -163,6 +163,8 @@ export class DisseminationSystem {
     if (!s || !Array.isArray(s.holdings) || !Array.isArray(s.subscriptions) || !Array.isArray(s.notices) || !Array.isArray(s.letters)) throw new Error("Invalid dissemination snapshot.");
     const c = structuredClone(s);
     this.holdings = c.holdings; this.subscriptions = c.subscriptions; this.notices = c.notices; this.letters = c.letters;
+    this.best.clear();
+    for (const h of this.holdings) this.index(h);
   }
 
   // ---------------------------------------------------------------- the daily round
@@ -193,17 +195,21 @@ export class DisseminationSystem {
     // Conversation: only what people knew before today, and only publications.
     const social = this.world.optionalModule("social"), seed = this.world.random.getSeed(), dayNo = Math.floor(now / TIME.DAY);
     if (social) {
+      const names = new Map<EntityId, string>(), name = (id: EntityId) => { let n = names.get(id); if (n === undefined) { n = this.name(id); names.set(id, n); } return n; };
+      const networks = social.networks();
       const knownBefore = new Map<string, Holding>();
       for (const h of this.holdings) if (h.subject.startsWith("publication:") && h.learnedAt < now) {
         const key = `${h.personId}|${h.subject}`, prev = knownBefore.get(key);
         if (!prev || h.version > prev.version) knownBefore.set(key, h);
       }
-      for (const h of [...knownBefore.values()].sort((a, b) => this.name(a.personId).localeCompare(this.name(b.personId)) || a.subject.localeCompare(b.subject))) {
-        const place = this.world.entities.get(h.personId)?.locationId;
+      for (const h of [...knownBefore.values()].sort((a, b) => name(a.personId).localeCompare(name(b.personId)) || a.subject.localeCompare(b.subject))) {
+        const place = this.world.entities.locationOf(h.personId);
         if (!place) continue;
-        for (const tie of social.network(h.personId)) {
-          if (tie.closeness < CLOSE || this.world.entities.get(tie.toId)?.locationId !== place) continue;
-          const roll = hash(`${seed}:talk:${dayNo}:${h.subject}:${this.name(h.personId)}:${this.name(tie.toId)}`) % 100;
+        for (const tie of networks.get(h.personId) ?? []) {
+          if (tie.closeness < CLOSE || this.world.entities.locationOf(tie.toId) !== place) continue;
+          // Someone who already knows this version learns nothing new; the roll is the same either way.
+          if ((this.latest(tie.toId, h.subject)?.version ?? 0) >= h.version) continue;
+          const roll = hash(`${seed}:talk:${dayNo}:${h.subject}:${name(h.personId)}:${name(tie.toId)}`) % 100;
           if (roll < tie.closeness) this.learn(tie.toId, h.subject, "conversation", h.personId, now, h);
         }
       }
@@ -219,6 +225,7 @@ export class DisseminationSystem {
     const content = carried?.content ?? this.contentAt(subject, v);
     const h: Holding = { personId, subject, version: v, content, learnedAt: at, via, fromId };
     this.holdings.push(h);
+    this.index(h);
     return h;
   }
   private contentAt(subject: Subject, version: number): Holding["content"] {
@@ -236,11 +243,13 @@ export class DisseminationSystem {
   private currentVersion(subject: Subject): number {
     return subject.startsWith("finding:") ? 1 : this.publication(subject).history.length;
   }
-  private latest(personId: EntityId, subject: Subject): Holding | undefined {
-    let best: Holding | undefined;
-    for (const h of this.holdings) if (h.personId === personId && h.subject === subject && (!best || h.version > best.version)) best = h;
-    return best;
+  /** The latest version each person holds of each subject, kept as holdings are added (II.10.5). */
+  private best = new Map<string, Holding>();
+  private index(h: Holding): void {
+    const key = `${h.personId}|${h.subject}`, prev = this.best.get(key);
+    if (!prev || h.version > prev.version) this.best.set(key, h);
   }
+  private latest(personId: EntityId, subject: Subject): Holding | undefined { return this.best.get(`${personId}|${subject}`); }
   private first(personId: EntityId, subject: Subject): Holding | undefined {
     return this.holdings.find(h => h.personId === personId && h.subject === subject);
   }
@@ -263,7 +272,7 @@ export class DisseminationSystem {
     if (e?.type !== EntityType.HUMAN) throw new Error("Only people pass on knowledge.");
     return e;
   }
-  private name(id: EntityId): string { return this.world.entities.get(id)?.name ?? ""; }
+  private name(id: EntityId): string { return this.world.entities.nameOf(id) ?? ""; }
   private schedule(): void {
     if (this.world.events.getPending().some(x => x.type === TICK)) return;
     const d = this.world.getCurrentDate(), into = d.getUTCHours() * TIME.HOUR + d.getUTCMinutes() * TIME.MINUTE + d.getUTCSeconds();

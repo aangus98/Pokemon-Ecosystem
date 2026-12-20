@@ -312,6 +312,10 @@ export class DevelopmentSystem {
         if (short.length < E.foundAfterShortageDays) continue;
         const existing = markets.producerIds().map(x => markets.producer(x)).filter(x => x.marketId === mid && x.good === g.id && x.closedAt === undefined);
         if (existing.some(x => x.workers < x.workersNeeded)) continue;
+        // Nobody to staff it, or the same trade failed here within the year: no founding.
+        const labour = markets.employment(mid);
+        if (!labour || labour.unemployed < 1) continue;
+        if (markets.producerIds().map(x => markets.producer(x)).some(x => x.marketId === mid && x.good === g.id && x.closedAt !== undefined && x.closedAt > now - 365 * TIME.DAY)) continue;
         const kind = g.id === "fish" ? "fishery" : g.id === "timber" ? "forest" : ["grain", "produce"].includes(g.id) ? "farm" : null;
         if (!kind) continue;
         const gap = Math.ceil(short.reduce((s, r) => s + r.shortage, 0) / short.length), n = ++this.counter;

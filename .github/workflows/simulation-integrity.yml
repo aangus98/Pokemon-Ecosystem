@@ -20,6 +20,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+      - name: Hundred-year stress test and Phase II.10 exit gate
+        run: npm run stress -- --years 100 --out "$RUNNER_TEMP/century.json"
       - name: Create and audit regional fieldwork campaign
         run: |
           npm run fieldwork:create -- "$RUNNER_TEMP/fieldwork.sqlite" smoke main
