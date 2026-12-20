@@ -52,7 +52,7 @@ test("the evidence ledger maps all 29 register decisions to tests that exist, an
     for (const e of d.evidence) assert.ok(readFileSync(e.file, "utf8").includes(`test(${JSON.stringify(e.test)}`), `${e.file} has "${e.test}"`);
   }
   // Gaps the crosswalk and roadmap name stay recorded until work or an exception closes them.
-  assert.deepEqual(ledger.decisions.filter(d => d.gaps.length).map(d => d.id), ["001", "002", "003", "011", "012", "021", "027"]);
+  assert.deepEqual(ledger.decisions.filter(d => d.gaps.length).map(d => d.id), ["001", "002", "003", "011", "012", "014", "021", "027"]);
   assert.ok(ledger.openItems.some(o => o.id === "legacy-campaign-acceptance" && o.severity === "critical" && o.status === "open"));
   // II.4 debt closed by code carries its evidence; what needs primary sources stays open.
   assert.deepEqual(ledger.openItems.filter(o => o.status === "resolved").map(o => o.id), ["ii4-geographic-hierarchy", "ii4-established-character",
@@ -64,7 +64,7 @@ test("the evidence ledger maps all 29 register decisions to tests that exist, an
 test("the current release is not acceptable, and says exactly why", () => {
   const report = evaluateAcceptance(ledger, allPass(ledger));
   assert.equal(report.ready, false);
-  assert.deepEqual(report.counts, { accepted: 0, excepted: 0, awaiting_confirmation: 22, partial: 7, failing: 0, no_evidence: 0 });
+  assert.deepEqual(report.counts, { accepted: 0, excepted: 0, awaiting_confirmation: 21, partial: 8, failing: 0, no_evidence: 0 });
   assert.match(report.blockers[0]!, /^29 of 29 decisions lack confirmed evidence/);
   assert.ok(report.blockers.some(b => b.includes("legacy-campaign-acceptance (critical")));
   assert.equal(report.blockers.filter(b => b.includes("(high")).length, 1);
@@ -150,4 +150,14 @@ test("drafted exception requests are valid ledger entries once the owner signs t
   const both = evaluateAcceptance(validateLedger(withDeferrals(true)), allPass(signed));
   assert.deepEqual(both.blockers, ["22 of 29 decisions lack confirmed evidence or an approved exception."]);
   assert.equal(both.notes.filter(n => n.includes("deferred by Synthetic Owner")).length, 2);
+});
+
+test("the III.0 audit lists every decision with its current ledger status and records no sign-off", () => {
+  const audit = readFileSync("docs/phase-III/III.0-requirements-audit.md", "utf8");
+  const report = evaluateAcceptance(ledger, allPass(ledger));
+  const rows = new Map([...audit.matchAll(/^\| (\d{3}) \| [^|]+ \| ([a-z ]+) \|/gm)].map(m => [m[1]!, m[2]!]));
+  assert.deepEqual([...rows.keys()], ledger.decisions.map(d => d.id), "all 29 decisions, in order");
+  for (const d of report.decisions) assert.equal(rows.get(d.id), d.status.replace(/_/g, " "), `decision ${d.id} matches the ledger`);
+  assert.match(audit, /Full-wording review: \*\*pending \(owner\)\*\* for all 29\./);
+  assert.ok(ledger.decisions.every(d => d.confirmation === null) && ledger.exceptions.length === 0);
 });

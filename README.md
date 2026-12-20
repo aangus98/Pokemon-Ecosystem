@@ -238,8 +238,8 @@ current test evidence or an exception its approver signed. Unresolved
 critical or high items block the release.
 
 **The report currently says the release is not ready.** All 29 register
-decisions are mapped to passing tests. 22 await the owner's confirmation and
-7 have known gaps, listed in
+decisions are mapped to passing tests. 21 await the owner's confirmation and
+8 have known gaps, listed in
 [docs/decision-evidence-map.md](docs/decision-evidence-map.md). Phase II.5
 still needs the real legacy documents, and II.4 regional connectivity still
 needs verified sources.

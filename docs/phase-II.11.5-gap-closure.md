@@ -82,8 +82,9 @@ carry:
 
 Every choice is checked before anything is created. A refused request changes
 nothing. A policy without the new fields grants none of them, so earlier
-campaigns behave as before. All of it reloads from SQLite. This closes the
-remaining gap on decision 014.
+campaigns behave as before. All of it reloads from SQLite. This closed the
+gap then recorded on decision 014. The III.0 audit later reopened 014 on the
+owner's reading of its full-control mandate.
 
 ## Organic local generation (II.4)
 

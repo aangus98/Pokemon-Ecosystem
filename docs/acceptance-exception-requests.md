@@ -44,7 +44,7 @@ Section C drafts both deferrals.
 | A4 | Decision 002 Hybrid World Generation | Connectivity and settlements unverified | Except |
 | A5 | Decision 021 Hierarchical Geography and Spatial Simulation | Connectivity illustrative | Except |
 | A6 | Decision 027 Structured Legacy Campaign Import | Real legacy campaign not imported | Except only with C1 |
-| B1 | Decision 012 Emergent Storytelling with Controlled Narrative Intervention | Scope unclear against the full wording | Owner review first; except only if the wording needs more |
+| B1 | Decision 012 Emergent Storytelling with Controlled Narrative Intervention | Broader causal events needed (owner's plan) | Do the work in III.5 |
 | B2 | Decision 014 Fully Customized Character Creation | Closed by work (see below) | No exception needed |
 | C1 | Open item: legacy campaign acceptance (II.5, critical) | Six documents not supplied | Defer |
 | C2 | Open item: regional connectivity (II.4, high) | No verified network | Defer |
@@ -223,15 +223,11 @@ blocks the release.
 
 ### B1. Decision 012: Emergent Storytelling with Controlled Narrative Intervention
 
-The gap is a question, not missing material. AI-proposed causal events are
-limited to route-change grounds (II.3.5). Whether that is enough depends on
-the register's full wording, which only the owner has.
-
-**Recommended:** the owner reads decision 012's full wording.
-- If route-grounded, player-approved intervention satisfies it, the gap can
-  be removed and the decision confirmed.
-- If the wording requires wider intervention, record what it needs; then
-  either schedule the work or except with the draft below.
+**Update (III.0 audit):** the owner's Phase III plan states that decision 012
+permits causally supported AI-proposed events beyond route changes. The gap
+is therefore scoped work for III.5, not a wording question. The draft below
+is kept only in case the owner chooses to ship before III.5; it is not
+recommended.
 
 ```json
 {
@@ -252,8 +248,13 @@ now carries, within the campaign's policy:
 - appearance;
 - a starting companion of an allowed species.
 
-See [phase-II.11.5-gap-closure.md](phase-II.11.5-gap-closure.md). Decision
-014 now awaits the owner's confirmation like the others.
+See [phase-II.11.5-gap-closure.md](phase-II.11.5-gap-closure.md).
+
+**Update (III.0 audit):** the owner's Phase III plan reads 014 as full owner
+control of the starting character. Family, qualifications, property and
+institutional history are not yet part of the creation request, and policy
+limits can refuse the owner's choices, so 014 is partial again. This is
+work for III.3 and III.6, not an exception.
 
 ## C. Open-item deferrals
 
@@ -307,12 +308,12 @@ Merge into the `ii4-regional-connectivity` open item:
 
 If the owner approves A1–A6 and both deferrals (C1, C2), then decides B1,
 the report would show:
-- 22 decisions awaiting confirmation, including 014;
+- 21 decisions awaiting confirmation;
 - 6 excepted;
-- 012 resolved one way or the other;
+- 012 and 014 still partial until their III.5 and III.3/III.6 work is done;
 - no open item blocking: the two deferrals and geographic provenance appear
   as notes.
 
-The release becomes ready only once the owner has also confirmed the 22
-decisions with complete evidence. Each confirmation is recorded on the
+The release becomes ready only once the owner has also confirmed the 21
+decisions with complete evidence, and 012 and 014 are complete. Each confirmation is recorded on the
 decision itself.
