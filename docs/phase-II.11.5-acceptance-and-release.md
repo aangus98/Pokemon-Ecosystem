@@ -35,9 +35,13 @@ The rules (`engine/acceptance.ts`):
 **Release blockers:**
 - any decision that is not accepted or excepted;
 - any failing evidence;
-- any open item of **critical** or **high** severity.
+- any open item of **critical** or **high** severity, unless the owner has
+  deferred it.
 
-Medium items are reported but don't block.
+Medium items, and items the owner deferred, are reported as notes and don't
+block. A **deferral** is the owner's signed decision to ship without an open
+item for now. It sets the item's status to `deferred` and needs a reason, an
+approver and a date. It never marks the work as done.
 
 **Ledger checks.** The ledger itself is validated strictly:
 - decisions are numbered 001–029, in order, with every field present;
@@ -46,7 +50,9 @@ Medium items are reported but don't block.
 - a confirmation or exception needs an approver and a date;
 - a decision with gaps cannot be confirmed: it needs the work done or an
   exception;
-- an item marked resolved needs test evidence.
+- an item marked resolved needs test evidence;
+- an item marked deferred needs a signed deferral, and only a deferred item
+  may carry one.
 
 ## The decision map
 

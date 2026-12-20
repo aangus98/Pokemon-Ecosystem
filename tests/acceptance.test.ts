@@ -92,6 +92,11 @@ test("evidence must pass in the same run; gaps need work or an exception; only t
   assert.equal(evaluateAcceptance(items("critical"), pass).ready, false);
   assert.equal(evaluateAcceptance(items("high"), pass).ready, false);
   assert.deepEqual([evaluateAcceptance(items("medium"), pass).ready, evaluateAcceptance(items("medium"), pass).notes.length], [true, 1]);
+  // An owner-signed deferral turns a critical item from a blocker into a note that names who deferred it.
+  const deferred = synthetic({ openItems: [{ id: "x", phase: "II.0", severity: "critical", status: "deferred", summary: "Synthetic item.",
+    deferral: { reason: "Material not available.", approvedBy: "Synthetic Owner", approvedOn: "2030-01-02" } }] }, { confirmation: confirmed });
+  const r = evaluateAcceptance(deferred, pass);
+  assert.deepEqual([r.ready, r.blockers, r.notes], [true, [], ["II.0 x (critical, deferred by Synthetic Owner on 2030-01-02): Material not available."]]);
 });
 
 test("the ledger refuses guessed titles, unapproved sign-offs and unevidenced resolutions", () => {
@@ -108,13 +113,22 @@ test("the ledger refuses guessed titles, unapproved sign-offs and unevidenced re
     bad({ ...base, exceptions: [e] }, /exception needs/);
   bad({ ...base, openItems: [{ id: "x", phase: "II.0", severity: "high", status: "resolved", summary: "s" }] }, /resolution needs test evidence/);
   bad({ ...base, openItems: [{ id: "x", phase: "II.0", severity: "blocker", status: "open", summary: "s" }] }, /Invalid open item/);
+  const signature = { reason: "r", approvedBy: "Synthetic Owner", approvedOn: "2030-01-02" };
+  bad({ ...base, openItems: [{ id: "x", phase: "II.0", severity: "high", status: "deferred", summary: "s" }] }, /deferral goes with status "deferred"/);
+  bad({ ...base, openItems: [{ id: "x", phase: "II.0", severity: "high", status: "open", summary: "s", deferral: signature }] }, /deferral goes with status "deferred"/);
+  for (const deferral of [{ ...signature, approvedBy: "" }, { ...signature, approvedOn: "YYYY-MM-DD" }, { ...signature, extra: true }])
+    bad({ ...base, openItems: [{ id: "x", phase: "II.0", severity: "high", status: "deferred", summary: "s", deferral }] }, /deferral needs/);
 });
 
 test("drafted exception requests are valid ledger entries once the owner signs them, and none is in the ledger", () => {
   assert.deepEqual(ledger.exceptions, [], "no exception is recorded on the owner's behalf");
   const doc = readFileSync("docs/acceptance-exception-requests.md", "utf8");
   assert.match(doc, /Status: DRAFT/);
-  const drafts = [...doc.matchAll(/```json\n([\s\S]*?)\n```/g)].map(m => JSON.parse(m[1]!) as { decisionId: string; approvedBy: string; approvedOn: string });
+  const blocks = [...doc.matchAll(/```json\n([\s\S]*?)\n```/g)].map(m => JSON.parse(m[1]!) as Record<string, unknown>);
+  const drafts = blocks.filter(b => "decisionId" in b) as { decisionId: string; approvedBy: string; approvedOn: string }[];
+  const deferrals = blocks.filter(b => "deferral" in b) as { id: string; status: string; deferral: { reason: string; approvedBy: string; approvedOn: string } }[];
+  assert.equal(drafts.length + deferrals.length, blocks.length);
+  assert.ok(ledger.openItems.every(o => o.status !== "deferred"), "no open item is deferred on the owner's behalf");
   assert.deepEqual(drafts.map(d => d.decisionId), ["001", "011", "003", "002", "021", "027", "012"]);
   for (const d of drafts) assert.deepEqual([d.approvedBy, d.approvedOn], ["OWNER NAME", "YYYY-MM-DD"], `draft ${d.decisionId} is unsigned`);
   // Unsigned drafts are refused; signed ones validate and settle only gapped decisions.
@@ -124,4 +138,16 @@ test("drafted exception requests are valid ledger entries once the owner signs t
   const report = evaluateAcceptance(signed, allPass(signed));
   assert.equal(report.counts.excepted, 7);
   assert.equal(report.ready, false, "open items and unconfirmed decisions still block");
+  // The deferral drafts name the two blocking items; signed, only unconfirmed decisions still block.
+  assert.deepEqual(deferrals.map(d => [d.id, d.status]), [["legacy-campaign-acceptance", "deferred"], ["ii4-regional-connectivity", "deferred"]]);
+  for (const d of deferrals) assert.deepEqual([d.deferral.approvedBy, d.deferral.approvedOn], ["OWNER NAME", "YYYY-MM-DD"], `deferral of ${d.id} is unsigned`);
+  const sign = (o: { deferral: object }) => ({ ...o, deferral: { ...o.deferral, approvedBy: "Synthetic Owner", approvedOn: "2027-01-01" } });
+  const withDeferrals = (signOff: boolean) => ({ ...signed, openItems: signed.openItems.map(o => {
+    const d = deferrals.find(x => x.id === o.id);
+    return d ? { ...o, ...(signOff ? sign(d) : d) } : o;
+  }) });
+  assert.throws(() => validateLedger(withDeferrals(false)), /deferral needs/);
+  const both = evaluateAcceptance(validateLedger(withDeferrals(true)), allPass(signed));
+  assert.deepEqual(both.blockers, ["22 of 29 decisions lack confirmed evidence or an approved exception."]);
+  assert.equal(both.notes.filter(n => n.includes("deferred by Synthetic Owner")).length, 2);
 });

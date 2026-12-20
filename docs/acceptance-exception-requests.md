@@ -1,15 +1,16 @@
 # Acceptance exception requests (draft)
 
 **Status: DRAFT for the product owner. Nothing here is approved.**
-`acceptance/decision-evidence.json` holds no exceptions. Each request below
-takes effect only if the owner:
-1. copies its entry into the ledger's `exceptions` list;
+`acceptance/decision-evidence.json` holds no exceptions and no deferrals.
+Each request below takes effect only if the owner:
+1. copies its entry into the ledger: an exception into the `exceptions`
+   list, a deferral onto its open item;
 2. fills in their own name and the approval date;
 3. commits the change.
 
 A test checks that every draft entry below would validate once those two
 fields are filled in. The same test checks that the ledger itself holds no
-exceptions until that happens.
+exceptions or deferrals until that happens.
 
 ## How exceptions work
 
@@ -19,14 +20,19 @@ still pass, and an exception never hides a failing test. An excepted decision
 shows as `excepted`, with the approver, date and reason, in the acceptance
 report and the review sheet.
 
-**Open items can't be excepted.** The ledger can only except decisions. Two
-open items still block the release, whatever happens to the decisions:
+**Open items are deferred, not excepted.** Exceptions apply to decisions.
+Two open items block the release whatever happens to the decisions:
 - II.5 legacy campaign acceptance (critical);
 - II.4 regional connectivity (high).
 
-Section C drafts deferral requests for them. The ledger has no field to
-record a deferral yet: adding one, with an approver and a date as exceptions
-have, is a small code change, made only if the owner wants it.
+A **deferral** is the owner's signed decision to ship without an open item
+for now. To record one, set the item's `status` to `"deferred"` and add a
+`deferral` with a `reason`, `approvedBy` and `approvedOn`. The ledger refuses
+a deferral that is missing any of these.
+
+A deferred item is reported as a note, naming who deferred it and when,
+instead of as a blocker. It is not marked resolved: the work stays to be done.
+Section C drafts both deferrals.
 
 ## Summary
 
@@ -40,8 +46,8 @@ have, is a small code change, made only if the owner wants it.
 | A6 | Decision 027 Structured Legacy Campaign Import | Real legacy campaign not imported | Except only with C1 |
 | B1 | Decision 012 Emergent Storytelling with Controlled Narrative Intervention | Scope unclear against the full wording | Owner review first; except only if the wording needs more |
 | B2 | Decision 014 Fully Customized Character Creation | Traits and companion not in the creation request | Close with work, not an exception |
-| C1 | Open item: legacy campaign acceptance (II.5, critical) | Six documents not supplied | Defer (needs a ledger change) |
-| C2 | Open item: regional connectivity (II.4, high) | No verified network | Defer (needs a ledger change) |
+| C1 | Open item: legacy campaign acceptance (II.5, critical) | Six documents not supplied | Defer |
+| C2 | Open item: regional connectivity (II.4, high) | No verified network | Defer |
 
 Geographic provenance (II.4, medium) is reported but doesn't block, so no
 request is drafted for it.
@@ -247,7 +253,7 @@ Either is a short milestone. An exception would defer work that is within
 reach, so no draft entry is given. If the owner prefers to ship without it,
 an entry can follow the pattern above.
 
-## C. Open-item deferrals (need a ledger change)
+## C. Open-item deferrals
 
 ### C1. Legacy campaign acceptance (II.5, critical)
 
@@ -258,6 +264,20 @@ meanwhile. The private documents stay outside the public repository.
 **Effect:** the release ships without the legacy campaign. New campaigns are
 unaffected.
 
+Merge into the `legacy-campaign-acceptance` open item:
+
+```json
+{
+  "id": "legacy-campaign-acceptance",
+  "status": "deferred",
+  "deferral": {
+    "reason": "The six legacy campaign documents are not available for this release. Phase II.5 acceptance is deferred until they are supplied; nothing is imported or invented meanwhile, and the private documents stay outside the public repository.",
+    "approvedBy": "OWNER NAME",
+    "approvedOn": "YYYY-MM-DD"
+  }
+}
+```
+
 ### C2. Regional connectivity (II.4, high)
 
 **Request:** defer verified roads, trails, waterways, terminals and realistic
@@ -267,10 +287,19 @@ illustrative.
 **Effect:** travel works, but distances are illustrative. Pairs with A4 and
 A5.
 
-To record either deferral, the ledger needs a `deferred` status for open
-items. Like an exception, a deferral would require `reason`, `approvedBy`
-and `approvedOn`, and the acceptance report would list it as a note instead
-of a blocker.
+Merge into the `ii4-regional-connectivity` open item:
+
+```json
+{
+  "id": "ii4-regional-connectivity",
+  "status": "deferred",
+  "deferral": {
+    "reason": "No verified source for roads, trails, waterways, terminals and distances is available for this release. Verified regional connectivity is deferred until sources are supplied; current links stay labelled illustrative.",
+    "approvedBy": "OWNER NAME",
+    "approvedOn": "YYYY-MM-DD"
+  }
+}
+```
 
 ## What approval would change
 
@@ -278,7 +307,9 @@ If the owner approves A1–A6 and both deferrals (C1, C2), then decides B1 and
 B2, the report would show:
 - 21 decisions awaiting confirmation;
 - 6 excepted;
-- 012 and 014 resolved one way or the other.
+- 012 and 014 resolved one way or the other;
+- no open item blocking: the two deferrals and geographic provenance appear
+  as notes.
 
 The release becomes ready only once the owner has also confirmed the 21
 decisions with complete evidence. Each confirmation is recorded on the

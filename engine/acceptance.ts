@@ -1,6 +1,6 @@
 /** Release acceptance (II.11.5): every approved design decision needs passing
  * test evidence or an exception the product owner approved, and no unresolved
- * critical or high item may remain. Pure: test results are supplied by the caller. */
+ * critical or high item may remain unless the owner deferred it. Pure: test results are supplied by the caller. */
 export type Severity = "critical" | "high" | "medium";
 export interface EvidenceRef { readonly file: string; readonly test: string }
 export type Coverage = "substantial" | "partial" | "pipeline_only" | "later_phase";
@@ -19,7 +19,16 @@ export interface DecisionEntry {
   readonly confirmation: Confirmation | null;
 }
 export interface DecisionException { readonly decisionId: string; readonly reason: string; readonly approvedBy: string; readonly approvedOn: string }
-export interface OpenItem { readonly id: string; readonly phase: string; readonly severity: Severity; readonly status: "open" | "needs_review" | "resolved"; readonly summary: string; readonly evidence?: readonly EvidenceRef[] }
+/** The owner's signed decision to ship without an open item, for now. It records
+ * the item as a note rather than a blocker; it never marks the work as done. */
+export interface Deferral { readonly reason: string; readonly approvedBy: string; readonly approvedOn: string }
+export interface OpenItem {
+  readonly id: string; readonly phase: string; readonly severity: Severity;
+  readonly status: "open" | "needs_review" | "resolved" | "deferred"; readonly summary: string;
+  readonly evidence?: readonly EvidenceRef[];
+  /** Required exactly when status is "deferred". */
+  readonly deferral?: Deferral;
+}
 export interface EvidenceLedger {
   readonly version: 1;
   /** titlesFrom names where the titles came from; normativeText says whether the full wording is available. */
@@ -37,7 +46,7 @@ export interface AcceptanceReport {
   readonly decisions: readonly DecisionResult[];
   /** Release blockers: failing evidence, and unresolved critical or high items. */
   readonly blockers: readonly string[];
-  /** Reported, not blocking: unresolved medium items. */
+  /** Reported, not blocking: unresolved medium items, and items the owner deferred. */
   readonly notes: readonly string[];
 }
 
@@ -85,9 +94,12 @@ export function validateLedger(input: unknown): EvidenceLedger {
   const ids = new Set<string>();
   for (const o of input.openItems) {
     if (!record(o) || !text(o.id, 80) || ids.has(o.id) || !text(o.phase, 20) || !["critical", "high", "medium"].includes(o.severity as string) ||
-      !["open", "needs_review", "resolved"].includes(o.status as string) || !text(o.summary, 500) ||
-      (o.evidence !== undefined && (!Array.isArray(o.evidence) || !o.evidence.every(ref))) || Object.keys(o).some(k => !["id", "phase", "severity", "status", "summary", "evidence"].includes(k)))
+      !["open", "needs_review", "resolved", "deferred"].includes(o.status as string) || !text(o.summary, 500) ||
+      (o.evidence !== undefined && (!Array.isArray(o.evidence) || !o.evidence.every(ref))) || Object.keys(o).some(k => !["id", "phase", "severity", "status", "summary", "evidence", "deferral"].includes(k)))
       throw new Error("Invalid open item.");
+    if ((o.status === "deferred") !== (o.deferral !== undefined)) throw new Error(`Open item ${o.id}: a deferral goes with status "deferred", and only with it.`);
+    if (o.deferral !== undefined && (!record(o.deferral) || Object.keys(o.deferral).length !== 3 || !text(o.deferral.reason, 1000) || !text(o.deferral.approvedBy, 120) || !date(o.deferral.approvedOn)))
+      throw new Error(`Open item ${o.id}: a deferral needs a reason, its approver and an approval date.`);
     if (o.status === "resolved" && !(Array.isArray(o.evidence) && o.evidence.length)) throw new Error(`Open item ${o.id}: resolution needs test evidence.`);
     ids.add(o.id as string);
   }
@@ -117,6 +129,11 @@ export function evaluateAcceptance(ledger: EvidenceLedger, results: ReadonlyMap<
     if (o.status === "resolved") {
       const bad = failing(o.evidence ?? []);
       if (bad.length) blockers.push(`${o.phase} ${o.id}: resolution evidence is failing.`);
+      continue;
+    }
+    if (o.status === "deferred") {
+      const d = o.deferral!;
+      notes.push(`${o.phase} ${o.id} (${o.severity}, deferred by ${d.approvedBy} on ${d.approvedOn}): ${d.reason}`);
       continue;
     }
     (o.severity === "medium" ? notes : blockers).push(`${o.phase} ${o.id} (${o.severity}, ${o.status}): ${o.summary}`);
