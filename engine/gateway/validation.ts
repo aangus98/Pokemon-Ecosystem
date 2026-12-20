@@ -58,6 +58,10 @@ export function parsePlayerIntent(input:unknown):PlayerIntent {
     case "travel":
       exact(value,["kind","destinationId"]);
       return {kind:"travel",destinationId:text(value.destinationId)};
+    case "advance_time":
+      exact(value,["kind","unit","count"]);
+      if(!["minute","hour","day","week","month","year"].includes(value.unit as string))throw new Error("Invalid unit of time.");
+      return {kind:"advance_time",unit:value.unit as "minute"|"hour"|"day"|"week"|"month"|"year",count:integer(value.count,1,1000)};
     case "wait":
       exact(value,["kind","requestedSeconds"]);
       return {kind:"wait",requestedSeconds:integer(value.requestedSeconds,1)};

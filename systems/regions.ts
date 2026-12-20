@@ -82,7 +82,7 @@ export class RegionsSystem {
   private counter = 0;
 
   constructor(private readonly world: RegionsWorld) {
-    world.events.registerHandler(TICK, { execute: (_e, report) => report(this.hour()) });
+    world.events.registerHandler(TICK, { routine: true, execute: (_e, report) => report(this.hour()) });
   }
 
   // ---------------------------------------------------------------- regions

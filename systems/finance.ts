@@ -83,7 +83,7 @@ export class FinanceSystem {
   private lastMonth: string | null = null;
 
   constructor(private readonly world: FinanceWorld) {
-    world.events.registerHandler(TICK, { execute: (_e, report) => report(this.day()) });
+    world.events.registerHandler(TICK, { routine: true, execute: (_e, report) => report(this.day()) });
   }
 
   // ---------------------------------------------------------------- money

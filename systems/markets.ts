@@ -111,7 +111,7 @@ export class MarketsSystem {
   private stepped = new Map<string, SimulationTime>();
 
   constructor(private readonly world: MarketsWorld) {
-    world.events.registerHandler(TICK, { execute: (_e, report) => report(this.day()) });
+    world.events.registerHandler(TICK, { routine: true, execute: (_e, report) => report(this.day()) });
   }
 
   goods(): Good[] { return structuredClone([...GOODS]); }

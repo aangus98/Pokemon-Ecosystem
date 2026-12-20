@@ -87,7 +87,7 @@ export class PopulationsSystem {
   private stepped = new Map<EntityId, SimulationTime>();
 
   constructor(private readonly world: PopulationsWorld) {
-    world.events.registerHandler(TICK, { execute: (_e, report) => report(this.day()) });
+    world.events.registerHandler(TICK, { routine: true, execute: (_e, report) => report(this.day()) });
   }
 
   // ---------------------------------------------------------------- setting up

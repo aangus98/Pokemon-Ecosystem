@@ -86,7 +86,7 @@ export class FamiliesSystem {
   private counters = { person: 0, partnership: 0, clutch: 0 };
 
   constructor(private readonly world: FamiliesWorld) {
-    world.events.registerHandler(TICK, { execute: (_e, report) => report(this.day()) });
+    world.events.registerHandler(TICK, { routine: true, execute: (_e, report) => report(this.day()) });
   }
 
   // ---------------------------------------------------------------- people

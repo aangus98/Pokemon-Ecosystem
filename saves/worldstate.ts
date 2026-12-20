@@ -73,6 +73,8 @@ import { InheritanceSystem } from "../systems/inheritance.js";
 import type { InheritanceSnapshot } from "../systems/inheritance.js";
 import { DevelopmentSystem } from "../systems/development.js";
 import type { DevelopmentSnapshot } from "../systems/development.js";
+import { TimekeepingSystem } from "../systems/timekeeping.js";
+import type { TimekeepingSnapshot } from "../systems/timekeeping.js";
 import type { MindSnapshot } from "../systems/psychology.js";
 import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
@@ -210,6 +212,7 @@ export interface WorldSnapshot {
   families?: FamiliesSnapshot;
   inheritance?: InheritanceSnapshot;
   development?: DevelopmentSnapshot;
+  timekeeping?: TimekeepingSnapshot;
 }
 
 // ==========================================
@@ -280,6 +283,7 @@ interface ModuleInstances {
   families:FamiliesSystem;
   inheritance:InheritanceSystem;
   development:DevelopmentSystem;
+  timekeeping:TimekeepingSystem;
 }
 export class WorldState {
 
@@ -370,6 +374,7 @@ export class WorldState {
   get families():FamiliesSystem{return this.requireModule("families");}
   get inheritance():InheritanceSystem{return this.requireModule("inheritance");}
   get development():DevelopmentSystem{return this.requireModule("development");}
+  get timekeeping():TimekeepingSystem{return this.requireModule("timekeeping");}
 
   constructor(options: CreateWorldOptions) {
 
@@ -453,7 +458,8 @@ export class WorldState {
       regions:()=>new RegionsSystem(this),
       families:()=>new FamiliesSystem(this),
       inheritance:()=>new InheritanceSystem(this),
-      development:()=>new DevelopmentSystem(this)
+      development:()=>new DevelopmentSystem(this),
+      timekeeping:()=>new TimekeepingSystem(this)
     };
     if(options.relationshipSnapshot!==undefined)this.#modulePlan.require("relationships");
     const install=<K extends OptionalModuleId>(id:K)=>{this.#instances[id]=factories[id]();};
@@ -610,6 +616,7 @@ export class WorldState {
     const familiesSystem = this.optionalModule("families");
     const inheritanceSystem = this.optionalModule("inheritance");
     const developmentSystem = this.optionalModule("development");
+    const timekeepingSystem = this.optionalModule("timekeeping");
 
     return {
       metadata: structuredClone(this.metadata),
@@ -661,6 +668,7 @@ export class WorldState {
       ...(familiesSystem&&!familiesSystem.isEmpty() ? { families: familiesSystem.exportSnapshot() } : {}),
       ...(inheritanceSystem&&!inheritanceSystem.isEmpty() ? { inheritance: inheritanceSystem.exportSnapshot() } : {}),
       ...(developmentSystem&&!developmentSystem.isEmpty() ? { development: developmentSystem.exportSnapshot() } : {}),
+      ...(timekeepingSystem&&!timekeepingSystem.isEmpty() ? { timekeeping: timekeepingSystem.exportSnapshot() } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -778,6 +786,7 @@ export class WorldState {
     if(snapshot.families!==undefined)world.families.restore(snapshot.families);
     if(snapshot.inheritance!==undefined)world.inheritance.restore(snapshot.inheritance);
     if(snapshot.development!==undefined)world.development.restore(snapshot.development);
+    if(snapshot.timekeeping!==undefined)world.timekeeping.restore(snapshot.timekeeping);
     world.#live=true;
     return world;
   }

@@ -84,7 +84,7 @@ export class InheritanceSystem {
   private continuations: Continuation[] = [];
 
   constructor(private readonly world: InheritanceWorld) {
-    world.events.registerHandler(TICK, { execute: (_e, report) => report(this.day()) });
+    world.events.registerHandler(TICK, { routine: true, execute: (_e, report) => report(this.day()) });
   }
 
   // ---------------------------------------------------------------- wills

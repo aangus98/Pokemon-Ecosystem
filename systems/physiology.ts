@@ -95,7 +95,7 @@ export class PhysiologySystem {
   private nextId = 1;
 
   constructor(private readonly world: PhysiologyWorld) {
-    world.events.registerHandler(TICK, { execute: (_e, report) => report(this.tick()) });
+    world.events.registerHandler(TICK, { routine: true, execute: (_e, report) => report(this.tick()) });
   }
 
   // ---------------------------------------------------------------- bodies

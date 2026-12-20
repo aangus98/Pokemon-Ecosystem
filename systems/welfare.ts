@@ -98,7 +98,7 @@ export class WelfareSystem {
   private sanctuary: WelfareSnapshot["sanctuary"] = null;
 
   constructor(private readonly world: WelfareWorld) {
-    world.events.registerHandler(TICK, { execute: (_e, report) => report(this.day()) });
+    world.events.registerHandler(TICK, { routine: true, execute: (_e, report) => report(this.day()) });
   }
 
   // ---------------------------------------------------------------- custody
