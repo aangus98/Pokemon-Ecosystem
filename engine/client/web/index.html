@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Living World</title>
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><h1>Living World</h1><p id="campaign" class="muted">Connecting…</p></div>
+  <div class="bar-right">
+    <span id="clock" class="pill" title="Simulation time">—</span>
+    <span id="revision" class="pill" title="Campaign revision">rev —</span>
+    <button id="refresh" type="button">Refresh</button>
+  </div>
+</header>
+<div id="notice" class="notice" role="status" hidden></div>
+<div id="pending" class="pending" role="status" hidden></div>
+<main class="grid">
+  <section class="panel" aria-labelledby="status-h">
+    <h2 id="status-h">Status</h2>
+    <ul id="status" class="facts"></ul>
+  </section>
+  <section class="panel" aria-labelledby="choices-h">
+    <h2 id="choices-h">What will you do?</h2>
+    <p class="muted small">Choices come from the world as it stands. A choice is a proposal: nothing happens until you approve it.</p>
+    <div id="choices" class="choices"></div>
+    <h2 id="journal-h">Journal</h2>
+    <ol id="journal" class="journal" aria-labelledby="journal-h"></ol>
+  </section>
+  <section class="panel" aria-label="Records">
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="history" aria-selected="true">History</button>
+      <button type="button" role="tab" data-tab="knowledge" aria-selected="false">Knowledge</button>
+      <button type="button" role="tab" data-tab="entity" aria-selected="false">Entity</button>
+      <button type="button" role="tab" data-tab="advanced" aria-selected="false">Advanced</button>
+    </nav>
+    <div data-pane="history" class="pane">
+      <form id="history-form" class="row"><input id="history-topic" placeholder="Topic (optional)" maxlength="80"><button>Search</button></form>
+      <ul id="history" class="facts"></ul>
+      <button id="history-more" type="button" hidden>More</button>
+    </div>
+    <div data-pane="knowledge" class="pane" hidden>
+      <form id="knowledge-form" class="row"><input id="knowledge-topic" placeholder="Topic (optional)" maxlength="80"><button>Search</button></form>
+      <ul id="knowledge" class="facts"></ul>
+      <button id="knowledge-more" type="button" hidden>More</button>
+    </div>
+    <div data-pane="entity" class="pane" hidden>
+      <form id="entity-form" class="row"><input id="entity-id" placeholder="Entity ID" maxlength="200" required><button>Look up</button></form>
+      <ul id="entity" class="facts"></ul>
+    </div>
+    <div data-pane="advanced" class="pane" hidden>
+      <h3>Declare an action</h3>
+      <p class="muted small">Write an intent as JSON, as the gateway contract defines it. The engine decides whether it is possible and what it costs.</p>
+      <form id="intent-form">
+        <textarea id="intent-json" rows="4" spellcheck="false">{"kind":"wait","requestedSeconds":900}</textarea>
+        <button>Propose</button>
+      </form>
+      <h3>Recover a proposal</h3>
+      <form id="recover-form" class="row"><input id="recover-id" placeholder="Proposal ID" maxlength="200" required><button>Recover</button></form>
+      <h3>Correct a name</h3>
+      <p class="muted small">An audited correction to an entity's recorded name. You see its effect before you confirm.</p>
+      <form id="correct-form" class="stack">
+        <input id="correct-id" placeholder="Entity ID" maxlength="200" required>
+        <input id="correct-name" placeholder="Correct name" maxlength="200" required>
+        <input id="correct-reason" placeholder="Reason" maxlength="1000" required>
+        <button>Preview correction</button>
+      </form>
+    </div>
+  </section>
+</main>
+<dialog id="review" aria-labelledby="review-h">
+  <form method="dialog" class="dialog">
+    <h2 id="review-h">Review your action</h2>
+    <p id="review-label" class="lead"></p>
+    <p class="muted small">Exactly this will be submitted to the engine at revision <strong id="review-rev"></strong>:</p>
+    <pre id="review-intent"></pre>
+    <p id="review-note" class="small"></p>
+    <p class="muted small">Proposal <code id="review-id"></code></p>
+    <div class="row end">
+      <button id="review-cancel" value="cancel" type="submit">Not now</button>
+      <button id="review-confirm" value="confirm" type="submit" class="primary">Approve and act</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="correction" aria-labelledby="correction-h">
+  <form method="dialog" class="dialog">
+    <h2 id="correction-h">Confirm correction</h2>
+    <p><span id="correction-before"></span> → <strong id="correction-after"></strong></p>
+    <ul id="correction-impact" class="small"></ul>
+    <div class="row end">
+      <button value="cancel" type="submit">Cancel</button>
+      <button id="correction-confirm" value="confirm" type="submit" class="primary">Apply correction</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

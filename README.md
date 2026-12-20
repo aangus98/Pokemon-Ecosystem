@@ -172,6 +172,18 @@ Time can now be skipped by the minute, hour, day, week, month or year, until a d
 
 A synthetic coastal province can now be run for a century. It begins with six founding couples, a council, a bank and a field station whose founder publishes its first study. `npm run stress -- --years 100` audits every year for coherent dates, identities, accounts and archives, replays the second half from a mid-century save, and checks the Phase II.10 exit gate. Over the century the province reaches six generations: the founder's legacy passes to her descendants, play continues as her child and grandchild, and the station and its institute outlive her with their founding research on record. A 50-year replay reproduces the world exactly, and the run takes about two minutes, leaving a 6.4 MB save. Long runs exposed several problems, now fixed: random identifiers, accounts and ledgers that grew without limit, runaway wages and costs that rose year on year. See [docs/phase-II.10.5-long-term-stress.md](docs/phase-II.10.5-long-term-stress.md).
 
+## Graphical RPG client (Phase II.11.1)
+
+`npm run client:start` serves a browser interface for the running gateway on
+127.0.0.1 and prints a private launch link. It renders the gateway's status,
+choices, journal, history and knowledge, and it uses the same contracts as the
+terminal client rather than its own rules. Every action is shown as its exact
+intent and runs only after the player approves, and that approval is bound to
+a digest of what was shown. The host keeps the gateway credentials, so the
+browser never holds them. It also refuses other sites, other host names and
+requests without the launch key. The terminal and graphical clients can play
+the same campaign. See [docs/phase-II.11.1-rpg-client.md](docs/phase-II.11.1-rpg-client.md).
+
 ## Verify
 
 ```sh
