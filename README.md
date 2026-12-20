@@ -276,14 +276,23 @@ published revision is explained by sourced, correlated ledger records
 
 See [docs/phase-II.11.5-gap-closure.md](docs/phase-II.11.5-gap-closure.md).
 
-## Phase III (draft plan)
+## Phase III (plan v0.2, awaiting owner approval)
 
-The development roadmap ends with Phase II.11. A **draft, unapproved** Phase
-III plan proposes milestones to close the remaining acceptance gaps: the
-Version 1.0 legacy import, a real AI game master, hosted play, grounded canon
-and geography, narrative intervention, and regional content. It also lists
-the decisions the owner needs to make. See
-[docs/phase-III/README.md](docs/phase-III/README.md).
+The development roadmap ends with Phase II.11. Phase III follows the owner's
+revised plan: integrated gameplay, world content and release acceptance, in
+eight milestones:
+- III.0: a requirements and acceptance audit;
+- III.1: legacy campaigns and the Version 1.0 candidate;
+- III.2: a real AI game master;
+- III.3: connected gameplay and secure deployment;
+- III.4: world codices, provenance and spatial simulation;
+- III.5: emergent storytelling;
+- III.6: a populated regional pilot;
+- III.7: sustained gameplay, acceptance and release.
+
+The plan separates four release targets: a local preview, the Version 1.0
+candidate, an integrated regional pilot and the full release. It lists ten
+decisions for the owner. See [docs/phase-III/README.md](docs/phase-III/README.md).
 
 ## Verify
 
