@@ -135,6 +135,9 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 ## Organizations (Phase II.9.1)
 `systems/organizations.ts` makes governments, universities, companies and other organizations permanent world entities. Each has offices with defined powers and a succession order that fills a vacant leadership. Governments have nested jurisdictions, and their policies apply only within their borders. Organizations also have staff paid weekly from the treasury (shortfalls become arrears), goals marked met or missed, and a treasury whose ledger always reconciles. See [docs/phase-II.9.1-organizations.md](docs/phase-II.9.1-organizations.md).
 
+## Accounting (Phase II.9.2)
+`systems/accounting.ts` keeps a double-entry, append-only journal underneath the existing wallet and job interfaces. Wallets, shops, organization treasuries and household accounts all post balanced entries, and wages, grants, fares and deliveries name their counterparty. Mistakes are reversed, never erased. Statements show opening, running and closing balances. An audit checks that the books balance and reconcile with every wallet and treasury. Saves made before accounting can adopt their balances as labelled opening entries. See [docs/phase-II.9.2-accounting.md](docs/phase-II.9.2-accounting.md).
+
 ## Verify
 
 ```sh

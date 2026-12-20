@@ -219,8 +219,7 @@ export class InstitutionsSystem {
       if (block) return { ...p, score, outcome: "ineligible" as const, reasons: [...reasons, block] };
       if (p.amount > left) return { ...p, score, outcome: "declined" as const, reasons: [...reasons, "The budget is spent."] };
       left -= p.amount;
-      economy!.debit(i.payerId, p.amount);
-      economy!.credit(p.applicantId, p.amount);
+      economy!.transfer(i.payerId, p.applicantId, p.amount, `Grant from ${i.name} for study ${p.studyId}`, `grant:${callId}`);
       return { ...p, score, outcome: "funded" as const, reasons };
     });
     this.proposals = [...this.proposals.filter(p => p.callId !== callId), ...decided];

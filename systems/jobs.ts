@@ -157,7 +157,7 @@ export class JobSystem {
     }
 
     // If credit fails, the parcel stays with the courier and the deadline stays pending.
-    this.world.economy.credit(courierId, job.payout);
+    this.world.economy.credit(courierId, job.payout, { counterparty: "world:delivery-clients", memo: "Delivery payout", cause: "jobs" });
     const delivered: DeliveryJob = { ...job, status: "delivered", resolvedAt: now };
     this.deliveries.set(id, delivered);
     this.world.events.cancel(job.expiryEventId);

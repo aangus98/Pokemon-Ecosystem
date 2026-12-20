@@ -245,7 +245,7 @@ export class OrganizationsSystem {
   deposit(orgId: string, fromId: EntityId, value: number, memo: string): LedgerEntry {
     const org = this.active(orgId), economy = this.economy();
     if (!amount(value) || !text(memo)) throw new Error("A deposit needs a positive whole amount and a memo.");
-    economy.debit(fromId, value);
+    economy.debit(fromId, value, { counterparty: `organization:${org.id}`, memo, cause: "organizations" });
     return this.entry(org.id, value, `person:${fromId}`, memo, fromId);
   }
 
@@ -255,7 +255,7 @@ export class OrganizationsSystem {
     this.require(org, by, "spend");
     if (!amount(value) || !text(memo)) throw new Error("A payment needs a positive whole amount and a memo.");
     if (org.treasury < value) throw new Error("The treasury cannot cover it.");
-    this.economy().credit(toId, value);
+    this.economy().credit(toId, value, { counterparty: `organization:${org.id}`, memo, cause: "organizations" });
     return this.entry(org.id, -value, `person:${toId}`, memo, by);
   }
 
@@ -264,6 +264,7 @@ export class OrganizationsSystem {
     this.require(from, by, "spend");
     if (fromOrgId === toOrgId || !amount(value) || !text(memo)) throw new Error("A transfer needs another organization, a positive whole amount and a memo.");
     if (from.treasury < value) throw new Error("The treasury cannot cover it.");
+    this.world.optionalModule("accounting")?.record({ memo, cause: "organizations", postings: [{ account: `organization:${fromOrgId}`, amount: -value }, { account: `organization:${toOrgId}`, amount: value }] });
     this.entry(to.id, value, `organization:${fromOrgId}`, memo, by);
     return this.entry(from.id, -value, `organization:${toOrgId}`, memo, by);
   }
@@ -284,6 +285,13 @@ export class OrganizationsSystem {
     const now = this.world.getTime();
     this.world.entities.setStatus(org.entityId, EntityStatus.INACTIVE, now);
     return this.set(orgId, { status: "dissolved", history: [...org.history, { at: now, by, event: `Dissolved: ${reason}` }] });
+  }
+
+  /** Used only by accounting when a transaction is reversed. */
+  adjustForReversal(orgId: string, delta: number, memo: string): void {
+    const org = this.org(orgId);
+    if (org.treasury + delta < 0) throw new Error("The money has already been spent.");
+    this.entry(orgId, delta, "reversal", memo, null);
   }
 
   // ------------------------------------------------------------------- reads
@@ -361,7 +369,7 @@ export class OrganizationsSystem {
       return 0;
     }
     const out = Math.min(owed, org.treasury);
-    if (out > 0) { this.economy().credit(personId, out); this.entry(orgId, -out, `person:${personId}`, `Wages: ${s.role}`, null); }
+    if (out > 0) { this.economy().credit(personId, out, { counterparty: `organization:${orgId}`, memo: `Wages: ${s.role}`, cause: "organizations" }); this.entry(orgId, -out, `person:${personId}`, `Wages: ${s.role}`, null); }
     this.setStaff(orgId, personId, { paidThrough: final ? now : s.paidThrough + weeks * 7 * TIME.DAY, arrears: owed - out });
     return out;
   }

@@ -240,7 +240,7 @@ export class CareersSystem {
     const expected = c.hoursPerWeek * part, share = expected <= 0 ? 0 : c.workedThisWeek >= GOOD * expected ? 1 : c.workedThisWeek / expected;
     const due = Math.round(c.wagePerWeek * part * share), owed = c.arrears + due;
     const paid = Math.min(owed, economy?.getWallet(payer).balance ?? 0);
-    if (paid > 0) { economy!.debit(payer, paid); economy!.credit(c.employeeId, paid); }
+    if (paid > 0) economy!.transfer(payer, c.employeeId, paid, `Wages: ${c.title}`, `careers:${c.id}`);
     const week: Week = { endedAt: this.world.getTime(), worked: c.workedThisWeek, due, paid, good: share === 1 && part === 1 };
     this.setContract(contractId, { weeks: [...c.weeks, week], arrears: owed - paid, workedThisWeek: 0, weekStartedAt: c.weekStartedAt + 7 * TIME.DAY });
   }
