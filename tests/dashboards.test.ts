@@ -102,8 +102,10 @@ test("character, family, finance and timeline dashboards show the player's own r
   assert.ok(timeline.every((t, i) => i === 0 || timeline[i - 1]!.at >= t.at));
 
   // Nothing private to others, and no fate the player cannot know.
+  // Random entity IDs can contain any digits by chance (e.g. "4321"); check only the readable content.
+  const withoutIds = text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "<id>");
   for (const hidden of ["98765", "98 765", "4321", "Ottilie", ...world.families.exportSnapshot().people.filter(p => p.id === me || p.id === partner || p.id === child).map(p => isoAt(world, p.diesAt))])
-    assert.ok(!text.includes(hidden), `dashboards reveal ${hidden}`);
+    assert.ok(!withoutIds.includes(hidden), `dashboards reveal ${hidden}`);
   for (const p of f.exportSnapshot().partnerships) if (p.nextBirthAt !== null) assert.ok(!text.includes(isoAt(world, p.nextBirthAt)), "a planned birth is hidden");
   assert.ok(!text.includes("Fenwick Council") && !text.includes("treasury"));
 });
