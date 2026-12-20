@@ -67,7 +67,7 @@ across **all** phases. For each one it records:
 - the crosswalk's coverage label, phases and pull requests, kept for
   traceability. A test pins the crosswalk's own tally of 8 substantial,
   10 partial, 1 pipeline-only and 10 later-phase;
-- three to seven current tests as evidence, 127 in all, each checked to exist;
+- three to eight current tests as evidence, 129 in all, each checked to exist;
 - known **gaps**.
 
 **Review sheet.** `docs/decision-evidence-map.md` is the owner's review sheet,
@@ -83,7 +83,7 @@ sync.
 - families, inheritance and adaptive time (II.10) for 006 and 013;
 - social networks (II.6.4 and II.6.6) for 019.
 
-**Known gaps (8 decisions, all partial; updated by the gap closure below):**
+**Known gaps (7 decisions, all partial; updated by the gap closure below):**
 
 | Decision | Gap |
 | --- | --- |
@@ -92,11 +92,10 @@ sync.
 | 003 Grounded Reinterpretation of Pokémon Canon | No official claim verified yet (zero claims in the canon register) |
 | 011 Platform-Independent Architecture | Loopback-only; no hosted deployment or remote client transport |
 | 012 Emergent Storytelling with Controlled Narrative Intervention | AI-proposed causal events limited to route-change grounds; check against the full wording |
-| 014 Fully Customized Character Creation | Physical and psychological traits are not part of the creation request; a starting companion comes from the campaign initializer |
 | 021 Hierarchical Geography and Spatial Simulation | Connectivity is illustrative, not a verified network (II.4 debt) |
 | 027 Structured Legacy Campaign Import | The real six-document campaign is not imported or accepted |
 
-The other 21 are **awaiting confirmation**: their evidence passes and no gap
+The other 22 are **awaiting confirmation**: their evidence passes and no gap
 is known, but this is a developer's assessment against summaries, not the
 full wording. **Nothing is confirmed or excepted on the owner's behalf.**
 
@@ -114,7 +113,7 @@ full wording. **Nothing is confirmed or excepted on the owner's behalf.**
 | Organic local generation | II.4 | medium | resolved, with test evidence |
 
 The current report reads "Release ready: no", with 0 accepted, 0 excepted,
-21 awaiting confirmation, 8 partial, 0 failing and 0 with no evidence. Every
+22 awaiting confirmation, 7 partial, 0 failing and 0 with no evidence. Every
 test in the suite passes.
 
 **What would make it acceptable:**

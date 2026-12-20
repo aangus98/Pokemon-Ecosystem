@@ -238,8 +238,8 @@ current test evidence or an exception its approver signed. Unresolved
 critical or high items block the release.
 
 **The report currently says the release is not ready.** All 29 register
-decisions are mapped to passing tests. 21 await the owner's confirmation and
-8 have known gaps, listed in
+decisions are mapped to passing tests. 22 await the owner's confirmation and
+7 have known gaps, listed in
 [docs/decision-evidence-map.md](docs/decision-evidence-map.md). Phase II.5
 still needs the real legacy documents, and II.4 regional connectivity still
 needs verified sources.
@@ -264,6 +264,9 @@ nesting rules are checked on every save and load. Tests show that:
   across a reload;
 - an established, well-resourced character starts with a campaign-budgeted
   fortune, a credential, an office, a house and a companion;
+- the character creation request sets personality traits, a birth date,
+  prior learning, appearance and a starting companion, all within the
+  campaign's policy (decision 014);
 - places made in play stay local: no routes are added and no canon is
   revised.
 

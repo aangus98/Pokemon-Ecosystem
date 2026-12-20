@@ -229,10 +229,10 @@ Evidence:
 - `tests/inheritance.test.ts`: when the player's character dies, the player may choose to continue as an adult descendant
 - `tests/ii4-closure.test.ts`: an established, well-resourced character starts with assets, a credential, an office and a companion that all reload
 - `tests/ii4-closure.test.ts`: starting circumstances are flexible: each campaign sets its own budget, and nothing outside it is granted
+- `tests/ii4-closure.test.ts`: the creation request sets traits, age, prior learning, appearance and a starting companion within policy, and all of it reloads
+- `tests/ii4-closure.test.ts`: attributes and companions outside the campaign policy are refused before anything is created
 
-Open gaps:
-
-- Full character attributes (physical and psychological traits) are not part of the creation request, and a starting companion is set up by the trusted campaign initializer rather than requested at creation.
+Open gaps: none known.
 
 Owner confirmation: pending.
 

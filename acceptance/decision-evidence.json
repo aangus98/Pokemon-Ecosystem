@@ -519,11 +519,17 @@
         {
           "file": "tests/ii4-closure.test.ts",
           "test": "starting circumstances are flexible: each campaign sets its own budget, and nothing outside it is granted"
+        },
+        {
+          "file": "tests/ii4-closure.test.ts",
+          "test": "the creation request sets traits, age, prior learning, appearance and a starting companion within policy, and all of it reloads"
+        },
+        {
+          "file": "tests/ii4-closure.test.ts",
+          "test": "attributes and companions outside the campaign policy are refused before anything is created"
         }
       ],
-      "gaps": [
-        "Full character attributes (physical and psychological traits) are not part of the creation request, and a starting companion is set up by the trusted campaign initializer rather than requested at creation."
-      ],
+      "gaps": [],
       "confirmation": null
     },
     {
