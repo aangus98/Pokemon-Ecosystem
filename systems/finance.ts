@@ -273,6 +273,66 @@ export class FinanceSystem {
     return this.setFarm(farmId, { shares: { ...f.shares, [investor]: (f.shares[investor] ?? 0) + shares } });
   }
 
+  // ---------------------------------------------------------------- estates (II.10.2)
+  /** Settle a dead person's holdings. Deposits are drawn and debts paid first;
+   *  a debt the estate cannot cover takes its collateral, and the rest is written
+   *  off. Each parcel (with the farm shares on it) goes to its bequest or to the
+   *  principal heir, other shares and the cash are divided by the heirs' shares. */
+  settleEstate(personId: EntityId, o: { heirs: readonly { holder: Holder; share: number }[]; bequests?: Readonly<Record<string, Holder>>; memo: string }): { lines: string[]; given: { to: Holder; what: string }[]; debtsPaid: number; writtenOff: number } {
+    const who = `person:${personId}`, lines: string[] = [], given: { to: Holder; what: string }[] = [], heirs = o.heirs.filter(h => h.share > 0);
+    const give = (to: Holder, what: string) => { given.push({ to, what }); lines.push(`${what} to ${this.label(to)}.`); };
+    for (const h of heirs) this.holder(h.holder);
+    for (const to of Object.values(o.bequests ?? {})) this.holder(to);
+    const principal = [...heirs].sort((a, b) => b.share - a.share)[0]?.holder ?? null;
+    const cash = () => { try { return this.balanceOf(who); } catch { return 0; } };
+    for (const b of [...this.banks.values()].sort((x, y) => x.orgId.localeCompare(y.orgId))) {
+      const amount = Math.min(b.deposits[who] ?? 0, this.balanceOf(`organization:${b.orgId}`));
+      if (amount <= 0) continue;
+      this.move(`organization:${b.orgId}`, who, amount, `${o.memo}: deposit drawn`, "estate");
+      this.setBank(b.orgId, { deposits: { ...b.deposits, [who]: b.deposits[who]! - amount } });
+      lines.push(`Drew ${amount} on deposit at ${this.label(`organization:${b.orgId}`)}.`);
+    }
+    let debtsPaid = 0, writtenOff = 0;
+    const now = this.world.getTime();
+    for (const l of this.loans.filter(x => x.borrower === who && x.status === "active")) {
+      const pay = Math.min(l.outstanding, cash());
+      const lender = `organization:${l.lender}`;
+      if (pay > 0) { this.move(who, lender, pay, `${o.memo}: loan ${l.id} repaid`, "estate"); debtsPaid += pay; }
+      const left = l.outstanding - pay, history = [...l.history];
+      if (pay > 0) history.push({ at: now, event: `The estate paid ${pay}.` });
+      if (left > 0 && l.collateral && this.parcels.get(l.collateral)?.owner === who) {
+        const p = this.parcel(l.collateral);
+        if (p.farmId) this.transferShares(p.farmId, who, lender);
+        this.setParcel(p.id, { owner: lender, title: [...p.title, { at: now, owner: lender, how: `Taken by the lender for the estate's debt`, price: null }] });
+        history.push({ at: now, event: `Parcel ${p.id} taken for the remaining ${left}.` });
+        lines.push(`Parcel ${p.id} went to ${this.label(lender)} for loan ${l.id}.`);
+      } else if (left > 0) { writtenOff += left; history.push({ at: now, event: `${left} written off: the estate could not pay.` }); lines.push(`${left} of loan ${l.id} written off.`); }
+      this.loans = this.loans.map(x => x.id === l.id ? { ...x, outstanding: 0, arrears: 0, status: left > 0 && !l.collateral ? "defaulted" as const : "repaid" as const, history } : x);
+    }
+    for (const p of [...this.parcels.values()].filter(x => x.owner === who).sort((a, b) => a.id.localeCompare(b.id))) {
+      const to = o.bequests?.[p.id] ?? principal;
+      if (!to) continue;
+      if (p.farmId) this.transferShares(p.farmId, who, to);
+      this.setParcel(p.id, { owner: to, title: [...p.title, { at: now, owner: to, how: `Inherited from ${this.label(who)}`, price: null }] });
+      give(to, `Parcel ${p.id}`);
+    }
+    for (const f of [...this.farms.values()].filter(x => (x.shares[who] ?? 0) > 0).sort((a, b) => a.id.localeCompare(b.id))) {
+      const n = f.shares[who]!, to = o.bequests?.[`farm:${f.id}`], shares = { ...f.shares };
+      delete shares[who];
+      const parts = to ? [{ holder: to, n }] : heirs.map(h => ({ holder: h.holder, n: Math.floor(n * h.share) }));
+      if (!to && principal) parts.find(x => x.holder === principal)!.n += n - parts.reduce((s, x) => s + x.n, 0);
+      for (const x of parts) if (x.n > 0) { shares[x.holder] = (shares[x.holder] ?? 0) + x.n; give(x.holder, `${x.n} shares in farm ${f.id}`); }
+      if (parts.length) this.setFarm(f.id, { shares });
+    }
+    const total = cash();
+    if (total > 0 && heirs.length) {
+      const parts = heirs.map(h => ({ holder: h.holder, amount: Math.floor(total * h.share) }));
+      parts.find(x => x.holder === principal)!.amount += total - parts.reduce((s, x) => s + x.amount, 0);
+      for (const x of parts) if (x.amount > 0) { this.move(who, x.holder, x.amount, `${o.memo}: inheritance`, "estate"); give(x.holder, `${x.amount} in cash`); }
+    }
+    return { lines, given, debtsPaid, writtenOff };
+  }
+
   // ------------------------------------------------------------------- reads
   getParcel(id: string): Parcel | undefined { const p = this.parcels.get(id); return p && structuredClone(p); }
   parcelsOf(holder: Holder): Parcel[] { return structuredClone([...this.parcels.values()].filter(p => p.owner === holder)); }

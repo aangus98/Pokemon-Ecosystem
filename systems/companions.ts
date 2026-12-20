@@ -31,6 +31,17 @@ export class CompanionSystem {
     this.companions.set(companion.companionId, structuredClone(companion));
   }
 
+  /** A companion passes to a new handler, as by inheritance (II.10.2). */
+  reassign(companionId: EntityId, handlerId: EntityId): Companion {
+    const c = this.companions.get(companionId);
+    if (!c) throw new Error("Unknown companion.");
+    const next = { ...c, handlerId };
+    this.validate(next);
+    this.companions.set(companionId, next);
+    return structuredClone(next);
+  }
+  handledBy(handlerId: EntityId): EntityId[] { return [...this.companions.values()].filter(c => c.handlerId === handlerId).map(c => c.companionId).sort(); }
+
   getCondition(companionId: EntityId): Companion | undefined {
     return structuredClone(this.companions.get(companionId));
   }

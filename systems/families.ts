@@ -343,6 +343,7 @@ export class FamiliesSystem {
     if (this.world.entities.get(id)?.status !== EntityStatus.DECEASED) this.world.entities.setStatus(id, EntityStatus.DECEASED, this.world.getTime());
     const age = this.ageOf(id, at);
     this.note("died", [id], `${this.name(id)} died, aged ${age}.`, at);
+    if (p) this.world.optionalModule("inheritance")?.notifyDeath(id, at);
     for (const ps of [...this.partnerships.values()].filter(x => x.endedAt === null && x.partners.includes(id))) {
       this.partnerships.set(ps.id, { ...ps, endedAt: at, ended: "widowed", nextBirthAt: null });
       const other = ps.partners.find(x => x !== id)!;
