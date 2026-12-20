@@ -61,7 +61,8 @@ export function diagnoseCheckpoint(checkpoint:Checkpoint):DiagnosticFinding[]{
   if(raw.playerId!==null&&!ids.has(raw.playerId))add("MISSING_PLAYER","playerId","Player entity is missing.");
   const events=raw.events;
   for(const [i,r] of (events?.history??[]).entries()){
-    if(!safeTime(r.processedAt)||r.processedAt>now||r.event.dueAt>r.processedAt)
+    // A cancellation is recorded when it happens, which may be before the event was due.
+    if(!safeTime(r.processedAt)||r.processedAt>now||(r.outcome!=="cancelled"&&r.event.dueAt>r.processedAt))
       add("EVENT_CHRONOLOGY",`events.history[${i}]`,"An event occurred before its due time or after the checkpoint.");
   }
   for(const [i,e] of (events?.pending??[]).entries()){
