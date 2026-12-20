@@ -61,7 +61,7 @@ across **all** phases. For each one it records:
 - the crosswalk's coverage label, phases and pull requests, kept for
   traceability. A test pins the crosswalk's own tally of 8 substantial,
   10 partial, 1 pipeline-only and 10 later-phase;
-- three to five current tests as evidence, 117 in all, each checked to exist;
+- three to seven current tests as evidence, 127 in all, each checked to exist;
 - known **gaps**.
 
 **Review sheet.** `docs/decision-evidence-map.md` is the owner's review sheet,
@@ -77,21 +77,20 @@ sync.
 - families, inheritance and adaptive time (II.10) for 006 and 013;
 - social networks (II.6.4 and II.6.6) for 019.
 
-**Known gaps (9 decisions, all partial):**
+**Known gaps (8 decisions, all partial; updated by the gap closure below):**
 
 | Decision | Gap |
 | --- | --- |
 | 001 Collaborative AI Game Master | No hosted AI provider exercised; all test reasoners are synthetic |
 | 002 Hybrid World Generation | Nine-region connectivity not built; settlements unverified (II.4 debt) |
 | 003 Grounded Reinterpretation of Pokémon Canon | No official claim verified yet (zero claims in the canon register) |
-| 005 Complete Historical Archive | Not yet audited that every surface added after II.2 writes to the ledger |
 | 011 Platform-Independent Architecture | Loopback-only; no hosted deployment or remote client transport |
 | 012 Emergent Storytelling with Controlled Narrative Intervention | AI-proposed causal events limited to route-change grounds; check against the full wording |
-| 014 Fully Customized Character Creation | Established, well-resourced character and starting companion not demonstrated |
-| 021 Hierarchical Geography and Spatial Simulation | Hierarchy stops at settlements; connectivity is illustrative (II.4 debt) |
+| 014 Fully Customized Character Creation | Physical and psychological traits are not part of the creation request; a starting companion comes from the campaign initializer |
+| 021 Hierarchical Geography and Spatial Simulation | Connectivity is illustrative, not a verified network (II.4 debt) |
 | 027 Structured Legacy Campaign Import | The real six-document campaign is not imported or accepted |
 
-The other 20 are **awaiting confirmation**: their evidence passes and no gap
+The other 21 are **awaiting confirmation**: their evidence passes and no gap
 is known, but this is a developer's assessment against summaries, not the
 full wording. **Nothing is confirmed or excepted on the owner's behalf.**
 
@@ -100,16 +99,16 @@ full wording. **Nothing is confirmed or excepted on the owner's behalf.**
 | Item | Phase | Severity | Status |
 | --- | --- | --- | --- |
 | Legacy campaign acceptance: Phase II.5 needs the six real legacy documents; nothing is invented in their place | II.5 | critical | open |
-| Complete geographic hierarchy | II.4 | high | needs review |
+| Complete geographic hierarchy | II.4 | high | resolved, with test evidence |
 | Regional connectivity | II.4 | high | needs review |
-| Established-character creation | II.4 | high | needs review |
-| Persistent businesses | II.4 | high | needs review |
-| Flexible starting circumstances | II.4 | high | needs review |
+| Established-character creation | II.4 | high | resolved, with test evidence |
+| Persistent businesses | II.4 | high | resolved, with test evidence |
+| Flexible starting circumstances | II.4 | high | resolved, with test evidence |
 | Geographic provenance | II.4 | medium | needs review |
-| Organic local generation | II.4 | medium | needs review |
+| Organic local generation | II.4 | medium | resolved, with test evidence |
 
 The current report reads "Release ready: no", with 0 accepted, 0 excepted,
-20 awaiting confirmation, 9 partial, 0 failing and 0 with no evidence. Every
+21 awaiting confirmation, 8 partial, 0 failing and 0 with no evidence. Every
 test in the suite passes.
 
 **What would make it acceptable:**
@@ -119,7 +118,11 @@ test in the suite passes.
    exception for this release.
 3. The legacy documents are provided, or an exception is approved for
    Phase II.5.
-4. Each high II.4 item is demonstrated or explicitly deferred.
+4. Regional connectivity (the last high II.4 item) is verified against
+   sources or explicitly deferred.
+
+See [docs/phase-II.11.5-gap-closure.md](phase-II.11.5-gap-closure.md) for
+the work that closed the other II.4 items and the decision 005 audit.
 
 ## Phase II.11 exit gate
 

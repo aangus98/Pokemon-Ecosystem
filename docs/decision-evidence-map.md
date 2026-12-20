@@ -33,6 +33,7 @@ Evidence:
 - `tests/geography.test.ts`: original settlements nest inside authored regions with durable IDs and established canon history
 - `tests/gateway-execution.test.ts`: creation makes a stable local entity, rejects collisions and remote placement, and never grants ownership or access
 - `tests/regional-fieldwork.test.ts`: full nine-region starter is grounded in persistent atlas identities without invented network or rewards
+- `tests/ii4-closure.test.ts`: organic local generation: a place made in play is local, routeless, and leaves established canon untouched
 
 Open gaps:
 
@@ -83,10 +84,11 @@ Evidence:
 - `tests/persistence-ledger.test.ts`: ledger records and sources reject update, delete and replacement even with direct SQL
 - `tests/persistence-phase-one.test.ts`: query imported history by entity, date, event and topic with exact source provenance
 - `tests/gateway-execution.test.ts`: approved dialogue preserves exact words without accepting spoken claims as canon
+- `tests/ledger-audit.test.ts`: only the repository publishes checkpoints, and every non-root publish goes through the ledgered commit
+- `tests/ledger-audit.test.ts`: the audit passes a ledgered campaign and reports a revision published without one
+- `tests/phase-ii11-exit.test.ts`: Phase II.11 exit gate: one campaign across browser, terminal and two AI providers, and a restored backup resumes the same pending decision
 
-Open gaps:
-
-- Not yet audited that every gameplay surface added after II.2 writes its history to the ledger.
+Open gaps: none known.
 
 Owner confirmation: pending.
 
@@ -225,11 +227,12 @@ Evidence:
 - `tests/character-validation.test.ts`: explicit review grants bounded assets but does not grant jobs, authority, NPC promises or Pokémon
 - `tests/character-validation.test.ts`: arbitrary occupations and backgrounds survive even when benefits are denied
 - `tests/inheritance.test.ts`: when the player's character dies, the player may choose to continue as an adult descendant
+- `tests/ii4-closure.test.ts`: an established, well-resourced character starts with assets, a credential, an office and a companion that all reload
+- `tests/ii4-closure.test.ts`: starting circumstances are flexible: each campaign sets its own budget, and nothing outside it is granted
 
 Open gaps:
 
-- An established, well-resourced character (the roadmap's wealthy professor) with valid assets, credentials and institutional relationships is not demonstrated.
-- Full character attributes and a starting companion set up at creation are not demonstrated.
+- Full character attributes (physical and psychological traits) are not part of the creation request, and a starting companion is set up by the trusted campaign initializer rather than requested at creation.
 
 Owner confirmation: pending.
 
@@ -318,6 +321,7 @@ Evidence:
 - `tests/markets.test.ts`: a workshop depends on its inputs, and a fishery on a watched habitat loses catch in a storm
 - `tests/accounting.test.ts`: wages, grants and organization money are attributed, and statements tell each holder's history
 - `tests/finance.test.ts`: banks pay interest on deposits; loans are capped, secured, repaid — or foreclosed
+- `tests/ii4-closure.test.ts`: a local business keeps its identity, ownership, office holders and premises across save and reload
 
 Open gaps: none known.
 
@@ -332,10 +336,11 @@ Evidence:
 - `tests/geography.test.ts`: malformed geography rejects missing parents, cycles, wrong roots, collisions and unsupported profiles
 - `tests/transport.test.ts`: terrain/mode duration is deterministic, bidirectional link uses explicit geography and rejects invalid modes
 - `tests/regions.test.ts`: the world has nine regions, each a top-level place with a climate, and the player's region is the focus
+- `tests/ii4-closure.test.ts`: districts, properties, buildings and nested sites hang below settlements and survive SQL save and reload
+- `tests/ii4-closure.test.ts`: an authored atlas can describe places below settlements, with the same nesting rules
 
 Open gaps:
 
-- The geographic hierarchy stops at settlements: districts, properties, buildings and nested sites are not modelled (II.4 acceptance debt).
 - Regional connectivity uses illustrative links and distances, not a verified network (II.4 acceptance debt).
 
 Owner confirmation: pending.
@@ -396,6 +401,7 @@ Evidence:
 - `tests/governance.test.ts`: each authority makes only the kinds of policy its charter allows, and a voting body decides by majority
 - `tests/governance.test.ts`: regulated research needs a permit from the authority over the site
 - `tests/regions.test.ts`: Phase II.9 exit: rain in a remote region floods habitat and farmland, moves prices and jobs, and its government responds, with balanced accounts
+- `tests/ii4-closure.test.ts`: an established, well-resourced character starts with assets, a credential, an office and a companion that all reload
 
 Open gaps: none known.
 

@@ -17,6 +17,7 @@ import type { TimelineRef } from "../saves/persistence/contracts.js";
 import { WorldState } from "../saves/worldstate.js";
 import type { WorldSnapshot } from "../saves/worldstate.js";
 import { SqliteCampaignRepository } from "../saves/persistence/sqlite-repository.js";
+import { auditLedgerCompleteness } from "../saves/persistence/ledger-audit.js";
 import { SqliteProposalStore } from "../saves/persistence/sqlite-proposals.js";
 import { SqliteAdminAuditLog } from "../saves/persistence/sqlite-admin-audit.js";
 import { CampaignHistoryReader } from "../saves/persistence/retrieval.js";
@@ -193,6 +194,7 @@ test("module upgrades add optional modules through a reviewed, audited revision 
     assert.deepEqual(ledger.map(r => [r.kind, r.topic, r.actor_id]), [["state_change", "module-upgrade", null]]);
     assert.deepEqual(JSON.parse(ledger[0]!.payload_json).added.sort(), ["families", "regions"]);
     assert.equal((await diagnoseTimeline(repository, scope)).ready, true);
+    assert.deepEqual(auditLedgerCompleteness(db).problems, [], "a module upgrade is a ledgered revision (decision 005)");
     // Modules cannot be removed: the upgrade only ever adds.
     assert.throws(() => planModuleUpgrade(head, { ...ask(["families"]), expectedRevision: 1 }), /already enabled/);
   } finally { db.close(); }

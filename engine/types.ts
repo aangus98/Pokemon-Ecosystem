@@ -55,6 +55,8 @@ export interface BaseEntity {
   npcProfile?: NpcProfile;
   habitatProfileId?: string;
   habitatConditions?: HabitatConditions;
+  /** II.4 closure: district, property, building or site below a settlement. */
+  placeKind?: "district" | "property" | "building" | "site";
 }
 
 export interface HabitatConditions {

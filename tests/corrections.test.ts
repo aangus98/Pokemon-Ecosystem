@@ -12,6 +12,7 @@ import { canonBaseline } from "../engine/canon.js";
 import { prepareCorrection,CorrectionError,correctionCommandId } from "../engine/corrections.js";
 import type { CorrectionAuthority,CorrectionProposal } from "../engine/corrections.js";
 import { SqliteCampaignRepository } from "../saves/persistence/sqlite-repository.js";
+import { auditLedgerCompleteness } from "../saves/persistence/ledger-audit.js";
 import { inspectSnapshot } from "../saves/persistence/contracts.js";
 import { SqliteProposalStore } from "../saves/persistence/sqlite-proposals.js";
 import { CampaignHistoryReader } from "../saves/persistence/retrieval.js";
@@ -101,6 +102,7 @@ test("exact player-authorized correction preserves original identity, historical
     assert.deepEqual(JSON.parse(branch.snapshot.json),f.raw);
     const later=await repo.fork({...scope,timelineId:"after",parentTimelineId:"main",forkRevision:2});
     assert.deepEqual(JSON.parse(later.snapshot.json).canonRegistry,head.canonRegistry);
+    assert.deepEqual(auditLedgerCompleteness(db).problems,[],"corrections and forks keep the ledger complete (decision 005)");
   }finally{db.close();rmSync(dir,{recursive:true,force:true});}
 });
 

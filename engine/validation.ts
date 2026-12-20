@@ -1,3 +1,4 @@
+import { containmentProblem } from "./places.js";
 import { TIME } from "./clock.js";
 import type { EventEngine } from "./events.js";
 import { DIALOGUE_DURATION, validWords } from "../systems/dialogue.js";
@@ -415,6 +416,8 @@ export function validateWorld(world: WorldValidationContext): ValidationIssue[] 
     ) {
       issues.push({ code: "invalid_entity", message: `Entity ${entity.id} has an invalid habitat profile.` });
     }
+    if (entity.placeKind !== undefined && entity.locationId === null)
+      issues.push({ code: "invalid_entity", message: `Entity ${entity.id}: a ${entity.placeKind} needs a parent place.` });
     if (entity.habitatConditions !== undefined &&
       (entity.type !== EntityType.HABITAT || !entity.habitatProfileId || !isHabitatConditions(entity.habitatConditions))
     ) {
@@ -426,6 +429,8 @@ export function validateWorld(world: WorldValidationContext): ValidationIssue[] 
       if (!location || !isPlace(location.type) || location.id === entity.id) {
         issues.push({ code: "invalid_entity", message: `Entity ${entity.id} has an invalid location.` });
       }
+      const nesting = location && containmentProblem(entity, location);
+      if (nesting) issues.push({ code: "invalid_entity", message: `Entity ${entity.id}: ${nesting}` });
     }
   }
 

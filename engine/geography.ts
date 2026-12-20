@@ -3,12 +3,16 @@ import { canonNameKey,validateGeography } from "./canon.js";
 import { EntityStatus,EntityType,SimulationTier } from "./types.js";
 import type { BaseEntity } from "./types.js";
 import type { WorldState } from "../saves/worldstate.js";
+import { FINE_PLACE_KINDS,containmentProblem,isFinePlaceKind } from "./places.js";
+import type { FinePlaceKind } from "./places.js";
 
 /** Editorial geographic proposals. Familiar names are not a claim that an
  * exact edition or episode has been verified; authority is resolved by II.4.1. */
 export const REGION_IDS=["kanto","johto","hoenn","sinnoh","unova","kalos","alola","galar","paldea"] as const;
 export type RegionId=typeof REGION_IDS[number];
-export type PlaceKind="region"|"settlement"|"landmark"|"habitat";
+export type PlaceKind="region"|"settlement"|"landmark"|"habitat"|FinePlaceKind;
+const PLACE_KINDS:readonly string[]=["region","settlement","landmark","habitat",...FINE_PLACE_KINDS];
+const asEntity=(kind:PlaceKind)=>({type:kind==="habitat"?EntityType.HABITAT:EntityType.LOCATION,...(isFinePlaceKind(kind)&&{placeKind:kind})});
 export type GeographicOrigin="reference_candidate"|"original";
 export interface AtlasPlace{
   readonly id:string;
@@ -46,7 +50,7 @@ export function validateAtlas(input:unknown):AtlasIndex{
     fields(item,["id","parentId","name","kind","origin","sourceId"],["habitatProfileId"]);
     if(!slug(item.id)||ids.has(item.id)||!text(item.name)||
        (item.parentId!==null&&!slug(item.parentId))||
-       !["region","settlement","landmark","habitat"].includes(item.kind as string)||
+       !PLACE_KINDS.includes(item.kind as string)||
        !["reference_candidate","original"].includes(item.origin as string)||
        !slug(item.sourceId)||item.habitatProfileId!==undefined&&!slug(item.habitatProfileId))
       throw new Error("Invalid or duplicate atlas place.");
@@ -66,6 +70,12 @@ export function validateAtlas(input:unknown):AtlasIndex{
     if(p.parentId!==null&&!ids.has(p.parentId))throw new Error("Atlas has a missing parent.");
     if(p.parentId!==null&&ids.get(p.parentId)?.kind==="habitat")
       throw new Error("A habitat cannot contain settlements.");
+    if(p.parentId!==null){
+      const parent=ids.get(p.parentId)!;
+      if(isFinePlaceKind(p.kind)&&parent.kind==="region")throw new Error("Places below a settlement cannot sit directly in a region.");
+      const problem=containmentProblem(asEntity(p.kind),asEntity(parent.kind));
+      if(problem)throw new Error(problem);
+    }
     const key=JSON.stringify([p.parentId,canonNameKey(p.name)]);
     if(siblings.has(key))throw new Error("Atlas contains duplicate sibling place names.");
     siblings.add(key);
@@ -112,7 +122,8 @@ function entityOf(place:AtlasPlace,time:number):BaseEntity{
     locationId:place.parentId===null?null:atlasEntityId(place.parentId),
     createdAt:time,updatedAt:time,
     simulationTier:place.kind==="region"?SimulationTier.REGIONAL:SimulationTier.LOCAL,
-    ...(place.habitatProfileId&&{habitatProfileId:place.habitatProfileId})};
+    ...(place.habitatProfileId&&{habitatProfileId:place.habitatProfileId}),
+    ...(isFinePlaceKind(place.kind)&&{placeKind:place.kind})};
 }
 /** Atomically seed a NEW empty geography. Do not rewrite legacy saves or
  * infer that an editorial candidate is officially verified. Caller controls
@@ -137,12 +148,14 @@ export function seedAtlas(world:WorldState,definition:AtlasDefinition):ReadonlyM
 /** An original locality is strictly a child of an existing geography node.
  * Its stable ID derives from the parent and an explicitly supplied unique
  * local slug; stable across separate campaign worlds and branch copies.
- * No routes, wallets or authorities are created as side effects. */
+ * No routes, wallets or authorities are created as side effects. A district,
+ * property, building or site (II.4 closure) follows the nesting rules of
+ * engine/places.ts. */
 export function addOriginalPlace(world:WorldState,input:{
   parentId:string;slug:string;name:string;kind:Exclude<PlaceKind,"region">;
   habitatProfileId?:string;
 }):BaseEntity{
-  if(!slug(input.slug)||!text(input.name)||!["settlement","landmark","habitat"].includes(input.kind)||
+  if(!slug(input.slug)||!text(input.name)||!PLACE_KINDS.includes(input.kind)||(input.kind as string)==="region"||
     (input.kind!=="habitat"&&input.habitatProfileId!==undefined)||
     input.habitatProfileId!==undefined&&!slug(input.habitatProfileId))
     throw new Error("Invalid original geographic proposal.");
@@ -153,7 +166,11 @@ export function addOriginalPlace(world:WorldState,input:{
   const time=world.getTime();
   const entity:BaseEntity={id,name:input.name,type:input.kind==="habitat"?EntityType.HABITAT:EntityType.LOCATION,
     locationId:parent.id,status:EntityStatus.ACTIVE,createdAt:time,updatedAt:time,simulationTier:SimulationTier.LOCAL,
-    ...(input.habitatProfileId&&{habitatProfileId:input.habitatProfileId})};
+    ...(input.habitatProfileId&&{habitatProfileId:input.habitatProfileId}),
+    ...(isFinePlaceKind(input.kind)&&{placeKind:input.kind})};
+  if(isFinePlaceKind(input.kind)&&parent.locationId===null)throw new Error("Places below a settlement cannot sit directly in a region.");
+  const nesting=containmentProblem(entity,parent);
+  if(nesting)throw new Error(nesting);
   if(world.entities.has(id))throw new Error("Original place identity already exists.");
   validateGeography([...world.entities.getAll(),entity]);
   world.entities.register(entity);
