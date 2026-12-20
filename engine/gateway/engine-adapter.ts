@@ -63,7 +63,8 @@ function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailu
      (i.kind==="care"&&!w.isModuleEnabled("companions"))||
      ((i.kind==="accept_job"||i.kind==="complete_job")&&!w.isModuleEnabled("jobs"))||
      (i.kind==="submit_research"&&!w.isModuleEnabled("research"))||
-     (i.kind==="learn"&&!w.isModuleEnabled("education")))return unsupported();
+     (i.kind==="learn"&&!w.isModuleEnabled("education"))||
+     (i.kind==="buy"&&!w.isModuleEnabled("economy")))return unsupported();
   if(i.kind==="resume_action"||i.kind==="cancel_action"){
     if(!pending||pending.id!==i.actionId||pending.request.actorId!==a.playerId)return infeasible();
   }else if(i.kind==="acknowledge_event"){
@@ -111,6 +112,8 @@ function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailu
     case "learn":
       if(w.education.learningBlocker(a.playerId,i.skillId,i.requestedMinutes/60))return infeasible();
       engineRequest={kind:"wait",actorId:a.playerId,durationSeconds:i.requestedMinutes*60};break;
+    case "buy":
+      if(w.economy.purchaseBlocker(a.playerId,i.shopId,i.itemId,i.quantity))return infeasible();break;
     case "accept_job":
       if(expedition&&i.jobId===EXPEDITION_DELIVERY_JOB_ID){
         if(expedition.delivery||p.locationId!==expedition.stops.store||w.getTime()>=3600)return infeasible();
@@ -158,6 +161,11 @@ function historyDelta(before:WorldSnapshot,after:WorldSnapshot,a:AuthorizedInten
   const newWallet=after.economy?.wallets.find(w=>w.actorId===a.playerId);
   if(JSON.stringify(oldWallet)!==JSON.stringify(newWallet)){
     rows.push({...common,kind:"transaction",simulationTime:after.clock.currentTime,actorId:a.playerId,payloadJson:JSON.stringify({before:oldWallet??null,after:newWallet??null})});
+  }
+  if(a.intent.kind==="buy"){
+    const shopId=a.intent.shopId,stock=(s:WorldSnapshot)=>s.economy?.shops.find(x=>x.shopId===shopId)?.stock??null;
+    rows.push({...common,kind:"state_change",topic:"economy",simulationTime:after.clock.currentTime,actorId:a.playerId,entityIds:[shopId,a.intent.itemId],
+      payloadJson:JSON.stringify({type:"purchase",intent:a.intent,shopStock:{before:stock(before),after:stock(after)}})});
   }
   const learnedBefore=before.education?.log.length??0;
   for(const entry of (after.education?.log??[]).slice(learnedBefore)){
@@ -282,6 +290,11 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
           const review=plan.reviewerId?w.research.reviewReport(id,plan.reviewerId):undefined;
           facts=[{factId:id,topic:"research",text:review?`Research review: ${review.outcome}. ${review.feedback}`:
             `Report submitted citing ${plan.citations.length} survey interval(s). No reviewer is present to review it yet.`,provenance:"Your submitted research"}];break;
+        }
+        case "buy":{
+          const bought=w.economy.purchase(a.playerId,i.shopId,i.itemId,i.quantity);
+          const name=w.entities.get(i.itemId)?.name??"item",shop=w.entities.get(i.shopId)?.name??"the shop";
+          facts=[{subjectId:i.itemId,topic:"economy",text:`Bought ${bought.quantity} × ${name} at ${shop} for ${bought.total} coins. Balance ${bought.balance} coins.`,provenance:"Your approved purchase"}];break;
         }
         case "resume_action":result=simulation.resumeAction();break;
         case "cancel_action":result=simulation.cancelAction();break;

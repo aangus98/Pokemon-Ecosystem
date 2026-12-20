@@ -32,6 +32,7 @@ every player intent and every optional module must appear exactly once.
 | `complete_job` | Employment (courier offers) | jobs | none |
 | `submit_research` | Research | research | none |
 | `learn` | Education: study or practise a skill | education | requested, quarter hours credited |
+| `buy` | Purchases at a shop the player is in | economy | none |
 | `resume_action` | Interrupted actions | core | remaining |
 | `cancel_action` | Interrupted actions | core | none |
 | `acknowledge_event` | Notices | core | none |
@@ -52,7 +53,7 @@ yet. Planned slices are proposals for III.2 and may be reordered.
 | `relationships` | Engine only | — | III.2: relationship-aware dialogue outcomes |
 | `ecology` | Engine only | — | — |
 | `wildlife` | Exposed | `survey` | — |
-| `economy` | Engine only | — | III.2: purchases and payments |
+| `economy` | Exposed | `buy`; fares and job payouts also move money | III.2: payments between people |
 | `companions` | Exposed | `care`, `survey` with a tracker | — |
 | `jobs` | Exposed | `accept_job`, `complete_job` | — |
 | `research` | Exposed | `submit_research` | — |
@@ -96,3 +97,14 @@ yet. Planned slices are proposals for III.2 and may be reordered.
 - Each committed session adds an `education` state change to the ledger and
   survives reload. Choices offer an hour of study or practice in skills the
   player already has history in.
+
+## Slice III.2.2 — purchases
+
+- `buy {shopId, itemId, quantity}` buys 1 to 99 of an item at the shop's posted
+  price. There is no price in the request: the engine sets it.
+- The engine refuses unless the player is at the open shop, it stocks enough,
+  the player can pay and no action is in progress. Nothing changes when it
+  refuses.
+- Money, stock and inventory change together. The ledger gets the wallet
+  transaction and an `economy` state change with the shop's stock before and
+  after. Choices offer one of each item the player can afford at shops here.

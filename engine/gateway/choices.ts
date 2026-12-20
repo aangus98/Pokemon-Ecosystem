@@ -73,6 +73,16 @@ export function playerChoices(w:WorldState,playerId:string,status:readonly Visib
     out.push({label:`Feed ${companion.name}`,intent:{kind:"care",companionId:companion.id,task:"feed"}},
       {label:`Rest with ${companion.name}`,intent:{kind:"care",companionId:companion.id,task:"rest"}});
   }
+  // Goods on the shelves of shops here, at their posted prices (III.2.2).
+  if(w.isModuleEnabled("economy")){
+    for(const shop of w.entities.getAll()){
+      if(shop.type!==EntityType.BUSINESS||shop.locationId!==place.id||shop.status!==EntityStatus.ACTIVE)continue;
+      for(const s of w.economy.getStock(shop.id)){
+        if(w.economy.purchaseBlocker(playerId,shop.id,s.itemId,1))continue;
+        out.push({label:`Buy 1 × ${w.entities.get(s.itemId)?.name??"item"} at ${shop.name} (${s.unitPrice} coins)`,intent:{kind:"buy",shopId:shop.id,itemId:s.itemId,quantity:1}});
+      }
+    }
+  }
   // Skills the player already has some grounding in (III.2.1).
   const education=w.optionalModule("education");
   if(education){

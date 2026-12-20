@@ -131,7 +131,7 @@ export class EconomySystem {
     return structuredClone(this.shops.get(shopId) ?? []);
   }
 
-  purchase(buyerId: EntityId, shopId: EntityId, itemId: EntityId, quantity: number) {
+  private purchaseChecks(buyerId: EntityId, shopId: EntityId, itemId: EntityId, quantity: number) {
     if (!Number.isSafeInteger(quantity) || quantity <= 0) {
       throw new Error("Purchase quantity must be a positive whole number.");
     }
@@ -162,7 +162,18 @@ export class EconomySystem {
     const item = wallet.inventory.find(entry => entry.itemId === itemId);
     const owned = (item?.quantity ?? 0) + quantity;
     if (!Number.isSafeInteger(owned)) throw new Error("Inventory quantity would overflow.");
+    return { wallet, stock, item, total, owned };
+  }
 
+  /** Why this purchase cannot happen now, or null if it can (III.2.2). Changes nothing. */
+  purchaseBlocker(buyerId: EntityId, shopId: EntityId, itemId: EntityId, quantity: number): string | null {
+    try { this.purchaseChecks(buyerId, shopId, itemId, quantity); return null; }
+    catch (error) { return error instanceof Error ? error.message : "The purchase is not possible."; }
+  }
+
+  purchase(buyerId: EntityId, shopId: EntityId, itemId: EntityId, quantity: number) {
+    const { wallet, stock, item, total, owned } = this.purchaseChecks(buyerId, shopId, itemId, quantity);
+    const { entities } = this.world;
     // All checks finish before the three records change together.
     wallet.balance -= total;
     stock.quantity -= quantity;
