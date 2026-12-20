@@ -38,7 +38,47 @@ export type ContextQuery =
   | { readonly kind:"choices" }
   | { readonly kind:"known_entity"; readonly entityId:string }
   | { readonly kind:"knowledge"; readonly topic?:string; readonly limit?:number; readonly after?:string }
-  | { readonly kind:"known_history"; readonly topic?:string; readonly limit?:number; readonly after?:string };
+  | { readonly kind:"known_history"; readonly topic?:string; readonly limit?:number; readonly after?:string }
+  /** A personal dashboard (II.11.2), projected from what the player knows. */
+  | { readonly kind:"dashboard"; readonly section:DashboardSection };
+
+export const DASHBOARD_SECTIONS=["map","character","companions","journal","family","finance","timeline"] as const;
+export type DashboardSection=typeof DASHBOARD_SECTIONS[number];
+/** A labelled value; subjectId links to a known entity. */
+export interface DashboardEntry { readonly label:string; readonly value:string; readonly subjectId?:string }
+export interface DashboardTable {
+  readonly title:string;
+  readonly columns:readonly string[];
+  readonly rows:readonly { readonly cells:readonly string[]; readonly subjectId?:string }[];
+}
+/** A place the player knows: visited, present, signposted or named in their records. */
+export interface MapPlace {
+  readonly id:string; readonly name:string; readonly kind:string;
+  /** Containing place, only when the player knows it too. */
+  readonly parentId:string|null;
+  readonly here:boolean; readonly visited:boolean;
+}
+/** A route the player has seen signposted from a place they have been. */
+export interface MapLink { readonly from:string; readonly to:string; readonly minutes:number; readonly mode?:string; readonly fare?:number; readonly closed?:boolean }
+export interface FamilyMember {
+  readonly id:string; readonly name:string;
+  /** What this person is to the player: "parent", "half-sibling", "partner", … */
+  readonly relation:string;
+  /** Generations from the player: -1 parents, 0 the player's own, +1 children. */
+  readonly generation:number;
+  readonly born:string|null; readonly died:string|null;
+  readonly parentIds:readonly string[];
+}
+export interface TimelineItem { readonly at:number; readonly date:string; readonly kind:string; readonly text:string; readonly subjectId?:string }
+export interface Dashboard {
+  readonly section:DashboardSection;
+  readonly title:string;
+  readonly summary:readonly DashboardEntry[];
+  readonly tables:readonly DashboardTable[];
+  readonly map?:{ readonly places:readonly MapPlace[]; readonly links:readonly MapLink[] };
+  readonly family?:readonly FamilyMember[];
+  readonly timeline?:readonly TimelineItem[];
+}
 
 export interface GatewayQuery extends GatewayScope {
   readonly kind:"query";
@@ -148,6 +188,7 @@ export interface PlayerView {
   readonly facts:readonly VisibleFact[];
   readonly continuation?:string;
   readonly choices?:readonly PlayerChoice[];
+  readonly dashboard?:Dashboard;
 }
 export type GatewayQueryResult = GatewayFailure | {
   readonly status:"available";

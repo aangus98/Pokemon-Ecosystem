@@ -168,6 +168,12 @@ test("graphical and terminal clients play one campaign through explicit, digest-
     assert.equal((await s.call("review",{proposalId:browser.proposalId})).body.stale,true);
     assert.equal((await s.repository.load(scope))?.revision,3);
 
+    // Dashboards are ordinary gateway views through the host.
+    const map=await s.call("view",{query:{kind:"dashboard",section:"map"}});
+    assert.equal(map.status,200);
+    assert.ok(map.body.view.dashboard.map.places.some((p:{here:boolean})=>p.here));
+    assert.equal((await s.call("view",{query:{kind:"dashboard",section:"ledger"}})).status,400);
+
     // Records and audited corrections go through the same contracts.
     const history=await s.call("view",{query:{kind:"known_history"}});
     assert.equal(history.status,200);

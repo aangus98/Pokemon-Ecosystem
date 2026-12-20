@@ -1,8 +1,8 @@
 import { parseRoutineDefinition, ROUTINE_HORIZON } from "../player-routines.js";
 import { isDeepStrictEqual } from "node:util";
-import { GATEWAY_VERSION } from "./contracts.js";
+import { DASHBOARD_SECTIONS,GATEWAY_VERSION } from "./contracts.js";
 import type {
-  ContextQuery, GatewayExecute, GatewayFailure, GatewayProposal, GatewayRequest,
+  ContextQuery, DashboardSection, GatewayExecute, GatewayFailure, GatewayProposal, GatewayRequest,
   GatewayValidation, PlayerIntent, TrustedPlayerContext
 } from "./contracts.js";
 
@@ -116,6 +116,10 @@ function parseQuery(input:unknown):ContextQuery {
       const after=optionalText(value,"after",512);
       return {kind:value.kind,...(topic!==undefined&&{topic}),...(limit!==undefined&&{limit}),...(after!==undefined&&{after})};
     }
+    case "dashboard":
+      exact(value,["kind","section"]);
+      if(typeof value.section!=="string"||!(DASHBOARD_SECTIONS as readonly string[]).includes(value.section))throw new Error("Unknown dashboard.");
+      return {kind:"dashboard",section:value.section as DashboardSection};
     default:throw new Error("Unknown context query.");
   }
 }

@@ -32,6 +32,8 @@ function notify(message,ok=false){const n=$("notice");n.textContent=message;n.cl
 // Elapsed simulation time only; the in-world date itself comes from the status facts.
 function clockText(seconds){
   const d=Math.floor(seconds/86400),h=Math.floor(seconds%86400/3600),m=Math.floor(seconds%3600/60);
+  const y=Math.floor(d/365);
+  if(y)return `Elapsed ${y}y ${d%365}d`;
   return `Elapsed ${d?d+"d ":""}${h}h ${String(m).padStart(2,"0")}m`;
 }
 const short=id=>id.length>14?id.slice(0,8)+"…":id;
@@ -153,7 +155,7 @@ for(const kind of ["history","knowledge"]){
   $(kind+"-more").addEventListener("click",()=>busy(()=>records(kind,true)));
 }
 $("entity-form").addEventListener("submit",e=>{e.preventDefault();busy(()=>lookup($("entity-id").value.trim()));});
-$("refresh").addEventListener("click",()=>busy(refresh));
+$("refresh").addEventListener("click",()=>busy(async()=>{await refresh();if(currentView!=="play")await dashboard(currentView);}));
 $("intent-form").addEventListener("submit",e=>{
   e.preventDefault();
   let intent;
@@ -180,6 +182,113 @@ $("correction").addEventListener("close",()=>{
     notify(`Corrected “${r.before}” to “${r.after}” at revision ${r.revision}.`,true);
     await refresh();
   });
+});
+
+
+// ---------------------------------------------------------------- dashboards
+// Each dashboard is one gateway query; the page only lays out what it returns.
+const SVG="http://www.w3.org/2000/svg";
+function svg(tag,attrs={},text){const n=document.createElementNS(SVG,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text!==undefined)n.textContent=text;return n;}
+function openEntity(id){showView("play");$("entity-id").value=id;selectTab("entity");busy(()=>lookup(id));}
+function detailsButton(id){const b=el("button","details","link");b.type="button";b.title=id;b.addEventListener("click",()=>openEntity(id));return b;}
+
+function renderTable(t){
+  const wrap=el("section",undefined,"table-wrap");wrap.append(el("h3",t.title));
+  if(!t.rows.length){wrap.append(el("p","Nothing recorded yet.","empty"));return wrap;}
+  const table=el("table"),head=el("tr");
+  for(const c of t.columns)head.append(el("th",c));
+  if(t.rows.some(r=>r.subjectId))head.append(el("th",""));
+  const thead=el("thead");thead.append(head);table.append(thead);
+  const body=el("tbody");
+  for(const r of t.rows){
+    const tr=el("tr");for(const c of r.cells)tr.append(el("td",c));
+    if(t.rows.some(x=>x.subjectId)){const td=el("td");if(r.subjectId)td.append(detailsButton(r.subjectId));tr.append(td);}
+    body.append(tr);
+  }
+  table.append(body);wrap.append(table);return wrap;
+}
+/** Layered drawing: places by number of known routes from where you are. */
+function renderMap(map){
+  const box=el("div");
+  if(!map.places.length){box.append(el("p","No places known yet.","empty"));return box;}
+  const here=map.places.find(p=>p.here)?.id,adj=new Map(map.places.map(p=>[p.id,new Set()]));
+  for(const l of map.links){adj.get(l.from)?.add(l.to);adj.get(l.to)?.add(l.from);}
+  const depth=new Map();
+  if(here){depth.set(here,0);const queue=[here];while(queue.length){const id=queue.shift();for(const n of adj.get(id)??[])if(!depth.has(n)){depth.set(n,depth.get(id)+1);queue.push(n);}}}
+  const max=Math.max(0,...depth.values());
+  for(const p of map.places)if(!depth.has(p.id))depth.set(p.id,max+1);
+  const layers=[];for(const p of map.places){const d=depth.get(p.id);(layers[d]??=[]).push(p);}
+  const W=220,H=70,width=Math.max(1,layers.length)*W+40,height=Math.max(...layers.map(l=>l?.length??0))*H+40,pos=new Map();
+  layers.forEach((layer,i)=>layer?.sort((a,b)=>a.name.localeCompare(b.name)).forEach((p,j)=>pos.set(p.id,{x:40+i*W,y:20+(j+.5)*(height-40)/layer.length})));
+  const root=svg("svg",{viewBox:`0 0 ${width} ${height}`,width,height,class:"map",role:"img","aria-label":"Map of known places"});
+  const drawn=new Set();
+  for(const l of map.links){
+    const a=pos.get(l.from),b=pos.get(l.to),pair=[l.from,l.to].sort().join(" ");
+    if(!a||!b||drawn.has(pair))continue;
+    drawn.add(pair);
+    root.append(svg("line",{x1:a.x,y1:a.y,x2:b.x,y2:b.y}));
+    root.append(svg("text",{x:(a.x+b.x)/2,y:(a.y+b.y)/2-4,class:"edge-label","text-anchor":"middle"},`${l.minutes} min${l.mode?" · "+l.mode:""}${l.closed?" · closed":""}`));
+  }
+  for(const p of map.places){
+    const {x,y}=pos.get(p.id),g=svg("g",{class:p.here?"here":p.visited?"visited":""});
+    g.append(svg("title",{},p.name+(p.here?" (you are here)":p.visited?" (visited)":"")));
+    g.append(svg("circle",{cx:x,cy:y,r:9}));
+    g.append(svg("text",{x:x+14,y:y+4,class:"label"},p.name));
+    root.append(g);
+  }
+  box.append(root);
+  const legend=el("p",undefined,"legend");legend.append(el("span","You are here","l-here"),el("span","Visited","l-visited"),el("span","Known"));
+  box.append(legend);return box;
+}
+const GENERATIONS={"-2":"Grandparents","-1":"Parents","0":"Your generation","1":"Children","2":"Grandchildren"};
+function renderFamily(members){
+  const box=el("div",undefined,"tree");
+  if(members.length<=1){box.append(el("p","No relatives recorded.","empty"));return box;}
+  const names=new Map(members.map(m=>[m.id,m.name]));
+  for(const g of [...new Set(members.map(m=>m.generation))].sort((a,b)=>a-b)){
+    const row=el("div",undefined,"generation");row.append(el("h3",GENERATIONS[g]??`Generation ${g}`));
+    for(const m of members.filter(x=>x.generation===g)){
+      const card=el("div",undefined,"person"+(m.relation==="you"?" you":"")+(m.died?" deceased":""));
+      card.append(el("strong",m.name),el("span",m.relation==="you"?"You":m.relation));
+      card.append(el("span",`${m.born??"?"}${m.died?" – "+m.died:""}`));
+      if(m.parentIds.length)card.append(el("span","Child of "+m.parentIds.map(p=>names.get(p)).join(" & ")));
+      row.append(card);
+    }
+    box.append(row);
+  }
+  return box;
+}
+function renderTimeline(items){
+  if(!items.length)return el("p","Nothing dated yet.","empty");
+  const list=el("ol",undefined,"timeline");
+  for(const t of items){
+    const li=el("li"),time=el("time",t.date.slice(0,16).replace("T"," "));time.setAttribute("datetime",t.date);
+    li.append(time,el("span",t.kind,"badge"),el("div",t.text));
+    if(t.subjectId)li.append(detailsButton(t.subjectId));
+    list.append(li);
+  }
+  return list;
+}
+async function dashboard(section){
+  const r=await view({kind:"dashboard",section}),d=r.view.dashboard;
+  $("dash-title").textContent=d.title;
+  $("dash-summary").replaceChildren(...d.summary.map(e=>{const div=el("div");div.append(el("dt",e.label),el("dd",e.value));return div;}));
+  const special=[];
+  if(d.map)special.push(renderMap(d.map));
+  if(d.family)special.push(renderFamily(d.family));
+  if(d.timeline)special.push(renderTimeline(d.timeline));
+  $("dash-special").replaceChildren(...special);
+  $("dash-tables").replaceChildren(...d.tables.map(renderTable));
+}
+let currentView="play";
+function showView(name){
+  currentView=name;
+  for(const b of document.querySelectorAll("[data-view]")){if(b.dataset.view===name)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");}
+  $("play").hidden=name!=="play";$("dashboard").hidden=name==="play";
+}
+for(const b of document.querySelectorAll("[data-view]"))b.addEventListener("click",()=>{
+  showView(b.dataset.view);
+  if(b.dataset.view!=="play")busy(()=>dashboard(b.dataset.view));
 });
 
 busy(async()=>{

@@ -16,7 +16,7 @@ const ASSETS:Record<string,{file:string;type:string}>={
   "/app.js":{file:"app.js",type:"text/javascript; charset=utf-8"},
   "/app.css":{file:"app.css",type:"text/css; charset=utf-8"}
 };
-const QUERY_KINDS=new Set(["status","choices","known_entity","knowledge","known_history"]);
+const QUERY_KINDS=new Set(["status","choices","known_entity","knowledge","known_history","dashboard"]);
 const MAX_BODY=16384;
 const SECURITY_HEADERS={
   "Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",

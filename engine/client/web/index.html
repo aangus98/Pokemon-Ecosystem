@@ -17,9 +17,19 @@
     <button id="refresh" type="button">Refresh</button>
   </div>
 </header>
+<nav class="views" aria-label="Views">
+  <button type="button" data-view="play" aria-current="page">Play</button>
+  <button type="button" data-view="map">Map</button>
+  <button type="button" data-view="character">Character</button>
+  <button type="button" data-view="companions">Pokémon</button>
+  <button type="button" data-view="journal">Journal</button>
+  <button type="button" data-view="family">Family</button>
+  <button type="button" data-view="finance">Finance</button>
+  <button type="button" data-view="timeline">Timeline</button>
+</nav>
 <div id="notice" class="notice" role="status" hidden></div>
 <div id="pending" class="pending" role="status" hidden></div>
-<main class="grid">
+<main id="play" class="grid">
   <section class="panel" aria-labelledby="status-h">
     <h2 id="status-h">Status</h2>
     <ul id="status" class="facts"></ul>
@@ -71,6 +81,12 @@
       </form>
     </div>
   </section>
+</main>
+<main id="dashboard" class="dashboard" hidden aria-live="polite">
+  <h2 id="dash-title"></h2>
+  <dl id="dash-summary" class="summary"></dl>
+  <div id="dash-special"></div>
+  <div id="dash-tables"></div>
 </main>
 <dialog id="review" aria-labelledby="review-h">
   <form method="dialog" class="dialog">
