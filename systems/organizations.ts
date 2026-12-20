@@ -288,10 +288,13 @@ export class OrganizationsSystem {
   }
 
   /** Used only by accounting when a transaction is reversed. */
-  adjustForReversal(orgId: string, delta: number, memo: string): void {
-    const org = this.org(orgId);
-    if (org.treasury + delta < 0) throw new Error("The money has already been spent.");
-    this.entry(orgId, delta, "reversal", memo, null);
+  adjustForReversal(orgId: string, delta: number, memo: string): void { this.adjustTreasury(orgId, delta, "reversal", memo); }
+
+  /** Low level, for systems that post their own balanced entry (II.9.4 finance): move the treasury, with a ledger line. */
+  adjustTreasury(orgId: string, delta: number, counterparty: string, memo: string): void {
+    const org = this.active(orgId);
+    if (!Number.isSafeInteger(delta) || org.treasury + delta < 0) throw new Error(`${org.name}'s treasury cannot cover it.`);
+    this.entry(orgId, delta, counterparty, memo, null);
   }
 
   // ------------------------------------------------------------------- reads
