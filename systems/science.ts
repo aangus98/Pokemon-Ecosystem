@@ -282,6 +282,7 @@ export class ScienceSystem {
     const finding: Finding = { studyId, concludedAt: this.world.getTime(), by, analysis: this.analyse(studyId) };
     this.findings.set(studyId, finding);
     this.studies.set(studyId, { ...s, status: "concluded" });
+    this.world.optionalModule("dissemination")?.notice(`finding:${studyId}`);
     return structuredClone(finding);
   }
 

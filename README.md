@@ -129,6 +129,9 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 ## Scientific institutions (Phase II.8.4)
 `systems/institutions.ts` adds institutions with directors, ethics boards and editors. Studies that involve Pokémon need independent ethics approval before collecting data. Funding calls are ranked by plan strength, credentials and standing, and paid from real funds. Concluded studies go through peer review, which checks claims against the recorded finding. Reviewers can miss problems, and disputes correct the record while keeping the history. Replication changes confidence without rewriting observations. Standing rises and falls with this work. See [docs/phase-II.8.4-scientific-institutions.md](docs/phase-II.8.4-scientific-institutions.md).
 
+## Knowledge sharing (Phase II.8.5)
+`systems/dissemination.ts` tracks who knows what, which version they know, and how it reached them. Findings stay with the study team until someone shares them in person or by letter. Publications reach authors at once, then institution members at the next seminar and subscribing institutions when the journal arrives. Notices are read by people at the place where they are posted, and close ties pass news on in conversation one step a day. Corrections travel the same way, so outdated beliefs persist until the new version arrives. This completes Phase II.8; `tests/phase-ii8-exit.test.ts` checks the exit gate. See [docs/phase-II.8.5-knowledge-sharing.md](docs/phase-II.8.5-knowledge-sharing.md).
+
 ## Verify
 
 ```sh
