@@ -73,5 +73,13 @@ export function playerChoices(w:WorldState,playerId:string,status:readonly Visib
     out.push({label:`Feed ${companion.name}`,intent:{kind:"care",companionId:companion.id,task:"feed"}},
       {label:`Rest with ${companion.name}`,intent:{kind:"care",companionId:companion.id,task:"rest"}});
   }
+  // Skills the player already has some grounding in (III.2.1).
+  const education=w.optionalModule("education");
+  if(education){
+    const known=new Set(education.history(playerId).map(e=>e.skillId));
+    for(const skill of education.skills())if(known.has(skill.id)&&!education.learningBlocker(playerId,skill.id,1))
+      out.push({label:`Study ${skill.name} for an hour`,intent:{kind:"learn",skillId:skill.id,method:"study",requestedMinutes:60}},
+        {label:`Practise ${skill.name} for an hour`,intent:{kind:"learn",skillId:skill.id,method:"practice",requestedMinutes:60}});
+  }
   return out.slice(0,64);
 }

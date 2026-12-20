@@ -62,7 +62,8 @@ function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailu
   if((i.kind==="survey"&&(!w.isModuleEnabled("wildlife")||(i.trackerId!==undefined&&!w.isModuleEnabled("companions"))))||
      (i.kind==="care"&&!w.isModuleEnabled("companions"))||
      ((i.kind==="accept_job"||i.kind==="complete_job")&&!w.isModuleEnabled("jobs"))||
-     (i.kind==="submit_research"&&!w.isModuleEnabled("research")))return unsupported();
+     (i.kind==="submit_research"&&!w.isModuleEnabled("research"))||
+     (i.kind==="learn"&&!w.isModuleEnabled("education")))return unsupported();
   if(i.kind==="resume_action"||i.kind==="cancel_action"){
     if(!pending||pending.id!==i.actionId||pending.request.actorId!==a.playerId)return infeasible();
   }else if(i.kind==="acknowledge_event"){
@@ -107,6 +108,9 @@ function prepare(a:AuthorizedIntent,checkpoint:Checkpoint):Prepared|GatewayFailu
       }else engineRequest={kind:"survey",actorId:a.playerId,durationSeconds:i.requestedMinutes*60,...(i.trackerId!==undefined&&{trackerId:i.trackerId})};
       break;
     case "care":engineRequest={kind:"care",actorId:a.playerId,companionId:i.companionId,task:i.task,durationSeconds:CARE_DURATION[i.task]};break;
+    case "learn":
+      if(w.education.learningBlocker(a.playerId,i.skillId,i.requestedMinutes/60))return infeasible();
+      engineRequest={kind:"wait",actorId:a.playerId,durationSeconds:i.requestedMinutes*60};break;
     case "accept_job":
       if(expedition&&i.jobId===EXPEDITION_DELIVERY_JOB_ID){
         if(expedition.delivery||p.locationId!==expedition.stops.store||w.getTime()>=3600)return infeasible();
@@ -154,6 +158,11 @@ function historyDelta(before:WorldSnapshot,after:WorldSnapshot,a:AuthorizedInten
   const newWallet=after.economy?.wallets.find(w=>w.actorId===a.playerId);
   if(JSON.stringify(oldWallet)!==JSON.stringify(newWallet)){
     rows.push({...common,kind:"transaction",simulationTime:after.clock.currentTime,actorId:a.playerId,payloadJson:JSON.stringify({before:oldWallet??null,after:newWallet??null})});
+  }
+  const learnedBefore=before.education?.log.length??0;
+  for(const entry of (after.education?.log??[]).slice(learnedBefore)){
+    if(entry.personId!==a.playerId)continue;
+    rows.push({...common,kind:"state_change",topic:"education",simulationTime:entry.at,actorId:a.playerId,payloadJson:JSON.stringify({type:"learning",entry})});
   }
   if(a.intent.kind==="set_routine"||a.intent.kind==="remove_routine"||a.intent.kind==="advance_routine"){
     rows.push({...common,kind:"state_change",topic:"routine",simulationTime:after.clock.currentTime,actorId:a.playerId,
@@ -214,6 +223,20 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
           facts.push({topic:"transport",text:`Boarding fare paid: ${quote.fareCoins} coins; ${i.mode} transport.`,provenance:"Your approved journey"});
         }
         result=simulation.submitAction(engineRequest);
+        if(i.kind==="learn"&&result.status!=="rejected"){
+          // Credit whole quarter hours actually spent; an interruption keeps what was learned so far.
+          const hours=Math.floor((w.getTime()-start)/900)/4;
+          if(hours>0){
+            const skill=w.education.skills().find(s=>s.id===i.skillId)!;
+            if(i.method==="study")w.education.study(a.playerId,i.skillId,hours);else w.education.practise(a.playerId,i.skillId,hours);
+            facts.push({topic:"education",text:`${i.method==="study"?"Studied":"Practised"} ${skill.name} for ${hours} hour(s). Proficiency now ${w.education.proficiency(a.playerId,i.skillId)}.`,provenance:"Committed simulation outcome"});
+          }else facts.push({topic:"education",text:"No time was spent learning before the session was interrupted.",provenance:"Committed simulation outcome"});
+          if(result.status==="interrupted"){
+            // A learning session is not a resumable wait: it ends at the interruption and keeps what was learned.
+            simulation.cancelAction();
+            facts.push({topic:"education",text:"The learning session ended at the interruption; start a new one to continue.",provenance:"Committed simulation outcome"});
+          }
+        }
       }
       else switch(i.kind){
         case "set_routine":

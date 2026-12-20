@@ -22,6 +22,9 @@ export type PlayerIntent =
   | { readonly kind:"accept_job"; readonly jobId:string }
   | { readonly kind:"complete_job"; readonly jobId:string }
   | { readonly kind:"submit_research"; readonly question:string; readonly hypothesis:string }
+  /** Spend time studying or practising a skill (III.2.1). Time passes as a wait;
+   * the engine credits only the time actually spent. */
+  | { readonly kind:"learn"; readonly skillId:string; readonly method:"study"|"practice"; readonly requestedMinutes:number }
   | { readonly kind:"resume_action"; readonly actionId:string }
   | { readonly kind:"cancel_action"; readonly actionId:string }
   | { readonly kind:"acknowledge_event"; readonly eventId:string }

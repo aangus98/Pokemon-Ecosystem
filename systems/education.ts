@@ -239,14 +239,21 @@ export class EducationSystem {
 
   // ---------------------------------------------------------------- helpers
 
-  private learn(e: Omit<LearningEntry, "at">): number {
-    this.require(e.personId, e.skillId);
-    if (!(Number.isFinite(e.hours) && e.hours > 0 && e.hours <= 12)) throw new Error("A session is up to 12 hours.");
+  /** Why a session of study or practice could not be recorded now, or null if it could (III.2.1). */
+  learningBlocker(personId: EntityId, skillId: string, hours: number): string | null {
+    if (this.world.entities.get(personId)?.type !== EntityType.HUMAN) return "Only people learn here.";
+    if (!SKILLS.has(skillId)) return "No such skill.";
+    if (!(Number.isFinite(hours) && hours > 0 && hours <= 12)) return "A session is up to 12 hours.";
     const day = Math.floor(this.world.getCurrentDate().getTime() / 1000 / TIME.DAY), now = this.world.getTime();
-    const today = this.log.filter(x => x.personId === e.personId && x.kind !== "background" &&
+    const today = this.log.filter(x => x.personId === personId && x.kind !== "background" &&
       Math.floor((this.world.getCurrentDate().getTime() / 1000 - (now - x.at)) / TIME.DAY) === day).reduce((a, x) => a + x.hours, 0);
-    if (today + e.hours > DAILY_HOURS) throw new Error(`No more than ${DAILY_HOURS} hours of learning in a day.`);
-    this.log.push({ at: now, ...e });
+    return today + hours > DAILY_HOURS ? `No more than ${DAILY_HOURS} hours of learning in a day.` : null;
+  }
+
+  private learn(e: Omit<LearningEntry, "at">): number {
+    const blocker = this.learningBlocker(e.personId, e.skillId, e.hours);
+    if (blocker) throw new Error(blocker);
+    this.log.push({ at: this.world.getTime(), ...e });
     return this.proficiency(e.personId, e.skillId);
   }
 

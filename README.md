@@ -294,6 +294,17 @@ The plan separates four release targets: a local preview, the Version 1.0
 candidate, an integrated regional pilot and the full release. It lists ten
 decisions for the owner. See [docs/phase-III/README.md](docs/phase-III/README.md).
 
+## Learning through the gateway (Phase III.2.1)
+
+A player can now study or practise a skill through the gateway with the
+`learn` intent (15 to 720 minutes, in quarter hours). Time passes as an
+ordinary action; only whole quarter hours actually spent are credited, an
+interrupted session ends rather than waiting to be resumed, and the engine
+refuses unknown skills and more than 16 hours of learning in a day. The
+[gateway coverage inventory](docs/phase-III/III.2-gateway-coverage.md) lists
+every player intent and which engine modules the player can act on; a test
+keeps it in step with the code.
+
 ## Verify
 
 ```sh

@@ -12,6 +12,10 @@ This revision builds on Claude's Phase III draft (Pokemon-Ecosystem PR #91), ret
 
 > **III.0 status:** the first audit pass is in
 > [III.0-requirements-audit.md](III.0-requirements-audit.md).
+>
+> **III.2 status:** gateway coverage is tracked slice by slice in
+> [III.2-gateway-coverage.md](III.2-gateway-coverage.md). Slice III.2.1 adds
+> learning. No provider adapter yet: the first provider (P3-D003) is undecided.
 
 ## 1. Baseline and purpose
 
