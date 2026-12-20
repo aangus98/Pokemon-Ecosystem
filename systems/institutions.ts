@@ -143,7 +143,7 @@ export class InstitutionsSystem {
   recordOf(institutionId: string): { institution: Institution; directors: Directorship[]; studies: string[]; publications: Publication[] } {
     const i = this.institution(institutionId), studies = [...this.ethics.values()].filter(c => c.institutionId === institutionId).map(c => c.studyId).sort();
     return structuredClone({ institution: i, directors: [...(i.directors ?? [{ personId: i.directorId, from: 0, until: null, how: "Director" }])], studies,
-      publications: [...this.publications.values()].filter(p => studies.includes(p.studyId)) });
+      publications: [...this.publications.values()].filter(p => studies.includes(p.studyId) || p.venueId === institutionId) });
   }
 
   join(institutionId: string, personId: EntityId, by: EntityId): Institution {

@@ -36,6 +36,7 @@ import type { EntityId, LocationId, SimulationTime } from "../engine/types.js";
 import type { WorldState } from "../saves/worldstate.js";
 
 const TICK = "organizations.day";
+const CARRIED = "carried-forward";
 export const ORGANIZATION_KINDS = ["government", "university", "company", "research-station", "guild", "charity"] as const;
 export const POWERS = ["appoint", "hire", "spend", "set-policy", "set-goals"] as const;
 export type OrganizationKind = typeof ORGANIZATION_KINDS[number];
@@ -209,15 +210,18 @@ export class OrganizationsSystem {
   }
 
   /** Governments whose jurisdiction covers the place, innermost first. */
-  governmentsOver(placeId: LocationId): Organization[] {
-    const chain = this.ancestry(placeId);
-    return structuredClone([...this.orgs.values()].filter(o => o.kind === "government" && o.status === "active" && chain.includes(o.jurisdictionId!))
-      .sort((a, b) => chain.indexOf(a.jurisdictionId!) - chain.indexOf(b.jurisdictionId!)));
+  governmentsOver(placeId: LocationId): Organization[] { return structuredClone(this.governments(placeId)); }
+
+  /** Policies in force at a place, from every government over it, innermost first. Copies only
+   * the policies, not the governments' growing histories: markets ask this every day (II.10.5). */
+  policiesAt(placeId: LocationId): (Policy & { organizationId: string })[] {
+    return structuredClone(this.governments(placeId).flatMap(g => g.policies.filter(p => p.repealedAt === null).map(p => ({ ...p, organizationId: g.id }))));
   }
 
-  /** Policies in force at a place, from every government over it, innermost first. */
-  policiesAt(placeId: LocationId): (Policy & { organizationId: string })[] {
-    return this.governmentsOver(placeId).flatMap(g => g.policies.filter(p => p.repealedAt === null).map(p => ({ ...p, organizationId: g.id })));
+  private governments(placeId: LocationId): Organization[] {
+    const chain = this.ancestry(placeId);
+    return [...this.orgs.values()].filter(o => o.kind === "government" && o.status === "active" && chain.includes(o.jurisdictionId!))
+      .sort((a, b) => chain.indexOf(a.jurisdictionId!) - chain.indexOf(b.jurisdictionId!));
   }
 
   // ------------------------------------------------------------------- goals
@@ -368,7 +372,9 @@ export class OrganizationsSystem {
     let n = 0;
     const leader = offices.find(x => x.title === org.leaderTitle)!;
     if (!leader.holderId) {
-      const next = org.succession.map(t => offices.find(x => x.title === t)!).find(x => x.holderId);
+      // The succession order first; failing that, the longest-serving other office holder (II.10.5).
+      const next = org.succession.map(t => offices.find(x => x.title === t)!).find(x => x.holderId)
+        ?? offices.filter(x => x.title !== org.leaderTitle && x.holderId).sort((a, b) => a.since! - b.since! || a.title.localeCompare(b.title))[0];
       if (next) {
         const heir = next.holderId!;
         offices = offices.map(x => x.title === org.leaderTitle ? { ...x, holderId: heir, since: now, acting: true } : x.title === next.title ? { ...x, holderId: null, since: null, acting: false } : x);
@@ -405,8 +411,22 @@ export class OrganizationsSystem {
   private entry(orgId: string, value: number, counterparty: string, memo: string, by: EntityId | null): LedgerEntry {
     const org = this.org(orgId);
     const e: LedgerEntry = { id: `ledger-${String(++this.counter).padStart(6, "0")}`, at: this.world.getTime(), amount: value, counterparty, memo, by };
-    this.set(orgId, { treasury: org.treasury + value, ledger: [...org.ledger, e] });
+    this.orgs.set(orgId, { ...org, treasury: org.treasury + value, ledger: [...this.carryForward(org.ledger), e] });
     return { ...e };
+  }
+  /** Ledgers keep the current calendar year and the two before it in full. Older entries are
+   * folded into one opening entry, so the ledger still sums to the treasury (II.10.5). */
+  private carryForward(ledger: readonly LedgerEntry[]): readonly LedgerEntry[] {
+    const year = (at: SimulationTime) => new Date(this.world.getCurrentDate().getTime() + (at - this.world.getTime()) * 1000).getUTCFullYear();
+    const keepFrom = year(this.world.getTime()) - 2, first = ledger.findIndex(l => l.counterparty !== CARRIED);
+    if (first < 0 || year(ledger[first]!.at) >= keepFrom) return ledger;
+    let n = first;
+    while (n < ledger.length && year(ledger[n]!.at) < keepFrom) n++;
+    const old = ledger.slice(0, n), prior = old[0]?.counterparty === CARRIED ? old[0] : undefined, folded = old.filter(l => l.counterparty !== CARRIED);
+    const count = folded.length + (prior ? Number(/(\d+) entries/.exec(prior.memo)?.[1] ?? 0) : 0), last = old.at(-1)!;
+    const carried: LedgerEntry = { id: `carried-${year(last.at)}`, at: last.at, amount: old.reduce((s, l) => s + l.amount, 0), counterparty: CARRIED,
+      memo: `Balance carried forward from ${count} entries up to the end of ${year(last.at)}`, by: null };
+    return [carried, ...ledger.slice(n)];
   }
   private measure(org: Organization, g: Goal): number { return g.measure === "treasury" ? org.treasury : g.measure === "staff" ? org.staff.length : g.reported; }
   private setStaff(orgId: string, personId: EntityId, change: Partial<StaffMember>): void {
