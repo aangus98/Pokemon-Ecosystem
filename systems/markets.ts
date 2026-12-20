@@ -70,6 +70,8 @@ export interface Producer {
   readonly id: string; readonly marketId: string; readonly name: string; readonly kind: ProducerKind; readonly good: string;
   readonly capacityPerDay: number; readonly workersNeeded: number; readonly workers: number; readonly cash: number;
   readonly inputs: Readonly<Record<string, number>>; readonly siteId: EntityId | null; readonly lastTakings: number;
+  /** When the enterprise closed (II.10.3); a closed producer makes and employs nothing. */
+  readonly closedAt?: SimulationTime;
 }
 export interface Route { readonly id: string; readonly name: string; readonly a: string; readonly b: string; readonly days: number; readonly capacityPerDay: number; readonly costPerUnit: number }
 export interface Disruption {
@@ -223,6 +225,40 @@ export class MarketsSystem {
     return this.catchUp(this.lastMidnight(), true, marketIds ? new Set(marketIds) : undefined);
   }
 
+  // ---------------------------------------------------------------- development (II.10.3)
+  /** A settlement's population changed: residents and labour force follow. Crews larger than the labour force are cut, largest first. Returns the cuts. */
+  setPopulation(marketId: string, residents: number, labourForce: number): string[] {
+    const m = this.market(marketId);
+    if (![residents, labourForce].every(n => Number.isSafeInteger(n) && n >= 0) || labourForce > residents) throw new Error("Residents and labour force are whole numbers, the labour force no larger.");
+    this.setMarket(m.id, { residents, labourForce });
+    const cuts: string[] = [];
+    let over = this.employed(m.id) - labourForce;
+    for (const p of this.sortedProducers().filter(x => x.marketId === m.id && x.workers > 0).sort((a, b) => b.workers - a.workers || a.id.localeCompare(b.id))) {
+      if (over <= 0) break;
+      const n = Math.min(over, p.workers);
+      this.setProducer(p.id, { workers: p.workers - n });
+      cuts.push(`${p.name} lost ${n} worker${n === 1 ? "" : "s"}: the town has fewer people.`);
+      over -= n;
+    }
+    return cuts;
+  }
+  /** An enterprise grows: more capacity and a larger crew, paid for from its own cash. */
+  expandProducer(producerId: string, o: { capacity: number; workers: number; cost: number; reason: string }): Producer {
+    const p = this.producer(producerId);
+    if (p.closedAt !== undefined) throw new Error(`${p.name} has closed.`);
+    if (!(o.capacity > 0) || !Number.isSafeInteger(o.workers) || o.workers < 0 || !Number.isSafeInteger(o.cost) || o.cost < 0 || o.cost > p.cash || !o.reason.trim()) throw new Error("Invalid expansion.");
+    const next = this.setProducer(p.id, { capacityPerDay: Math.round((p.capacityPerDay + o.capacity) * 100) / 100, workersNeeded: p.workersNeeded + o.workers, cash: p.cash - o.cost });
+    if (o.cost > 0) this.post([[`business:${p.id}`, -o.cost], ["world:construction", o.cost]], `Expansion of ${p.name}: ${o.reason}`);
+    return structuredClone(next);
+  }
+  closeProducer(producerId: string, reason: string): Producer {
+    const p = this.producer(producerId);
+    if (p.closedAt !== undefined) throw new Error(`${p.name} has already closed.`);
+    if (!reason.trim()) throw new Error("Give a reason.");
+    return structuredClone(this.setProducer(p.id, { closedAt: this.world.getTime(), workers: 0 }));
+  }
+  producerIds(): string[] { return [...this.producers.keys()].sort(); }
+
   /** Every market, by ID. */
   marketIds(): string[] { return [...this.markets.keys()].sort(); }
   /** Every route, by ID, with its ends. */
@@ -284,7 +320,7 @@ export class MarketsSystem {
     });
 
     // 2. Production.
-    for (const p of this.sortedProducers().filter(x => scope.has(x.marketId))) {
+    for (const p of this.sortedProducers().filter(x => scope.has(x.marketId) && x.closedAt === undefined)) {
       const m = this.markets.get(p.marketId)!, row = t(m.id, p.good);
       let factor = 1;
       for (const d of this.activeFor(p, now)) { factor *= d.factor; row.causes.push(`${d.cause}: ${p.name} at ${Math.round(d.factor * 100)}%.`); }
@@ -297,6 +333,8 @@ export class MarketsSystem {
       if (factor < 1) workable.set(p.id, { factor, cause: this.activeFor(p, now)[0]?.cause ?? trouble ?? "Storm" });
       // A disruption limits what the crew can do; staff beyond that are idle.
       let units = p.capacityPerDay * Math.min(staffing, factor);
+      const tech = this.technology(p, m.placeId);
+      if (tech && units > 0) { units *= tech.factor; row.causes.push(`${tech.because}: ${p.name} at ${Math.round(tech.factor * 100)}%.`); }
       for (const [g, per] of Object.entries(p.inputs)) {
         const available = total(m.stock[g]);
         if (available < units * per) { units = available / per; row.causes.push(`${p.name} short of ${GOOD.get(g)!.name.toLowerCase()}: ${Math.floor(available)} available.`); }
@@ -352,7 +390,7 @@ export class MarketsSystem {
           pay(`world:residents:${m.id}`, owner, q * prices[g.id]!);
           if (owner.startsWith("business:")) takings.set(owner, (takings.get(owner) ?? 0) + q * prices[g.id]!);
         }
-        const spoiled = Math.floor(total(this.markets.get(m.id)!.stock[g.id]) * g.spoilagePerDay);
+        const spoiled = Math.floor(total(this.markets.get(m.id)!.stock[g.id]) * g.spoilagePerDay * (this.world.optionalModule("development")?.modifier("spoilage", m.placeId).factor ?? 1));
         this.take(m.id, g.id, spoiled);
         const left = total(this.markets.get(m.id)!.stock[g.id]), shortage = demand - sold, before = prices[g.id]!;
         const target = 2 * demand;
@@ -376,7 +414,7 @@ export class MarketsSystem {
     // 5. Labour: wages, lay-offs, hiring, and the market wage.
     for (const m of inScope.map(x => this.markets.get(x.id)!)) {
       const changes: string[] = [];
-      for (const p of this.sortedProducers().filter(x => x.marketId === m.id)) {
+      for (const p of this.sortedProducers().filter(x => x.marketId === m.id && x.closedAt === undefined)) {
         const take = takings.get(`business:${p.id}`) ?? 0;
         let cur = this.producers.get(p.id)!;
         const affordable = m.wage > 0 ? Math.floor(cur.cash / m.wage) : cur.workers;
@@ -399,8 +437,8 @@ export class MarketsSystem {
       }
       const employed = this.employed(m.id), unemployed = m.labourForce - employed, rate = m.labourForce ? unemployed / m.labourForce : 0;
       let wage = m.wage;
-      if (rate < 0.05 && m.labourForce) { wage = Math.ceil(m.wage * 1.01); changes.push(`Few out of work (${Math.round(rate * 100)}%): wages rise.`); }
-      else if (rate > 0.15) { wage = Math.max(Math.ceil(m.baseWage / 2), Math.floor(m.wage * 0.99)); changes.push(`${Math.round(rate * 100)}% out of work: wages fall.`); }
+      if (rate < 0.05 && m.labourForce) { wage = Math.round(m.wage * 101) / 100; changes.push(`Few out of work (${Math.round(rate * 100)}%): wages rise.`); }
+      else if (rate > 0.15) { wage = Math.max(Math.ceil(m.baseWage / 2), Math.round(m.wage * 99) / 100); changes.push(`${Math.round(rate * 100)}% out of work: wages fall.`); }
       this.setMarket(m.id, { wage });
       this.labour.push({ at: now, marketId: m.id, labourForce: m.labourForce, employed, unemployed, wage, changes });
     }
@@ -472,6 +510,13 @@ export class MarketsSystem {
     const populations = this.world.optionalModule("populations");
     if (!p.siteId || !populations || p.kind === "workshop") return false;
     try { return populations.weather(p.siteId, this.dateAt(now)).storm; } catch { return false; }
+  }
+  /** Adopted technology that changes a producer's output (II.10.3). */
+  private technology(p: Producer, placeId: LocationId): { factor: number; because: string } | null {
+    const effect = p.kind === "farm" ? "farm-output" : p.kind === "fishery" ? "fishery-output" : null, dev = this.world.optionalModule("development");
+    if (!effect || !dev) return null;
+    const m = dev.modifier(effect, placeId);
+    return m.factor === 1 ? null : { factor: m.factor, because: m.because };
   }
   /** What is disturbing the habitat a producer works, if anything (II.9.6). */
   private habitatTrouble(p: Producer, now: SimulationTime): string | null {

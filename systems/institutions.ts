@@ -418,6 +418,10 @@ export class InstitutionsSystem {
   }
 
   // ------------------------------------------------------------------- reads
+  /** Every publication, oldest first (II.10.3). */
+  allPublications(): Publication[] { return structuredClone([...this.publications.values()].sort((a, b) => a.publishedAt - b.publishedAt || a.id.localeCompare(b.id))); }
+  /** The institution a study is placed with, if any. */
+  institutionOfStudy(studyId: string): string | null { return this.ethics.get(studyId)?.institutionId ?? null; }
   institutionIds(): string[] { return [...this.institutions.keys()].sort(); }
   getInstitution(id: string): Institution | undefined { const i = this.institutions.get(id); return i && structuredClone(i); }
   ethicsOf(studyId: string): EthicsCase | undefined { const c = this.ethics.get(studyId); return c && { ...c }; }

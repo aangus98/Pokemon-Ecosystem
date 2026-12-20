@@ -160,6 +160,10 @@ People and Pokémon now live whole lives. Recorded people age through childhood,
 
 What people build now outlives them. Wills name heirs, bequests and institutional successors; without a will, a fixed order of intestacy applies. After probate, estates pay their debts and pass on land, shares, cash and companions as balanced entries. Research institutions pass to named successors with their history intact, and organizations follow their succession order. A person can retire and hand on their offices. Legacy records are frozen at retirement and death. When the player's character dies or retires, the player may choose to continue as an adult descendant. See [docs/phase-II.10.2-inheritance-succession.md](docs/phase-II.10.2-inheritance-succession.md).
 
+## Historical development (Phase II.10.3)
+
+The world now changes over the years for reasons it can show. Settlements grow when there is work and room, and lose people to unemployment, dear food and floods. As they grow they become villages, towns and cities. Enterprises expand on sustained profit, close when they cannot pay their way, and are founded where goods run short. Organizations are scored each month for leadership, money and goals, and one left leaderless and penniless falls into crisis and collapses. Funded research and credited publications build knowledge in agriculture, marine work and engineering. Technologies are discovered where that knowledge came from, spread along trade routes, and change farm and fishery output, spoilage and flood damage, with the reason recorded. Every change goes into a chronicle. See [docs/phase-II.10.3-historical-development.md](docs/phase-II.10.3-historical-development.md).
+
 ## Verify
 
 ```sh
