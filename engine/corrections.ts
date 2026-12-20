@@ -15,7 +15,8 @@ export interface CorrectionProposal extends TimelineRef {
   reason:string;
 }
 export interface CorrectionApproval extends CorrectionProposal { approvalDigest:string; }
-export interface CorrectionAuthority extends TimelineRef { role:"player"; playerId:string; principalId:string; }
+/** A player may correct a place they can see; an administrator (II.11.3), any place. */
+export type CorrectionAuthority=TimelineRef&({role:"player";playerId:string;principalId:string}|{role:"admin";principalId:string});
 export interface CorrectionPreview {
   status:"available";
   proposal:CorrectionProposal;
@@ -75,30 +76,35 @@ function inventory(raw:WorldSnapshot,entityId:string,before:string){
 export function prepareCorrection(checkpoint:Checkpoint,proposal:CorrectionProposal,authority:CorrectionAuthority):{preview:CorrectionPreview;commit:CommitCheckpoint}{
   const p=parseCorrectionProposal(proposal);
   if(!p)throw new CorrectionError("malformed","Invalid correction proposal.");
-  if(authority.role!=="player"||!scope(p,authority)||!scope(p,checkpoint)||!bounded(authority.playerId,256)||!bounded(authority.principalId,256))
+  const admin=authority.role==="admin";
+  if((authority.role!=="player"&&!admin)||!scope(p,authority)||!scope(p,checkpoint)||(!admin&&!bounded(authority.playerId,256))||!bounded(authority.principalId,256))
     throw new CorrectionError("scope_mismatch","Correction authority is outside this timeline.");
   if(checkpoint.revision!==p.expectedRevision)throw new CorrectionError("revision_conflict","Campaign state has changed; request a fresh correction preview.");
   const raw=JSON.parse(checkpoint.snapshot.json) as WorldSnapshot;
-  const player=raw.entities.find(e=>e.id===authority.playerId);
+  // An administrator's correction is recorded against the campaign's character, whose timeline it changes.
+  const playerId=admin?raw.playerId:authority.playerId;
+  const player=raw.entities.find(e=>e.id===playerId);
   const target=raw.entities.find(e=>e.id===p.entityId);
-  if(raw.playerId!==authority.playerId||!player||player.type!==EntityType.HUMAN||player.status!==EntityStatus.ACTIVE||player.locationId===null||
+  if(!playerId||raw.playerId!==playerId||!player||player.type!==EntityType.HUMAN||player.status!==EntityStatus.ACTIVE||(!admin&&player.locationId===null)||
      !target||target.status!==EntityStatus.ACTIVE||(target.type!==EntityType.LOCATION&&target.type!==EntityType.HABITAT)||
-     (target.id!==player.locationId&&!(target.type===EntityType.LOCATION&&target.locationId===player.locationId))||
+     (!admin&&target.id!==player.locationId&&!(target.type===EntityType.LOCATION&&target.locationId===player.locationId))||
      raw.actions?.pending||target.name===p.newName)throw denied();
   // The demo resolves its authored stops by name. Do not break that contract.
   if(raw.metadata.name==="Saltmarsh Expedition"&&(Object.values(EXPEDITION_STOPS).some(n=>canonNameKey(n)===canonNameKey(target.name)||canonNameKey(n)===canonNameKey(p.newName))))throw denied();
   const before=target.name,after=p.newName;
-  const impact=[target.id===player.locationId
+  const impact=[admin
+    ?`Administrator correction of a place anywhere in the world${target.id===player.locationId?" (the character is there now)":""}. The player sees only the new name, not this audit or its reason.`
+    :target.id===player.locationId
     ?"You are currently at the affected location; your character will remain at the same stable location ID."
     :"This is a visible local place within your current location; their parent-child connection remains intact.",
     ...generalImpact];
   const commandId=correctionCommandId(p);
-  const digest=hash([p,authority.playerId,authority.principalId,before,after,impact]);
+  const digest=hash(admin?[p,"admin",playerId,authority.principalId,before,after,impact]:[p,playerId,authority.principalId,before,after,impact]);
   const preview:CorrectionPreview={status:"available",proposal:p,before,after,impact,approvalDigest:digest};
   const snapshot=structuredClone(raw);
   const baseline=raw.canonRegistry??canonBaseline(raw.entities,raw.clock.currentTime);
   const audit:CanonCorrection={campaignId:p.campaignId,timelineId:p.timelineId,commandId,proposalId:p.proposalId,expectedRevision:p.expectedRevision,
-    entityId:p.entityId,playerId:authority.playerId,principalId:authority.principalId,before,after,reason:p.reason,at:raw.clock.currentTime,approvalDigest:digest};
+    entityId:p.entityId,playerId,principalId:authority.principalId,before,after,reason:p.reason,at:raw.clock.currentTime,approvalDigest:digest,...(admin&&{role:"admin" as const})};
   snapshot.canonRegistry=structuredClone(baseline);
   snapshot.canonRegistry.corrections=[...baseline.corrections??[],audit];
   snapshot.entities.find(e=>e.id===target.id)!.name=after;
@@ -110,6 +116,6 @@ export function prepareCorrection(checkpoint:Checkpoint,proposal:CorrectionPropo
   // reference the exact prior checkpoint revision in a typed state-change audit.
   return {preview,commit:{campaignId:p.campaignId,timelineId:p.timelineId,expectedRevision:p.expectedRevision,commandId,
     snapshot:inspectSnapshot(JSON.stringify(snapshot)),sources:[source],
-    history:[{kind:"state_change",simulationTime:raw.clock.currentTime,actorId:authority.playerId,sourceId:source.sourceId,correlationId:commandId,entityIds:[target.id],topic:"canon-correction",
+    history:[{kind:"state_change",simulationTime:raw.clock.currentTime,...(!admin&&{actorId:playerId}),sourceId:source.sourceId,correlationId:commandId,entityIds:[target.id],topic:"canon-correction",
       payloadJson:JSON.stringify({type:"canon-location-correction-v1",audit,impact:[...impact],referenceInventory:inventory(raw,target.id,before)})}]}};
 }

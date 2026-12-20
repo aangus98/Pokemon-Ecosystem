@@ -35,6 +35,8 @@ export interface CanonCorrection {
   reason:string;
   at:number;
   approvalDigest:string;
+  /** Present for an administrator's correction (II.11.3); a player's has none. */
+  role?:"admin";
 }
 export interface CanonSnapshot {
   version:1;
@@ -136,7 +138,8 @@ export function validateCanon(input:unknown,entities:readonly EntityIdentity[],a
   let lastCorrection=-1;
   const commands=new Set<string>();
   for(const c of corrections){
-    if(!record(c)||!keys(c,["campaignId","timelineId","commandId","proposalId","expectedRevision","entityId","playerId","principalId","before","after","reason","at","approvalDigest"])||
+    if(!record(c)||!keys(c,["campaignId","timelineId","commandId","proposalId","expectedRevision","entityId","playerId","principalId","before","after","reason","at","approvalDigest","role"])||
+       (c.role!==undefined&&c.role!=="admin")||
        !["campaignId","timelineId","commandId","proposalId","entityId","playerId","principalId","before","after","reason"].every(k=>id(c[k]))||
        typeof c.approvalDigest!=="string"||!/^[0-9a-f]{64}$/.test(c.approvalDigest)||
        !time(c.expectedRevision,Number.MAX_SAFE_INTEGER)||!time(c.at,at)||c.at<lastCorrection||c.before===c.after)

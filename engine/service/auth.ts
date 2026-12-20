@@ -1,8 +1,11 @@
 import { createHash,randomBytes,timingSafeEqual } from "node:crypto";
 import type { TimelineRef } from "../../saves/persistence/contracts.js";
 
+/** What an administrator may do (II.11.3). Each is granted explicitly. */
+export const ADMIN_PERMISSIONS=["inspect","diagnose","correct","audit"] as const;
+export type AdminPermission=typeof ADMIN_PERMISSIONS[number];
 export type Principal=TimelineRef & ({readonly role:"model"|"player";readonly principalId:string;readonly playerId:string}|
-  {readonly role:"admin";readonly principalId:string});
+  {readonly role:"admin";readonly principalId:string;readonly permissions:readonly AdminPermission[]});
 const record=(x:unknown):x is Record<string,unknown>=>typeof x==="object"&&x!==null&&!Array.isArray(x);
 const id=(x:unknown):x is string=>typeof x==="string"&&x.trim().length>0&&x.length<=256&&!x.includes("\0");
 const tokenPattern=/^[A-Za-z0-9_-]{43}$/;
@@ -27,8 +30,11 @@ export class TokenAuthenticator {
       const common={principalId:p.principalId,campaignId:p.campaignId,timelineId:p.timelineId};
       let principal:Principal;
       if(p.role==="admin"){
-        if(Object.keys(p).length!==4)throw new Error("Invalid admin principal.");
-        principal={...common,role:"admin"};
+        // Entries from before II.11.3 carry no permissions and keep their original reach: inspection only.
+        const granted=Object.hasOwn(p,"permissions")?p.permissions:["inspect"];
+        if(Object.keys(p).length!==(Object.hasOwn(p,"permissions")?5:4)||!Array.isArray(granted)||!granted.length||
+          new Set(granted).size!==granted.length||!granted.every(x=>(ADMIN_PERMISSIONS as readonly unknown[]).includes(x)))throw new Error("Invalid admin principal.");
+        principal={...common,role:"admin",permissions:Object.freeze([...granted as AdminPermission[]].sort())};
       }else{
         if(Object.keys(p).length!==5||!id(p.playerId))throw new Error("Invalid player principal.");
         principal={...common,role:p.role,playerId:p.playerId};

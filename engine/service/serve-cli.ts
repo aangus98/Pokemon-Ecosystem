@@ -5,6 +5,8 @@ import { SqliteCampaignRepository } from "../../saves/persistence/sqlite-reposit
 import { SqliteProposalStore } from "../../saves/persistence/sqlite-proposals.js";
 import { CampaignHistoryReader } from "../../saves/persistence/retrieval.js";
 import { AdminInspector } from "../gateway/admin-inspection.js";
+import { AdminTools } from "../gateway/admin-tools.js";
+import { SqliteAdminAuditLog } from "../../saves/persistence/sqlite-admin-audit.js";
 import { TokenAuthenticator } from "./auth.js";
 import { createGatewayServer } from "./http.js";
 
@@ -21,7 +23,7 @@ try{
   db=new DatabaseSync(dbPath);
   const repository=new SqliteCampaignRepository(db),proposals=new SqliteProposalStore(db);
   const inspector=new AdminInspector(repository,new CampaignHistoryReader(db));
-  const server=createGatewayServer({repository,proposals,auth,inspector});
+  const server=createGatewayServer({repository,proposals,auth,inspector,admin:new AdminTools(repository),adminAudit:new SqliteAdminAuditLog(db)});
   server.maxConnections=64;
   server.maxRequestsPerSocket=100;
   server.once("error",()=>{

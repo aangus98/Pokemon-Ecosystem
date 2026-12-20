@@ -78,3 +78,6 @@ tr:last-child td{border-bottom:0}
 .timeline li::before{content:"";position:absolute;left:-6px;top:.6rem;width:10px;height:10px;border-radius:50%;background:var(--accent)}
 .timeline time{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .badge{display:inline-block;font-size:.72rem;border:1px solid var(--line);border-radius:999px;padding:0 .45rem;margin-left:.4rem;color:var(--muted)}
+.admin-banner{margin:0;padding:.5rem 1.25rem;background:var(--warn-bg);color:var(--warn);font-size:.85rem}
+select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:.4rem .55rem}
+.ok-text{color:var(--accent);font-weight:600}.bad-text{color:var(--bad);font-weight:600}
