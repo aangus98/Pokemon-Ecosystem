@@ -168,6 +168,14 @@ export class MarketsSystem {
     return this.setMarket(marketId, { residents });
   }
 
+  /** Low level, for systems that post their own balanced entry (II.9.4 finance). */
+  adjustCash(producerId: string, delta: number): void {
+    const p = this.producers.get(producerId);
+    if (!p) throw new Error("Unknown producer.");
+    if (!Number.isSafeInteger(delta) || p.cash + delta < 0) throw new Error(`${p.name} does not have the cash.`);
+    this.producers.set(p.id, { ...p, cash: p.cash + delta });
+  }
+
   // ------------------------------------------------------------------- reads
   market(id: string): Market { const m = this.markets.get(id); if (!m) throw new Error("Unknown market."); return structuredClone(m); }
   producer(id: string): Producer { const p = this.producers.get(id); if (!p) throw new Error("Unknown producer."); return structuredClone(p); }

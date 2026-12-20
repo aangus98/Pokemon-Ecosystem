@@ -53,7 +53,10 @@ export class EconomySystem {
   }
 
   /** Used only by accounting when a transaction is reversed. */
-  adjustForReversal(actorId: EntityId, delta: number): void {
+  adjustForReversal(actorId: EntityId, delta: number): void { this.adjustBalance(actorId, delta); }
+
+  /** Low level, for systems that post their own balanced entry (II.9.4 finance): change a balance without posting. */
+  adjustBalance(actorId: EntityId, delta: number): void {
     if (!this.wallets.has(actorId)) this.open(actorId, 0);
     const w = this.wallets.get(actorId)!;
     if (w.balance + delta < 0) throw new Error("The money has already been spent.");

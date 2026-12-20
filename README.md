@@ -141,6 +141,9 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 ## Market simulation (Phase II.9.3)
 `systems/markets.ts` simulates markets at settlements. Producers make goods (`data/goods.json`, original design) using staff and inputs. Prices respond to shortages, gluts and landed costs. Merchants ship goods along routes that have transit times and capacity limits. Wages and employment respond to cash and to disruptions, and every disruption carries a cause. Each day's record explains what changed and why, and each market day posts one balanced transaction to the books. See [docs/phase-II.9.3-market-simulation.md](docs/phase-II.9.3-market-simulation.md).
 
+## Property and finance (Phase II.9.4)
+`systems/finance.ts` adds land parcels with titles, sales and uses. Banks pay interest on deposits. Loans are amortized and secured on land, and default leads to foreclosure. Grants go to eligible landholders, and farms financed by shareholders pay out monthly dividends. Land tax, transfer tax, land-use rules and interest caps come from the governments over each place. Every movement is a balanced entry in the books. See [docs/phase-II.9.4-property-finance.md](docs/phase-II.9.4-property-finance.md).
+
 ## Verify
 
 ```sh

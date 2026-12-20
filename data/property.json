@@ -1,0 +1,14 @@
+{
+  "note": "Original game design for land and farming (category: original; source: living-world-design-register). Not canon facts. Values and yields are tuning values for the simulation.",
+  "sourceIds": ["living-world-design-register"],
+  "uses": {
+    "farmland": { "valuePerHa": 400 },
+    "residential": { "valuePerHa": 1500 },
+    "commercial": { "valuePerHa": 2500 },
+    "wild": { "valuePerHa": 100 }
+  },
+  "farming": {
+    "grain": { "yieldPerHaPerDay": 20, "haPerWorker": 2 },
+    "produce": { "yieldPerHaPerDay": 25, "haPerWorker": 1.5 }
+  }
+}

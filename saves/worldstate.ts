@@ -61,6 +61,8 @@ import { AccountingSystem } from "../systems/accounting.js";
 import type { AccountingSnapshot } from "../systems/accounting.js";
 import { MarketsSystem } from "../systems/markets.js";
 import type { MarketsSnapshot } from "../systems/markets.js";
+import { FinanceSystem } from "../systems/finance.js";
+import type { FinanceSnapshot } from "../systems/finance.js";
 import type { MindSnapshot } from "../systems/psychology.js";
 import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
@@ -192,6 +194,7 @@ export interface WorldSnapshot {
   organizations?: OrganizationsSnapshot;
   accounting?: AccountingSnapshot;
   markets?: MarketsSnapshot;
+  finance?: FinanceSnapshot;
 }
 
 // ==========================================
@@ -256,6 +259,7 @@ interface ModuleInstances {
   organizations:OrganizationsSystem;
   accounting:AccountingSystem;
   markets:MarketsSystem;
+  finance:FinanceSystem;
 }
 export class WorldState {
 
@@ -340,6 +344,7 @@ export class WorldState {
   get organizations():OrganizationsSystem{return this.requireModule("organizations");}
   get accounting():AccountingSystem{return this.requireModule("accounting");}
   get markets():MarketsSystem{return this.requireModule("markets");}
+  get finance():FinanceSystem{return this.requireModule("finance");}
 
   constructor(options: CreateWorldOptions) {
 
@@ -417,7 +422,8 @@ export class WorldState {
       dissemination:()=>new DisseminationSystem(this),
       organizations:()=>new OrganizationsSystem(this),
       accounting:()=>new AccountingSystem(this),
-      markets:()=>new MarketsSystem(this)
+      markets:()=>new MarketsSystem(this),
+      finance:()=>new FinanceSystem(this)
     };
     if(options.relationshipSnapshot!==undefined)this.#modulePlan.require("relationships");
     const install=<K extends OptionalModuleId>(id:K)=>{this.#instances[id]=factories[id]();};
@@ -568,6 +574,7 @@ export class WorldState {
     const organizationsSystem = this.optionalModule("organizations");
     const accountingSystem = this.optionalModule("accounting");
     const marketsSystem = this.optionalModule("markets");
+    const financeSystem = this.optionalModule("finance");
 
     return {
       metadata: structuredClone(this.metadata),
@@ -613,6 +620,7 @@ export class WorldState {
       ...(organizationsSystem&&!organizationsSystem.isEmpty() ? { organizations: organizationsSystem.exportSnapshot() } : {}),
       ...(accountingSystem&&!accountingSystem.isEmpty() ? { accounting: accountingSystem.exportSnapshot() } : {}),
       ...(marketsSystem&&!marketsSystem.isEmpty() ? { markets: marketsSystem.exportSnapshot() } : {}),
+      ...(financeSystem&&!financeSystem.isEmpty() ? { finance: financeSystem.exportSnapshot() } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -724,6 +732,7 @@ export class WorldState {
     if(snapshot.organizations!==undefined)world.organizations.restore(snapshot.organizations);
     if(snapshot.accounting!==undefined)world.accounting.restore(snapshot.accounting);
     if(snapshot.markets!==undefined)world.markets.restore(snapshot.markets);
+    if(snapshot.finance!==undefined)world.finance.restore(snapshot.finance);
     world.#live=true;
     return world;
   }
