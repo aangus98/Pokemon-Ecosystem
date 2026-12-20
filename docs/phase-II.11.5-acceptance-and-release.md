@@ -20,12 +20,14 @@ npm run acceptance                      # optional: RPG_ACCEPTANCE_REPORT=report
 The rules (`engine/acceptance.ts`):
 
 **For each of the 29 approved decisions,** the outcome is one of:
-- **accepted:** the register's text confirms the cited tests cover it, and
-  every cited test passed in this run;
+- **accepted:** every cited test passed in this run, the decision has no open
+  gaps, and the owner has recorded a confirmation (who and when) that the
+  evidence satisfies the register's full wording;
 - **excepted:** a written exception names the decision, gives a reason, and
-  records who approved it and when;
-- **unconfirmed:** cited tests passed, but without the register's text no one
-  can confirm they cover the decision;
+  records who approved it and when. An exception can settle gaps;
+- **awaiting confirmation:** cited tests passed and no gaps are known, but the
+  owner has not yet confirmed it;
+- **partial:** cited tests passed, but known gaps remain;
 - **failing:** a cited test failed or did not run. Evidence must be current.
   An exception never hides a failing test;
 - **no evidence:** nothing is mapped yet.
@@ -38,30 +40,60 @@ The rules (`engine/acceptance.ts`):
 Medium items are reported but don't block.
 
 **Ledger checks.** The ledger itself is validated strictly:
-- decisions are numbered 001–029, in order;
-- a decision may have a title only when the register's text is available;
+- decisions are numbered 001–029, in order, with every field present;
+- titles must come from a named register source;
 - evidence must name a test file under `tests/` and an exact test name;
-- an exception needs an approver and a date;
+- a confirmation or exception needs an approver and a date;
+- a decision with gaps cannot be confirmed: it needs the work done or an
+  exception;
 - an item marked resolved needs test evidence.
 
-## What the ledger holds today
+## The decision map
 
-**The register is missing.** The decision register
-(`project:product-vision-and-design-decision-register-v1.0`) is approved, but
-its text is not in this repository or in anything provided so far. The
-roadmap gives only the count. So:
-- **No decision title is filled in.** Writing them from memory would be
-  inventing requirements.
-- **Evidence is mapped only where a milestone document cites a decision by
-  number:**
-  - II.2.4 cites 001, 005, 010, 015, 017 and 018. It is mapped to its gateway
-    dialogue, creation and approval tests.
-  - II.4.1 cites 001–003. It is mapped to its source-register and canon
-    provenance tests.
-  - Those 8 decisions are **unconfirmed**, with passing tests. The other 21
-    have **no evidence** mapped yet.
-- **No exception is recorded.** Approving one is the product owner's call, not
-  the developer's.
+**Source of the titles.** The titles and numbering come from the Product
+Vision and Design Decision Register v1.0 (November 28, 2026), as reproduced in
+the owner's crosswalk of December 20, 2026. The crosswalk summarizes each
+decision and assesses Phases II.1–II.5 only. It says it is not a substitute
+for the register's full normative wording.
+
+**The mapping.** `acceptance/decision-evidence.json` maps every decision
+across **all** phases. For each one it records:
+- the crosswalk's coverage label, phases and pull requests, kept for
+  traceability. A test pins the crosswalk's own tally of 8 substantial,
+  10 partial, 1 pipeline-only and 10 later-phase;
+- three to five current tests as evidence, 117 in all, each checked to exist;
+- known **gaps**.
+
+**Review sheet.** `docs/decision-evidence-map.md` is the owner's review sheet,
+generated from the ledger (`npm run acceptance -- --map`). A test keeps it in
+sync.
+
+**Since the crosswalk.** Many decisions the crosswalk marked "later phase" or
+"partial" are now covered by later work:
+- tiers and cognition (II.6) for 004, 007 and 017;
+- biology, tactics and welfare (II.7) for 022, 023 and 026;
+- education, careers and science (II.8) for 008 and 024;
+- markets, organizations and governance (II.9) for 020 and 025;
+- families, inheritance and adaptive time (II.10) for 006 and 013;
+- social networks (II.6.4 and II.6.6) for 019.
+
+**Known gaps (9 decisions, all partial):**
+
+| Decision | Gap |
+| --- | --- |
+| 001 Collaborative AI Game Master | No hosted AI provider exercised; all test reasoners are synthetic |
+| 002 Hybrid World Generation | Nine-region connectivity not built; settlements unverified (II.4 debt) |
+| 003 Grounded Reinterpretation of Pokémon Canon | No official claim verified yet (zero claims in the canon register) |
+| 005 Complete Historical Archive | Not yet audited that every surface added after II.2 writes to the ledger |
+| 011 Platform-Independent Architecture | Loopback-only; no hosted deployment or remote client transport |
+| 012 Emergent Storytelling with Controlled Narrative Intervention | AI-proposed causal events limited to route-change grounds; check against the full wording |
+| 014 Fully Customized Character Creation | Established, well-resourced character and starting companion not demonstrated |
+| 021 Hierarchical Geography and Spatial Simulation | Hierarchy stops at settlements; connectivity is illustrative (II.4 debt) |
+| 027 Structured Legacy Campaign Import | The real six-document campaign is not imported or accepted |
+
+The other 20 are **awaiting confirmation**: their evidence passes and no gap
+is known, but this is a developer's assessment against summaries, not the
+full wording. **Nothing is confirmed or excepted on the owner's behalf.**
 
 **Open items:**
 
@@ -76,24 +108,18 @@ roadmap gives only the count. So:
 | Geographic provenance | II.4 | medium | needs review |
 | Organic local generation | II.4 | medium | needs review |
 
-The II.4 items are the roadmap's recorded acceptance debt. Later phases built
-related systems, such as property, organizations and regions, but no test
-demonstrates each item as the roadmap states it. So they stay under review
-rather than being marked resolved.
-
 The current report reads "Release ready: no", with 0 accepted, 0 excepted,
-8 unconfirmed, 0 failing and 21 with no evidence. Its blockers are the 29
-unsettled decisions, the critical II.5 item and the five high II.4 items.
-Every test in the suite passes.
+20 awaiting confirmation, 9 partial, 0 failing and 0 with no evidence. Every
+test in the suite passes.
 
 **What would make it acceptable:**
-1. Provide the decision register. Then each decision gets its title, the
-   mappings are confirmed or corrected, and tests are written for any
-   decision without evidence.
-2. Have the product owner approve exceptions for decisions deliberately left
-   out of this release.
-3. Provide the legacy documents, or approve an exception for Phase II.5.
-4. Demonstrate or explicitly defer each high II.4 item.
+1. The owner reviews `docs/decision-evidence-map.md` against the register and
+   records a confirmation on each decision whose evidence satisfies it.
+2. For each gap, either the work is done (with tests) or the owner approves an
+   exception for this release.
+3. The legacy documents are provided, or an exception is approved for
+   Phase II.5.
+4. Each high II.4 item is demonstrated or explicitly deferred.
 
 ## Phase II.11 exit gate
 
@@ -132,13 +158,13 @@ Gate status:
 ## Verification
 
 - `tests/acceptance.test.ts` (4 tests):
-  - the ledger covers 29 decisions;
-  - no title is guessed and no exception is self-approved;
-  - every cited document really cites the decision and every cited test
-    exists;
+  - the ledger holds the 29 register titles in order and the crosswalk's
+    tally;
+  - every cited test exists, and the review sheet is in sync;
+  - nothing is confirmed or excepted on the owner's behalf;
   - the current report is not ready, for exactly the stated reasons;
-  - the evaluation rules, including that failing or missing evidence blocks
-    and that exceptions cannot mask failures;
+  - the evaluation rules, including that failing evidence blocks, gaps need
+    work or an exception, and only a confirmation accepts;
   - the ledger validation refusals.
 - `tests/phase-ii11-exit.test.ts` (1 test): the exit gate above.
 - `tests/diagnostics.test.ts`: the cancelled-event regression.

@@ -3,376 +3,1029 @@
   "register": {
     "source": "project:product-vision-and-design-decision-register-v1.0",
     "decisions": 29,
-    "textAvailable": false,
-    "note": "The register's text is not in this repository. Decision numbers are mapped only where a milestone document cites them, and titles stay empty rather than guessed. Supply the register to confirm or correct each mapping."
+    "titlesFrom": "Register v1.0 (November 28, 2026) titles and numbering, as reproduced in the owner's 29-decision crosswalk of December 20, 2026",
+    "normativeText": false,
+    "note": "Titles and numbering come from the register via the owner's crosswalk, which summarizes each decision but is not its full normative wording. Evidence and gaps are a developer assessment across all phases; each decision is accepted only when the owner confirms it against the register, or approves an exception."
   },
   "decisions": [
     {
       "id": "001",
-      "title": null,
+      "title": "Collaborative AI Game Master",
+      "crosswalk": {
+        "coverage": "partial",
+        "phases": "II.2",
+        "pullRequests": [
+          26,
+          28,
+          30,
+          32
+        ]
+      },
       "citedBy": [
         "docs/phase-II.2.4-dialogue-and-creation.md",
         "docs/phase-II.4.1-canon-sources.md"
       ],
       "evidence": [
         {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "approved dialogue preserves exact words without accepting spoken claims as canon"
-        },
-        {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "remote or unavailable dialogue is rejected; NPC departure blocks the exchange at its event boundary"
-        },
-        {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "creation makes a stable local entity, rejects collisions and remote placement, and never grants ownership or access"
-        },
-        {
           "file": "tests/gateway-contract.test.ts",
           "test": "AI cannot supply dice, elapsed time, consequences, extra authority or hidden inspection"
         },
         {
-          "file": "tests/gateway-contract.test.ts",
-          "test": "approval cannot transfer between actors, proposals, revisions, timelines or altered intentions"
+          "file": "tests/gateway-reasoning.test.ts",
+          "test": "approved AI proposal records the originating bounded context and commits canon only after consent"
         },
         {
-          "file": "tests/foundation-sources.test.ts",
-          "test": "initial source register identifies references but does not claim verification or fabricate canonical facts"
+          "file": "tests/gateway-cross-session.test.ts",
+          "test": "connected clients and independent reasoners resume the same campaign without a duplicate payout or hidden facts"
         },
         {
-          "file": "tests/foundation-sources.test.ts",
-          "test": "biological reinterpretations cite exact inspiration but never masquerade as official rules"
-        },
-        {
-          "file": "tests/foundation-sources.test.ts",
-          "test": "conflicting accounts and open questions remain explicit, not overridden by source order"
-        },
-        {
-          "file": "tests/canon.test.ts",
-          "test": "foundation provenance is explicitly adopted; legacy identities are not assigned fictional sources or events"
+          "file": "tests/operations.test.ts",
+          "test": "AI providers are replaceable: a chain fails over, a different provider continues the same campaign, and none is recorded"
         }
-      ]
+      ],
+      "gaps": [
+        "No hosted AI provider has been exercised: every reasoner in the tests is synthetic, behind the provider-neutral interface."
+      ],
+      "confirmation": null
     },
     {
       "id": "002",
-      "title": null,
+      "title": "Hybrid World Generation",
+      "crosswalk": {
+        "coverage": "partial",
+        "phases": "II.4",
+        "pullRequests": [
+          39,
+          40,
+          41,
+          44
+        ]
+      },
       "citedBy": [
         "docs/phase-II.4.1-canon-sources.md"
       ],
       "evidence": [
         {
-          "file": "tests/foundation-sources.test.ts",
-          "test": "initial source register identifies references but does not claim verification or fabricate canonical facts"
+          "file": "tests/geography.test.ts",
+          "test": "initial atlas covers nine named regional roots with stable 103 unique geographic identities"
         },
         {
-          "file": "tests/foundation-sources.test.ts",
-          "test": "biological reinterpretations cite exact inspiration but never masquerade as official rules"
+          "file": "tests/geography.test.ts",
+          "test": "original settlements nest inside authored regions with durable IDs and established canon history"
         },
         {
-          "file": "tests/foundation-sources.test.ts",
-          "test": "conflicting accounts and open questions remain explicit, not overridden by source order"
+          "file": "tests/gateway-execution.test.ts",
+          "test": "creation makes a stable local entity, rejects collisions and remote placement, and never grants ownership or access"
         },
         {
-          "file": "tests/canon.test.ts",
-          "test": "foundation provenance is explicitly adopted; legacy identities are not assigned fictional sources or events"
+          "file": "tests/regional-fieldwork.test.ts",
+          "test": "full nine-region starter is grounded in persistent atlas identities without invented network or rewards"
         }
-      ]
+      ],
+      "gaps": [
+        "Full nine-region connectivity is not built, and seeded settlements remain unverified reference candidates (II.4 acceptance debt)."
+      ],
+      "confirmation": null
     },
     {
       "id": "003",
-      "title": null,
+      "title": "Grounded Reinterpretation of Pokémon Canon",
+      "crosswalk": {
+        "coverage": "partial",
+        "phases": "II.4",
+        "pullRequests": [
+          39
+        ]
+      },
       "citedBy": [
         "docs/phase-II.4.1-canon-sources.md"
       ],
       "evidence": [
         {
           "file": "tests/foundation-sources.test.ts",
-          "test": "initial source register identifies references but does not claim verification or fabricate canonical facts"
+          "test": "official facts require pinned verified primary evidence and cannot derive from campaign prose"
         },
         {
           "file": "tests/foundation-sources.test.ts",
           "test": "biological reinterpretations cite exact inspiration but never masquerade as official rules"
         },
         {
-          "file": "tests/foundation-sources.test.ts",
-          "test": "conflicting accounts and open questions remain explicit, not overridden by source order"
+          "file": "tests/biology.test.ts",
+          "test": "every species has a coherent profile and no canonical attribute is asserted without verified evidence"
         },
         {
-          "file": "tests/canon.test.ts",
-          "test": "foundation provenance is explicitly adopted; legacy identities are not assigned fictional sources or events"
+          "file": "tests/evolution.test.ts",
+          "test": "bundled processes are documented design and never say what a species becomes without verified evidence"
+        },
+        {
+          "file": "tests/tactics.test.ts",
+          "test": "type interactions apply only from verified claims"
         }
-      ]
+      ],
+      "gaps": [
+        "No official claim has been verified yet: the canon source register holds zero claims, so grounded rules rest on original design data."
+      ],
+      "confirmation": null
     },
     {
       "id": "004",
-      "title": null,
+      "title": "Tiered NPC Intelligence",
+      "crosswalk": {
+        "coverage": "later_phase",
+        "phases": "II.6",
+        "pullRequests": [
+          5,
+          35
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/tiers.test.ts",
+          "test": "detail follows the player: with them, nearby, in the region, or elsewhere"
+        },
+        {
+          "file": "tests/tiers.test.ts",
+          "test": "an official keeps their detail and does the job while the player is far away"
+        },
+        {
+          "file": "tests/continuity.test.ts",
+          "test": "every tier change is fingerprinted, and nothing recorded is ever lost"
+        },
+        {
+          "file": "tests/phase-ii6-exit.test.ts",
+          "test": "Phase II.6 exit gate"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "005",
-      "title": null,
+      "title": "Complete Historical Archive",
+      "crosswalk": {
+        "coverage": "substantial",
+        "phases": "II.1, II.2",
+        "pullRequests": [
+          23,
+          25,
+          27,
+          29
+        ]
+      },
       "citedBy": [
         "docs/phase-II.2.4-dialogue-and-creation.md"
       ],
       "evidence": [
         {
+          "file": "tests/persistence-ledger.test.ts",
+          "test": "command, outcome, rolls, dialogue and state records persist chronologically with correlation"
+        },
+        {
+          "file": "tests/persistence-ledger.test.ts",
+          "test": "ledger records and sources reject update, delete and replacement even with direct SQL"
+        },
+        {
+          "file": "tests/persistence-phase-one.test.ts",
+          "test": "query imported history by entity, date, event and topic with exact source provenance"
+        },
+        {
           "file": "tests/gateway-execution.test.ts",
           "test": "approved dialogue preserves exact words without accepting spoken claims as canon"
-        },
-        {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "remote or unavailable dialogue is rejected; NPC departure blocks the exchange at its event boundary"
-        },
-        {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "creation makes a stable local entity, rejects collisions and remote placement, and never grants ownership or access"
-        },
-        {
-          "file": "tests/gateway-contract.test.ts",
-          "test": "AI cannot supply dice, elapsed time, consequences, extra authority or hidden inspection"
-        },
-        {
-          "file": "tests/gateway-contract.test.ts",
-          "test": "approval cannot transfer between actors, proposals, revisions, timelines or altered intentions"
         }
-      ]
+      ],
+      "gaps": [
+        "Not yet audited that every gameplay surface added after II.2 writes its history to the ledger."
+      ],
+      "confirmation": null
     },
     {
       "id": "006",
-      "title": null,
+      "title": "Multigenerational Living World",
+      "crosswalk": {
+        "coverage": "later_phase",
+        "phases": "II.9–II.10",
+        "pullRequests": [
+          25,
+          36
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/families.test.ts",
+          "test": "people come of age and grow old on their birthdays, and die at the end of a fated lifespan"
+        },
+        {
+          "file": "tests/inheritance.test.ts",
+          "test": "when the player's character dies, the player may choose to continue as an adult descendant"
+        },
+        {
+          "file": "tests/century.test.ts",
+          "test": "ten years replayed from a mid-decade save match the original year for year, with bounded books"
+        },
+        {
+          "file": "tests/development.test.ts",
+          "test": "development saves and reloads, and history goes on as it would have"
+        }
+      ],
+      "gaps": [],
+      "notes": "CI also runs the 100-year stress run (npm run stress, II.10.5), which is outside the unit-test evidence matched here.",
+      "confirmation": null
     },
     {
       "id": "007",
-      "title": null,
+      "title": "Species-Dependent Pokémon Intelligence",
+      "crosswalk": {
+        "coverage": "later_phase",
+        "phases": "II.6–II.7",
+        "pullRequests": [
+          8,
+          17
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/cognition.test.ts",
+          "test": "species meet the same stranger differently"
+        },
+        {
+          "file": "tests/cognition.test.ts",
+          "test": "Pokémon remember individuals for as long as their species does, and calm down with experience"
+        },
+        {
+          "file": "tests/cognition.test.ts",
+          "test": "social species raise the alarm and learn whom to fear from each other"
+        },
+        {
+          "file": "tests/cognition.test.ts",
+          "test": "only novel situations for species able to plan go to the reasoner, within a budget"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "008",
-      "title": null,
+      "title": "Holistic Life Simulation",
+      "crosswalk": {
+        "coverage": "later_phase",
+        "phases": "II.8",
+        "pullRequests": [
+          16,
+          42,
+          43
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/education.test.ts",
+          "test": "skills need both practice and understanding, with diminishing returns and only so many hours in a day"
+        },
+        {
+          "file": "tests/careers.test.ts",
+          "test": "applications are screened against requirements, and a job offer is the applicant's to accept"
+        },
+        {
+          "file": "tests/psychology.test.ts",
+          "test": "pressing needs shape everyday choices, and are met by them"
+        },
+        {
+          "file": "tests/phase-ii8-exit.test.ts",
+          "test": "Phase II.8 exit gate"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "009",
-      "title": null,
+      "title": "Hybrid Contextual Resolution",
+      "crosswalk": {
+        "coverage": "substantial",
+        "phases": "II.2",
+        "pullRequests": [
+          26,
+          28
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/actions.test.ts",
+          "test": "a consequential d20 check reports its arithmetic and applies the stated outcome"
+        },
+        {
+          "file": "tests/gateway-contract.test.ts",
+          "test": "authorization is pure, including approved impossible actions; engine remains feasibility authority"
+        },
+        {
+          "file": "tests/gateway-reasoning.test.ts",
+          "test": "reasoning calls are bypassed for routine work and limited to one validated proposal for creative work"
+        },
+        {
+          "file": "tests/tactics.test.ts",
+          "test": "terrain shapes movement, reach and the chance to hit"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "010",
-      "title": null,
+      "title": "Transactional AI Integration",
+      "crosswalk": {
+        "coverage": "substantial",
+        "phases": "II.1–II.2",
+        "pullRequests": [
+          24,
+          26,
+          28,
+          31
+        ]
+      },
       "citedBy": [
         "docs/phase-II.2.4-dialogue-and-creation.md"
       ],
       "evidence": [
         {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "approved dialogue preserves exact words without accepting spoken claims as canon"
-        },
-        {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "remote or unavailable dialogue is rejected; NPC departure blocks the exchange at its event boundary"
-        },
-        {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "creation makes a stable local entity, rejects collisions and remote placement, and never grants ownership or access"
-        },
-        {
           "file": "tests/gateway-contract.test.ts",
-          "test": "AI cannot supply dice, elapsed time, consequences, extra authority or hidden inspection"
+          "test": "only an exact trusted approval produces an authorized intent; result does not resolve gameplay"
         },
         {
-          "file": "tests/gateway-contract.test.ts",
-          "test": "approval cannot transfer between actors, proposals, revisions, timelines or altered intentions"
+          "file": "tests/gateway-execution.test.ts",
+          "test": "SQLite transaction failure rolls back all effects and retry commits exactly once"
+        },
+        {
+          "file": "tests/gateway-http.test.ts",
+          "test": "a new HTTP service instance can use saved approval and return the original receipt without replaying"
+        },
+        {
+          "file": "tests/persistence-repository.test.ts",
+          "test": "two connection writers reject stale revision and identical retry never re-applies state"
         }
-      ]
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "011",
-      "title": null,
+      "title": "Platform-Independent Architecture",
+      "crosswalk": {
+        "coverage": "partial",
+        "phases": "II.2",
+        "pullRequests": [
+          30,
+          31,
+          32
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/web-client.test.ts",
+          "test": "graphical and terminal clients play one campaign through explicit, digest-bound approval"
+        },
+        {
+          "file": "tests/operations.test.ts",
+          "test": "AI providers are replaceable: a chain fails over, a different provider continues the same campaign, and none is recorded"
+        },
+        {
+          "file": "tests/phase-ii11-exit.test.ts",
+          "test": "Phase II.11 exit gate: one campaign across browser, terminal and two AI providers, and a restored backup resumes the same pending decision"
+        }
+      ],
+      "gaps": [
+        "The gateway is loopback-only: no hosted deployment or remote client transport exists yet."
+      ],
+      "confirmation": null
     },
     {
       "id": "012",
-      "title": null,
+      "title": "Emergent Storytelling with Controlled Narrative Intervention",
+      "crosswalk": {
+        "coverage": "partial",
+        "phases": "II.3",
+        "pullRequests": [
+          37
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/causal-events.test.ts",
+          "test": "only actual completed state transitions can ground a bounded causal proposal; quiet days need none"
+        },
+        {
+          "file": "tests/causal-events.test.ts",
+          "test": "NPC handles a grounded event privately, without player interruption or RNG changes; persists once"
+        },
+        {
+          "file": "tests/markets.test.ts",
+          "test": "heavy rain on the fields and the road: shortages, price rises and stand-downs, each with its cause, then recovery"
+        },
+        {
+          "file": "tests/regions.test.ts",
+          "test": "Phase II.9 exit: rain in a remote region floods habitat and farmland, moves prices and jobs, and its government responds, with balanced accounts"
+        }
+      ],
+      "gaps": [
+        "AI-proposed causal events are limited to route-change grounds (II.3.5); review the register's full wording for any wider narrative intervention it requires."
+      ],
+      "confirmation": null
     },
     {
       "id": "013",
-      "title": null,
+      "title": "Variable Temporal Resolution",
+      "crosswalk": {
+        "coverage": "partial",
+        "phases": "II.3",
+        "pullRequests": [
+          36
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/timekeeping.test.ts",
+          "test": "a year skipped in one command leaves the world exactly as a year taken a day or a month at a time"
+        },
+        {
+          "file": "tests/timekeeping.test.ts",
+          "test": "advancing to the next event stops after a notice for the player, before a decision, or at the next named event"
+        },
+        {
+          "file": "tests/regions.test.ts",
+          "test": "a remote region's markets and wildlife wait, then catch up with the same results as stepping daily"
+        },
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "approved routines save, perform only selected timed actions, and retry without duplication"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "014",
-      "title": null,
+      "title": "Fully Customized Character Creation",
+      "crosswalk": {
+        "coverage": "partial",
+        "phases": "II.4",
+        "pullRequests": [
+          42,
+          43,
+          44
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/character-creation.test.ts",
+          "test": "player can create a freeform non-Trainer human with persistent background and starting place"
+        },
+        {
+          "file": "tests/character-validation.test.ts",
+          "test": "explicit review grants bounded assets but does not grant jobs, authority, NPC promises or Pokémon"
+        },
+        {
+          "file": "tests/character-validation.test.ts",
+          "test": "arbitrary occupations and backgrounds survive even when benefits are denied"
+        },
+        {
+          "file": "tests/inheritance.test.ts",
+          "test": "when the player's character dies, the player may choose to continue as an adult descendant"
+        }
+      ],
+      "gaps": [
+        "An established, well-resourced character (the roadmap's wealthy professor) with valid assets, credentials and institutional relationships is not demonstrated.",
+        "Full character attributes and a starting companion set up at creation are not demonstrated."
+      ],
+      "confirmation": null
     },
     {
       "id": "015",
-      "title": null,
+      "title": "Dual Information Modes",
+      "crosswalk": {
+        "coverage": "substantial",
+        "phases": "II.2–II.3",
+        "pullRequests": [
+          27,
+          38
+        ]
+      },
       "citedBy": [
         "docs/phase-II.2.4-dialogue-and-creation.md"
       ],
       "evidence": [
         {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "approved dialogue preserves exact words without accepting spoken claims as canon"
+          "file": "tests/gateway-context.test.ts",
+          "test": "unknown existing entities and nonexistent IDs have identical answers; remote known NPC details remain private"
         },
         {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "remote or unavailable dialogue is rejected; NPC departure blocks the exchange at its event boundary"
+          "file": "tests/diagnostics.test.ts",
+          "test": "privacy and permission audit: model/player cannot inspect hidden NPC records; separate authorized admin can"
         },
         {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "creation makes a stable local entity, rejects collisions and remote placement, and never grants ownership or access"
+          "file": "tests/admin-tools.test.ts",
+          "test": "investigation leaves the player's knowledge untouched and reports the world's health"
         },
         {
-          "file": "tests/gateway-contract.test.ts",
-          "test": "AI cannot supply dice, elapsed time, consequences, extra authority or hidden inspection"
+          "file": "tests/psychology.test.ts",
+          "test": "the player sees only an NPC's outward bearing, never its cause"
         },
         {
-          "file": "tests/gateway-contract.test.ts",
-          "test": "approval cannot transfer between actors, proposals, revisions, timelines or altered intentions"
+          "file": "tests/dashboards.test.ts",
+          "test": "character, family, finance and timeline dashboards show the player's own records and nothing hidden"
         }
-      ]
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "016",
-      "title": null,
+      "title": "Modular Simulation Framework",
+      "crosswalk": {
+        "coverage": "substantial",
+        "phases": "II.3",
+        "pullRequests": [
+          35
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/modules.test.ts",
+          "test": "versioned catalog rejects required module omissions, incompatible dependency pins, unknown modules and graph cycles"
+        },
+        {
+          "file": "tests/modules.test.ts",
+          "test": "minimal campaign has real core gameplay and no disabled service, event handler, action, or fictitious state"
+        },
+        {
+          "file": "tests/modules.test.ts",
+          "test": "gateway projects only enabled features and rejects disabled intents; module pins survive commits and forks"
+        },
+        {
+          "file": "tests/operations.test.ts",
+          "test": "module upgrades add optional modules through a reviewed, audited revision and never rewrite or remove"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "017",
-      "title": null,
+      "title": "Selective AI Reasoning",
+      "crosswalk": {
+        "coverage": "partial",
+        "phases": "II.2",
+        "pullRequests": [
+          30,
+          32
+        ]
+      },
       "citedBy": [
         "docs/phase-II.2.4-dialogue-and-creation.md"
       ],
       "evidence": [
         {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "approved dialogue preserves exact words without accepting spoken claims as canon"
+          "file": "tests/gateway-reasoning.test.ts",
+          "test": "context assembly bounds serialized UTF-8 bytes, prioritizes focused evidence and does not leak hidden data"
         },
         {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "remote or unavailable dialogue is rejected; NPC departure blocks the exchange at its event boundary"
+          "file": "tests/gateway-reasoning.test.ts",
+          "test": "reasoning calls are bypassed for routine work and limited to one validated proposal for creative work"
         },
         {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "creation makes a stable local entity, rejects collisions and remote placement, and never grants ownership or access"
-        },
-        {
-          "file": "tests/gateway-contract.test.ts",
-          "test": "AI cannot supply dice, elapsed time, consequences, extra authority or hidden inspection"
-        },
-        {
-          "file": "tests/gateway-contract.test.ts",
-          "test": "approval cannot transfer between actors, proposals, revisions, timelines or altered intentions"
+          "file": "tests/cognition.test.ts",
+          "test": "only novel situations for species able to plan go to the reasoner, within a budget"
         }
-      ]
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "018",
-      "title": null,
+      "title": "Canon Integrity and Controlled Revision",
+      "crosswalk": {
+        "coverage": "substantial",
+        "phases": "II.1–II.3",
+        "pullRequests": [
+          22,
+          33,
+          34
+        ]
+      },
       "citedBy": [
         "docs/phase-II.2.4-dialogue-and-creation.md"
       ],
       "evidence": [
         {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "approved dialogue preserves exact words without accepting spoken claims as canon"
+          "file": "tests/corrections.test.ts",
+          "test": "exact player-authorized correction preserves original identity, historical checkpoints, dependencies and receipts after reopen"
         },
         {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "remote or unavailable dialogue is rejected; NPC departure blocks the exchange at its event boundary"
+          "file": "tests/canon.test.ts",
+          "test": "ordinary repository commits reject geography revisions, provenance changes and removed registry; forks preserve original canon"
         },
         {
-          "file": "tests/gateway-execution.test.ts",
-          "test": "creation makes a stable local entity, rejects collisions and remote placement, and never grants ownership or access"
+          "file": "tests/admin-tools.test.ts",
+          "test": "an administrator corrects any place through a reviewed, audited correction the player cannot read"
         },
         {
-          "file": "tests/gateway-contract.test.ts",
-          "test": "AI cannot supply dice, elapsed time, consequences, extra authority or hidden inspection"
-        },
-        {
-          "file": "tests/gateway-contract.test.ts",
-          "test": "approval cannot transfer between actors, proposals, revisions, timelines or altered intentions"
+          "file": "tests/legacy-continuation.test.ts",
+          "test": "the legacy chronicle cannot be rewritten and authored work cannot be backdated"
         }
-      ]
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "019",
-      "title": null,
+      "title": "Dynamic Social Networks",
+      "crosswalk": {
+        "coverage": "later_phase",
+        "phases": "II.6, II.9",
+        "pullRequests": [
+          7,
+          36
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/social.test.ts",
+          "test": "ties are directional, and so is regard"
+        },
+        {
+          "file": "tests/social.test.ts",
+          "test": "a rumor travels along ties, and different people end up believing different things"
+        },
+        {
+          "file": "tests/social.test.ts",
+          "test": "hearsay about a deed shapes reputation where it has spread, not elsewhere"
+        },
+        {
+          "file": "tests/agency.test.ts",
+          "test": "people pursue their own goals and ask each other, with no player involved"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "020",
-      "title": null,
+      "title": "Interconnected Economic Simulation",
+      "crosswalk": {
+        "coverage": "later_phase",
+        "phases": "II.9",
+        "pullRequests": [
+          15,
+          16,
+          41
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/markets.test.ts",
+          "test": "goods flow from where they are cheap to where they are dear, and the books balance"
+        },
+        {
+          "file": "tests/markets.test.ts",
+          "test": "a workshop depends on its inputs, and a fishery on a watched habitat loses catch in a storm"
+        },
+        {
+          "file": "tests/accounting.test.ts",
+          "test": "wages, grants and organization money are attributed, and statements tell each holder's history"
+        },
+        {
+          "file": "tests/finance.test.ts",
+          "test": "banks pay interest on deposits; loans are capped, secured, repaid — or foreclosed"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "021",
-      "title": null,
+      "title": "Hierarchical Geography and Spatial Simulation",
+      "crosswalk": {
+        "coverage": "partial",
+        "phases": "II.4",
+        "pullRequests": [
+          40,
+          41
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/geography.test.ts",
+          "test": "malformed geography rejects missing parents, cycles, wrong roots, collisions and unsupported profiles"
+        },
+        {
+          "file": "tests/transport.test.ts",
+          "test": "terrain/mode duration is deterministic, bidirectional link uses explicit geography and rejects invalid modes"
+        },
+        {
+          "file": "tests/regions.test.ts",
+          "test": "the world has nine regions, each a top-level place with a climate, and the player's region is the focus"
+        }
+      ],
+      "gaps": [
+        "The geographic hierarchy stops at settlements: districts, properties, buildings and nested sites are not modelled (II.4 acceptance debt).",
+        "Regional connectivity uses illustrative links and distances, not a verified network (II.4 acceptance debt)."
+      ],
+      "confirmation": null
     },
     {
       "id": "022",
-      "title": null,
+      "title": "Integrated Pokémon Biology",
+      "crosswalk": {
+        "coverage": "later_phase",
+        "phases": "II.7",
+        "pullRequests": [
+          8,
+          9,
+          11
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/biology.test.ts",
+          "test": "traits are inherited by heritability, and size sets body and energy needs"
+        },
+        {
+          "file": "tests/physiology.test.ts",
+          "test": "needs fall at the species' own pace, faster with activity, and care restores them"
+        },
+        {
+          "file": "tests/evolution.test.ts",
+          "test": "evolution waits for maturity, growth, experience and surroundings, then takes time and is recorded with its evidence"
+        },
+        {
+          "file": "tests/families.test.ts",
+          "test": "Pokémon live species-specific lives: breeding in season, clutches that hatch, growing up, growing old and dying"
+        },
+        {
+          "file": "tests/phase-ii7-exit.test.ts",
+          "test": "Phase II.7 exit gate"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "023",
-      "title": null,
+      "title": "Contextual Tactical Simulation",
+      "crosswalk": {
+        "coverage": "later_phase",
+        "phases": "II.7",
+        "pullRequests": [
+          1,
+          41
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/tactics.test.ts",
+          "test": "every ability its body allows is usable, with no fixed number, and use builds proficiency"
+        },
+        {
+          "file": "tests/tactics.test.ts",
+          "test": "terrain shapes movement, reach and the chance to hit"
+        },
+        {
+          "file": "tests/tactics.test.ts",
+          "test": "injury weakens an attacker, and a badly hurt Pokémon retreats on its own"
+        },
+        {
+          "file": "tests/medicine-competition.test.ts",
+          "test": "a refereed bout stops before anyone is badly hurt, and the result joins each companion's record"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "024",
-      "title": null,
+      "title": "Evidence-Based Scientific Research and Discovery",
+      "crosswalk": {
+        "coverage": "partial",
+        "phases": "II.2, II.5",
+        "pullRequests": [
+          10,
+          17,
+          51
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/science.test.ts",
+          "test": "plans come first, raw data are never rewritten, and controlled studies hold to their random assignment"
+        },
+        {
+          "file": "tests/science.test.ts",
+          "test": "an inconclusive study stays inconclusive once concluded"
+        },
+        {
+          "file": "tests/institutions.test.ts",
+          "test": "peer review checks claims against the finding; what slips through can be corrected by dispute"
+        },
+        {
+          "file": "tests/dissemination.test.ts",
+          "test": "a publication reaches people through seminars, journals, notices and conversation, each at its own pace"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "025",
-      "title": null,
+      "title": "Interconnected Institutional Simulation",
+      "crosswalk": {
+        "coverage": "later_phase",
+        "phases": "II.9",
+        "pullRequests": [
+          43,
+          44
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/organizations.test.ts",
+          "test": "organizations are permanent world entities; a government's rules reach exactly as far as its jurisdiction"
+        },
+        {
+          "file": "tests/governance.test.ts",
+          "test": "each authority makes only the kinds of policy its charter allows, and a voting body decides by majority"
+        },
+        {
+          "file": "tests/governance.test.ts",
+          "test": "regulated research needs a permit from the authority over the site"
+        },
+        {
+          "file": "tests/regions.test.ts",
+          "test": "Phase II.9 exit: rain in a remote region floods habitat and farmland, moves prices and jobs, and its government responds, with balanced accounts"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "026",
-      "title": null,
+      "title": "Contextual Companionship and Domestication",
+      "crosswalk": {
+        "coverage": "later_phase",
+        "phases": "II.7",
+        "pullRequests": [
+          17,
+          19
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/welfare.test.ts",
+          "test": "custody is a legal record: it needs a lawful basis and earns no trust or attachment"
+        },
+        {
+          "file": "tests/welfare.test.ts",
+          "test": "care builds trust, attachment and habituation, and a Pokémon declines unsafe or untrusted demands"
+        },
+        {
+          "file": "tests/tactics.test.ts",
+          "test": "nobody is forced in: companions are asked, wild Pokémon choose, and orders can be refused"
+        },
+        {
+          "file": "tests/medicine-competition.test.ts",
+          "test": "a vet examines, treats and keeps private records, with the custodian's consent or as an emergency"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "027",
-      "title": null,
+      "title": "Structured Legacy Campaign Import",
+      "crosswalk": {
+        "coverage": "pipeline_only",
+        "phases": "II.5",
+        "pullRequests": [
+          45,
+          46,
+          48,
+          49,
+          51
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/legacy-sources.test.ts",
+          "test": "archiving preserves byte-exact read-only copies and resolves passages for citation"
+        },
+        {
+          "file": "tests/legacy-extraction.test.ts",
+          "test": "evidence must be a verbatim excerpt of a real archived passage"
+        },
+        {
+          "file": "tests/legacy-reconciliation.test.ts",
+          "test": "reviewer decisions merge identities, choose values and leave explicit gaps, without editing the extraction"
+        },
+        {
+          "file": "tests/legacy-import.test.ts",
+          "test": "missing facts stay unknown instead of being invented"
+        },
+        {
+          "file": "tests/legacy-continuation.test.ts",
+          "test": "a reviewed legacy import resumes through the gateway and play continues across conversations"
+        }
+      ],
+      "gaps": [
+        "The real six-document legacy campaign has not been imported or accepted; the pipeline is proven only on synthetic documents."
+      ],
+      "confirmation": null
     },
     {
       "id": "028",
-      "title": null,
+      "title": "Continuous Simulation Validation",
+      "crosswalk": {
+        "coverage": "substantial",
+        "phases": "All phases",
+        "pullRequests": [
+          20,
+          25,
+          32,
+          38,
+          44
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/diagnostics.test.ts",
+          "test": "release gate fails closed on invalid history, time regressions, broken references and replay drift"
+        },
+        {
+          "file": "tests/century.test.ts",
+          "test": "the world audit reports incoherent dates, identities, accounts and archives"
+        },
+        {
+          "file": "tests/persistence-phase-one.test.ts",
+          "test": "phase exit: interrupted checkpoint survives simulated crash and deterministically resumes"
+        },
+        {
+          "file": "tests/operations.test.ts",
+          "test": "a backup is consistent, holds no credentials, detects tampering, and a restore drill resumes every timeline"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     },
     {
       "id": "029",
-      "title": null,
+      "title": "Iterative Vertical Development",
+      "crosswalk": {
+        "coverage": "substantial",
+        "phases": "All phases",
+        "pullRequests": [
+          20,
+          32,
+          38,
+          44,
+          51
+        ]
+      },
       "citedBy": [],
-      "evidence": []
+      "evidence": [
+        {
+          "file": "tests/persistence-phase-one.test.ts",
+          "test": "phase exit: branch before delivery, preserve original payout, replay immutable states and retry once"
+        },
+        {
+          "file": "tests/phase-ii6-exit.test.ts",
+          "test": "Phase II.6 exit gate"
+        },
+        {
+          "file": "tests/phase-ii8-exit.test.ts",
+          "test": "Phase II.8 exit gate"
+        },
+        {
+          "file": "tests/phase-ii11-exit.test.ts",
+          "test": "Phase II.11 exit gate: one campaign across browser, terminal and two AI providers, and a restored backup resumes the same pending decision"
+        }
+      ],
+      "gaps": [],
+      "confirmation": null
     }
   ],
   "exceptions": [],
