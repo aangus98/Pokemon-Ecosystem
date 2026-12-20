@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { existsSync, readFileSync } from "node:fs";
-import { evaluateAcceptance, renderAcceptance, resultKey, validateLedger } from "../engine/acceptance.js";
+import { evaluateAcceptance, renderAcceptance, renderDecisionMap, resultKey, validateLedger } from "../engine/acceptance.js";
 import type { EvidenceLedger, TestOutcome } from "../engine/acceptance.js";
 
 const ledger = validateLedger(JSON.parse(readFileSync("acceptance/decision-evidence.json", "utf8")));
@@ -16,76 +16,90 @@ function citedIn(doc: string): Set<string> {
   return ids;
 }
 const allPass = (l: EvidenceLedger) => new Map<string, TestOutcome>([...l.decisions.flatMap(d => d.evidence), ...l.openItems.flatMap(o => o.evidence ?? [])].map(r => [resultKey(r), "pass"]));
-const synthetic = (over: Partial<EvidenceLedger> = {}, textAvailable = true): EvidenceLedger => ({
+type Draft = Omit<EvidenceLedger["decisions"][number], "id">;
+const entry = (over: Partial<Draft> = {}): Draft => ({ title: "Synthetic decision", crosswalk: null, citedBy: [], evidence: [{ file: "tests/a.test.ts", test: "a" }], gaps: [], confirmation: null, ...over });
+const synthetic = (over: Partial<EvidenceLedger> = {}, ...decisions: Partial<Draft>[]): EvidenceLedger => ({
   version: 1,
-  register: { source: "synthetic:register", decisions: 2, textAvailable, note: "Synthetic register for tests." },
-  decisions: [
-    { id: "001", title: textAvailable ? "Synthetic decision one" : null, citedBy: ["docs/x.md"], evidence: [{ file: "tests/a.test.ts", test: "a" }] },
-    { id: "002", title: textAvailable ? "Synthetic decision two" : null, citedBy: [], evidence: [] }
-  ],
+  register: { source: "synthetic:register", decisions: decisions.length || 1, titlesFrom: "synthetic titles", normativeText: true, note: "Synthetic register for tests." },
+  decisions: (decisions.length ? decisions : [{}]).map((d, i) => ({ id: String(i + 1).padStart(3, "0"), ...entry(d) })),
   exceptions: [], openItems: [], ...over
 });
+const confirmed = { approvedBy: "Product owner", approvedOn: "2030-01-02" };
+const exception = (decisionId: string) => ({ decisionId, reason: "Deferred (synthetic).", approvedBy: "Product owner", approvedOn: "2030-01-02" });
+const pass = new Map<string, TestOutcome>([["tests/a.test.ts::a", "pass"]]);
+/** Register v1.0 titles, as the owner's crosswalk reproduces them. A change here must be deliberate. */
+const TITLES = ["Collaborative AI Game Master", "Hybrid World Generation", "Grounded Reinterpretation of Pokémon Canon", "Tiered NPC Intelligence",
+  "Complete Historical Archive", "Multigenerational Living World", "Species-Dependent Pokémon Intelligence", "Holistic Life Simulation",
+  "Hybrid Contextual Resolution", "Transactional AI Integration", "Platform-Independent Architecture", "Emergent Storytelling with Controlled Narrative Intervention",
+  "Variable Temporal Resolution", "Fully Customized Character Creation", "Dual Information Modes", "Modular Simulation Framework", "Selective AI Reasoning",
+  "Canon Integrity and Controlled Revision", "Dynamic Social Networks", "Interconnected Economic Simulation", "Hierarchical Geography and Spatial Simulation",
+  "Integrated Pokémon Biology", "Contextual Tactical Simulation", "Evidence-Based Scientific Research and Discovery", "Interconnected Institutional Simulation",
+  "Contextual Companionship and Domestication", "Structured Legacy Campaign Import", "Continuous Simulation Validation", "Iterative Vertical Development"];
 
-test("the evidence ledger covers all 29 decisions, invents no titles, and cites only tests that exist", () => {
-  assert.equal(ledger.decisions.length, 29);
+test("the evidence ledger maps all 29 register decisions to tests that exist, and self-approves nothing", () => {
   assert.deepEqual(ledger.decisions.map(d => d.id), Array.from({ length: 29 }, (_, i) => String(i + 1).padStart(3, "0")));
-  assert.equal(ledger.register.textAvailable, false);
-  assert.ok(ledger.decisions.every(d => d.title === null), "no decision title is guessed without the register");
+  assert.deepEqual(ledger.decisions.map(d => d.title), TITLES);
+  assert.equal(ledger.register.normativeText, false);
   assert.deepEqual(ledger.exceptions, [], "no exception is approved on the product owner's behalf");
+  assert.ok(ledger.decisions.every(d => d.confirmation === null), "no decision is confirmed on the product owner's behalf");
+  // The crosswalk's own first-five-phase tally: 8 substantial, 10 partial, 1 pipeline-only, 10 later-phase.
+  const tally: Record<string, number> = {};
+  for (const d of ledger.decisions) tally[d.crosswalk!.coverage] = (tally[d.crosswalk!.coverage] ?? 0) + 1;
+  assert.deepEqual(tally, { partial: 10, later_phase: 10, substantial: 8, pipeline_only: 1 });
   for (const d of ledger.decisions) {
-    for (const doc of d.citedBy) {
-      assert.ok(existsSync(doc), doc);
-      assert.ok(citedIn(readFileSync(doc, "utf8")).has(d.id), `${doc} cites decision ${d.id}`);
-    }
-    assert.equal(d.evidence.length > 0, d.citedBy.length > 0, `decision ${d.id}: evidence only where a document cites it`);
+    assert.ok(d.evidence.length >= 3, `decision ${d.id} has evidence`);
+    for (const doc of d.citedBy) assert.ok(existsSync(doc) && citedIn(readFileSync(doc, "utf8")).has(d.id), `${doc} cites decision ${d.id}`);
     for (const e of d.evidence) assert.ok(readFileSync(e.file, "utf8").includes(`test(${JSON.stringify(e.test)}`), `${e.file} has "${e.test}"`);
   }
+  // Gaps the crosswalk and roadmap name stay recorded until work or an exception closes them.
+  assert.deepEqual(ledger.decisions.filter(d => d.gaps.length).map(d => d.id), ["001", "002", "003", "005", "011", "012", "014", "021", "027"]);
   assert.ok(ledger.openItems.some(o => o.id === "legacy-campaign-acceptance" && o.severity === "critical" && o.status === "open"));
+  assert.equal(readFileSync("docs/decision-evidence-map.md", "utf8"), renderDecisionMap(ledger), "the review sheet is regenerated with npm run acceptance -- --map");
 });
 
 test("the current release is not acceptable, and says exactly why", () => {
   const report = evaluateAcceptance(ledger, allPass(ledger));
   assert.equal(report.ready, false);
-  assert.deepEqual(report.counts, { accepted: 0, excepted: 0, unconfirmed: 8, failing: 0, no_evidence: 21 });
+  assert.deepEqual(report.counts, { accepted: 0, excepted: 0, awaiting_confirmation: 20, partial: 9, failing: 0, no_evidence: 0 });
   assert.match(report.blockers[0]!, /^29 of 29 decisions lack confirmed evidence/);
   assert.ok(report.blockers.some(b => b.includes("legacy-campaign-acceptance (critical")));
   assert.equal(report.blockers.filter(b => b.includes("(high")).length, 5);
   assert.equal(report.notes.length, 2);
   const md = renderAcceptance(report, ledger);
   assert.match(md, /\*\*Release ready: no\*\*/);
-  assert.match(md, /register's text is not in this repository/);
+  assert.match(md, /\| 027 \| Structured Legacy Campaign Import \| partial \|/);
 });
 
-test("evidence must pass in the same run; a missing or failing cited test blocks release", () => {
-  const l = synthetic({ exceptions: [{ decisionId: "002", reason: "Deferred to a later release (synthetic).", approvedBy: "Product owner", approvedOn: "2030-01-02" }] });
-  assert.equal(evaluateAcceptance(l, new Map([["tests/a.test.ts::a", "pass"]])).ready, true);
+test("evidence must pass in the same run; gaps need work or an exception; only the owner's confirmation accepts", () => {
+  const l = synthetic({ exceptions: [exception("002")] }, { confirmation: confirmed }, { evidence: [] });
+  assert.equal(evaluateAcceptance(l, pass).ready, true);
   for (const results of [new Map<string, TestOutcome>(), new Map<string, TestOutcome>([["tests/a.test.ts::a", "fail"]])]) {
     const r = evaluateAcceptance(l, results);
     assert.deepEqual([r.ready, r.decisions[0]!.status], [false, "failing"]);
   }
   // An exception never hides a failing test.
-  const both = synthetic({ exceptions: [{ decisionId: "001", reason: "Synthetic.", approvedBy: "Product owner", approvedOn: "2030-01-02" }] });
-  assert.equal(evaluateAcceptance(both, new Map([["tests/a.test.ts::a", "fail"]])).decisions[0]!.status, "failing");
-  // Without the register text, passing evidence is unconfirmed, not accepted.
-  assert.equal(evaluateAcceptance(synthetic({}, false), new Map([["tests/a.test.ts::a", "pass"]])).decisions[0]!.status, "unconfirmed");
+  assert.equal(evaluateAcceptance(synthetic({ exceptions: [exception("001")] }), new Map([["tests/a.test.ts::a", "fail"]])).decisions[0]!.status, "failing");
+  assert.deepEqual(evaluateAcceptance(synthetic(), pass).decisions.map(d => d.status), ["awaiting_confirmation"]);
+  assert.deepEqual(evaluateAcceptance(synthetic({}, { gaps: ["Something is missing."] }), pass).decisions.map(d => d.status), ["partial"]);
+  assert.equal(evaluateAcceptance(synthetic({ exceptions: [exception("001")] }, { gaps: ["Deferred."] }), pass).ready, true, "an approved exception settles a gap");
   // Unresolved critical and high items block; medium items are reported.
-  const items = (severity: "critical" | "high" | "medium") => synthetic({ exceptions: [{ decisionId: "002", reason: "Synthetic.", approvedBy: "Owner", approvedOn: "2030-01-02" }],
-    openItems: [{ id: "x", phase: "II.0", severity, status: "open", summary: "Synthetic item." }] });
-  const pass = new Map<string, TestOutcome>([["tests/a.test.ts::a", "pass"]]);
+  const items = (severity: "critical" | "high" | "medium") => synthetic({ openItems: [{ id: "x", phase: "II.0", severity, status: "open", summary: "Synthetic item." }] }, { confirmation: confirmed });
   assert.equal(evaluateAcceptance(items("critical"), pass).ready, false);
   assert.equal(evaluateAcceptance(items("high"), pass).ready, false);
   assert.deepEqual([evaluateAcceptance(items("medium"), pass).ready, evaluateAcceptance(items("medium"), pass).notes.length], [true, 1]);
 });
 
-test("the ledger refuses guessed titles, unapproved exceptions and unevidenced resolutions", () => {
+test("the ledger refuses guessed titles, unapproved sign-offs and unevidenced resolutions", () => {
   const bad = (l: unknown, message: RegExp) => assert.throws(() => validateLedger(l), message);
-  const base = synthetic({}, false);
-  bad({ ...base, decisions: [{ ...base.decisions[0], title: "Guessed" }, base.decisions[1]] }, /title needs the register/);
+  const base = synthetic({}, {}, { evidence: [] });
+  bad({ ...base, register: { ...base.register, titlesFrom: null } }, /titles come from the register/);
   bad({ ...base, decisions: [base.decisions[1], base.decisions[0]] }, /numbered in order/);
   bad({ ...base, decisions: [base.decisions[0]] }, /Expected 2 decisions/);
   bad({ ...base, decisions: [{ ...base.decisions[0], evidence: [{ file: "../secret.ts", test: "a" }] }, base.decisions[1]] }, /invalid evidence/);
-  for (const e of [{ decisionId: "001", reason: "r", approvedBy: "", approvedOn: "2030-01-02" }, { decisionId: "001", reason: "r", approvedBy: "Owner", approvedOn: "soon" },
-    { decisionId: "009", reason: "r", approvedBy: "Owner", approvedOn: "2030-01-02" }])
+  bad({ ...base, decisions: [{ ...base.decisions[0], confirmation: { approvedBy: "", approvedOn: "2030-01-02" } }, base.decisions[1]] }, /approver and date/);
+  bad({ ...base, decisions: [{ ...base.decisions[0], gaps: ["Open."], confirmation: confirmed }, base.decisions[1]] }, /gaps need work or an exception/);
+  bad({ ...base, decisions: [base.decisions[0], { ...base.decisions[1], confirmation: confirmed }] }, /only complete, evidenced decisions/);
+  for (const e of [{ ...exception("001"), approvedBy: "" }, { ...exception("001"), approvedOn: "soon" }, exception("009")])
     bad({ ...base, exceptions: [e] }, /exception needs/);
   bad({ ...base, openItems: [{ id: "x", phase: "II.0", severity: "high", status: "resolved", summary: "s" }] }, /resolution needs test evidence/);
   bad({ ...base, openItems: [{ id: "x", phase: "II.0", severity: "blocker", status: "open", summary: "s" }] }, /Invalid open item/);

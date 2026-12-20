@@ -237,10 +237,12 @@ against `acceptance/decision-evidence.json`. Each decision needs passing,
 current test evidence or an exception its approver signed. Unresolved
 critical or high items block the release.
 
-**The report currently says the release is not ready.** The decision
-register's text isn't available, so no decision can be confirmed and no title
-is guessed. Phase II.5 still needs the real legacy documents, and five
-high-priority II.4 debt items need review.
+**The report currently says the release is not ready.** All 29 register
+decisions are mapped to passing tests. 20 await the owner's confirmation and
+9 have known gaps, listed in
+[docs/decision-evidence-map.md](docs/decision-evidence-map.md). Phase II.5
+still needs the real legacy documents, and five high-priority II.4 debt items
+need review.
 
 The Phase II.11 exit-gate test runs one campaign through the browser client,
 the terminal client and two AI providers, then resumes a pending decision
