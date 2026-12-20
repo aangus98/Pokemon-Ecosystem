@@ -184,6 +184,18 @@ browser never holds them. It also refuses other sites, other host names and
 requests without the launch key. The terminal and graphical clients can play
 the same campaign. See [docs/phase-II.11.1-rpg-client.md](docs/phase-II.11.1-rpg-client.md).
 
+## Player dashboards (Phase II.11.2)
+
+The graphical client adds seven dashboards beside Play: a map of known
+places and routes, a character sheet, Pokémon records, a journal, a family
+tree, finances and a timeline. Each one is a gateway query
+(`{"kind":"dashboard","section":…}`) answered by the player context reader
+from the player's own records at the current revision. So the terminal
+client and AI reasoners can read them too, and they show nothing the player
+could not know: no remote route closures, no companion condition while it is
+away, no lifespans or planned births, and no one else's money or will. See
+[docs/phase-II.11.2-player-dashboards.md](docs/phase-II.11.2-player-dashboards.md).
+
 ## Verify
 
 ```sh

@@ -1,4 +1,5 @@
 import { playerChoices } from "./choices.js";
+import { playerDashboard } from "./dashboards.js";
 import { assembleVisibleContext } from "./context-assembly.js";
 import { dialogueTranscript } from "../../systems/dialogue.js";
 import { createHash } from "node:crypto";
@@ -9,7 +10,7 @@ import { EntityStatus, EntityType } from "../types.js";
 import { requiresPlayerDecision } from "../events.js";
 import { appointmentTiming } from "../legacy-chronicle.js";
 import type { LegacyChronicleEntry } from "../legacy-chronicle.js";
-import type { ContextAssemblyResult, GatewayFailure, GatewayQuery, GatewayQueryResult, TrustedPlayerContext, VisibleFact, PlayerChoice } from "./contracts.js";
+import type { ContextAssemblyResult, GatewayFailure, GatewayQuery, GatewayQueryResult, TrustedPlayerContext, VisibleFact, PlayerChoice, Dashboard } from "./contracts.js";
 import { parseGatewayRequest } from "./validation.js";
 
 function failure(code:GatewayFailure["code"],message:string):GatewayFailure {
@@ -58,6 +59,8 @@ class PlayerProjection {
       if(r.action.request.kind==="move"&&r.status==="succeeded")this.know(r.action.request.destinationId,"A location you visited.",r.endedAt);
     }
   }
+  /** Entities the player has a personal reason to know. */
+  knownIds():string[]{return [...this.known.keys()];}
   private know(id:string,text:string,learnedAt?:number):void {
     if(!this.known.has(id))this.known.set(id,{text,subjectId:id,provenance:"Personal records",...(learnedAt!==undefined&&{learnedAt})});
   }
@@ -273,7 +276,7 @@ export class PlayerContextReader {
         return failure("player_unavailable","Player context is unavailable.");
       const projection=new PlayerProjection(world,player.id);
       const q=request.query;
-      let page:{facts:VisibleFact[];continuation?:string;choices?:PlayerChoice[]};
+      let page:{facts:VisibleFact[];continuation?:string;choices?:PlayerChoice[];dashboard?:Dashboard};
       switch(q.kind){
         case "status":{
           const facts=projection.status();
@@ -294,6 +297,9 @@ export class PlayerContextReader {
         case "known_history":
           try{page=paginate(q.kind==="knowledge"?projection.knowledge():projection.history(),q,checkpoint,player.id);}
           catch{return failure("malformed","Context continuation is invalid or no longer current.");}
+          break;
+        case "dashboard":
+          page={facts:[],dashboard:playerDashboard(world,player.id,q.section,projection)};
           break;
       }
       return {status:"available",revision:checkpoint.revision,view:{playerId:player.id,inWorldTime:world.getTime(),...page}};
