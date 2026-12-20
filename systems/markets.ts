@@ -86,6 +86,8 @@ export interface LabourRecord { readonly at: SimulationTime; readonly marketId: 
 export interface MarketsSnapshot {
   readonly markets: Market[]; readonly producers: Producer[]; readonly routes: Route[]; readonly disruptions: Disruption[];
   readonly shipments: Shipment[]; readonly records: DayRecord[]; readonly labour: LabourRecord[];
+  /** The midnight each market was last simulated to (II.9.6). */
+  readonly stepped?: Readonly<Record<string, SimulationTime>>;
 }
 
 type MarketsWorld = Pick<WorldState, "entities" | "events" | "getTime" | "getCurrentDate" | "optionalModule">;
@@ -104,6 +106,8 @@ export class MarketsSystem {
   private records: DayRecord[] = [];
   private labour: LabourRecord[] = [];
 
+  private stepped = new Map<string, SimulationTime>();
+
   constructor(private readonly world: MarketsWorld) {
     world.events.registerHandler(TICK, { execute: (_e, report) => report(this.day()) });
   }
@@ -120,6 +124,7 @@ export class MarketsSystem {
     const m: Market = { id: o.id, placeId: o.placeId, name: place.name, residents: o.residents, labourForce: o.labourForce, wage: o.wage, baseWage: o.wage,
       prices: Object.fromEntries(GOODS.map(g => [g.id, g.basePrice])), stock };
     this.markets.set(o.id, m);
+    this.stepped.set(o.id, this.lastMidnight());
     this.schedule();
     return structuredClone(m);
   }
@@ -191,7 +196,7 @@ export class MarketsSystem {
   isEmpty(): boolean { return this.markets.size === 0; }
   exportSnapshot(): MarketsSnapshot {
     return structuredClone({ markets: [...this.markets.values()], producers: [...this.producers.values()], routes: [...this.routes.values()],
-      disruptions: this.disruptions, shipments: this.shipments, records: this.records, labour: this.labour });
+      disruptions: this.disruptions, shipments: this.shipments, records: this.records, labour: this.labour, stepped: Object.fromEntries(this.stepped) });
   }
   restore(snapshot: unknown): void {
     const s = snapshot as MarketsSnapshot;
@@ -202,11 +207,63 @@ export class MarketsSystem {
     this.producers = new Map(c.producers.map(x => [x.id, x]));
     this.routes = new Map(c.routes.map(x => [x.id, x]));
     this.disruptions = c.disruptions; this.shipments = c.shipments; this.records = c.records; this.labour = c.labour;
+    this.stepped = new Map(Object.entries(c.stepped ?? {}));
   }
 
-  // ---------------------------------------------------------------- the daily round
+  // ---------------------------------------------------------------- cadence (II.9.6)
+  /** Markets joined by routes form a trading bloc, simulated together. A bloc
+   *  steps on the finest cadence of the regions it touches; one that is not due
+   *  waits and later catches up day by day, with each day dated as it was. */
   private day(): JsonValue {
-    const now = this.world.getTime(), money = new Map<string, number>();
+    return { steps: this.catchUp(this.world.getTime(), false) };
+  }
+
+  /** Bring the blocs holding these markets (all, if none named) up to the last midnight. Returns days stepped. */
+  sync(marketIds?: readonly string[]): number {
+    return this.catchUp(this.lastMidnight(), true, marketIds ? new Set(marketIds) : undefined);
+  }
+
+  /** Every market, by ID. */
+  marketIds(): string[] { return [...this.markets.keys()].sort(); }
+  /** Every route, by ID, with its ends. */
+  routeEnds(): { id: string; a: string; b: string; name: string }[] { return [...this.routes.values()].sort((x, y) => x.id.localeCompare(y.id)).map(r => ({ id: r.id, a: r.a, b: r.b, name: r.name })); }
+
+  /** The midnight a market was last simulated to. */
+  steppedTo(marketId: string): SimulationTime { this.market(marketId); return this.stepped.get(marketId) ?? this.lastMidnight(); }
+
+  private catchUp(until: SimulationTime, force: boolean, only?: Set<string>): number {
+    const regions = this.world.optionalModule("regions"), plan = new Map<SimulationTime, Set<string>>();
+    const last = (id: string) => this.stepped.get(id) ?? until - TIME.DAY;
+    for (const bloc of this.blocs()) {
+      if (only && !bloc.some(id => only.has(id))) continue;
+      const every = force ? 1 : Math.min(...bloc.map(id => regions?.cadence("markets", this.markets.get(id)!.placeId) ?? 1));
+      const from = Math.min(...bloc.map(last));
+      if (until - from < every * TIME.DAY) continue;
+      for (let t = from + TIME.DAY; t <= until; t += TIME.DAY) for (const id of bloc) if (last(id) < t) { if (!plan.has(t)) plan.set(t, new Set()); plan.get(t)!.add(id); }
+    }
+    const times = [...plan.keys()].sort((a, b) => a - b);
+    for (const t of times) this.step(t, plan.get(t)!);
+    return times.length;
+  }
+
+  private blocs(): string[][] {
+    const parent = new Map([...this.markets.keys()].map(id => [id, id]));
+    const find = (x: string): string => { while (parent.get(x) !== x) x = parent.get(x)!; return x; };
+    for (const r of this.routes.values()) parent.set(find(r.a), find(r.b));
+    const groups = new Map<string, string[]>();
+    for (const id of [...this.markets.keys()].sort()) { const k = find(id); if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(id); }
+    return [...groups.values()];
+  }
+
+  private lastMidnight(): SimulationTime {
+    const d = this.world.getCurrentDate();
+    return this.world.getTime() - (d.getUTCHours() * TIME.HOUR + d.getUTCMinutes() * TIME.MINUTE + d.getUTCSeconds());
+  }
+  private dateAt(t: SimulationTime): Date { return new Date(this.world.getCurrentDate().getTime() + (t - this.world.getTime()) * 1000); }
+
+  // ---------------------------------------------------------------- one market day
+  private step(now: SimulationTime, scope: ReadonlySet<string>): void {
+    const money = new Map<string, number>();
     const pay = (from: string, to: string, value: number) => {
       const v = Math.round(value);
       if (v <= 0 || from === to) return;
@@ -220,22 +277,24 @@ export class MarketsSystem {
 
     // 1. Arrivals.
     this.shipments = this.shipments.filter(s => {
-      if (s.arrivesAt > now) return true;
+      if (s.arrivesAt > now || !scope.has(s.to)) return true;
       this.addLot(s.to, s.good, { owner: s.owner, quantity: s.quantity });
       t(s.to, s.good).imported += s.quantity;
       return false;
     });
 
     // 2. Production.
-    for (const p of this.sortedProducers()) {
+    for (const p of this.sortedProducers().filter(x => scope.has(x.marketId))) {
       const m = this.markets.get(p.marketId)!, row = t(m.id, p.good);
       let factor = 1;
       for (const d of this.activeFor(p, now)) { factor *= d.factor; row.causes.push(`${d.cause}: ${p.name} at ${Math.round(d.factor * 100)}%.`); }
-      const storm = this.storm(p);
+      const storm = this.storm(p, now);
       if (storm) { factor *= 0.5; row.causes.push(`Storm at ${this.world.entities.get(p.siteId!)?.name}: ${p.name} at 50%.`); }
+      const trouble = this.habitatTrouble(p, now);
+      if (trouble) { factor *= 0.5; row.causes.push(`${this.world.entities.get(p.siteId!)?.name} disturbed (${trouble}): ${p.name} at 50%.`); }
       const staffing = p.workers / p.workersNeeded;
       if (staffing < factor) row.causes.push(`${p.name} short-staffed: ${p.workers} of ${p.workersNeeded} workers.`);
-      if (factor < 1) workable.set(p.id, { factor, cause: this.activeFor(p, now)[0]?.cause ?? "Storm" });
+      if (factor < 1) workable.set(p.id, { factor, cause: this.activeFor(p, now)[0]?.cause ?? trouble ?? "Storm" });
       // A disruption limits what the crew can do; staff beyond that are idle.
       let units = p.capacityPerDay * Math.min(staffing, factor);
       for (const [g, per] of Object.entries(p.inputs)) {
@@ -256,7 +315,7 @@ export class MarketsSystem {
     }
 
     // 3. Trade, from what was on hand this morning.
-    for (const r of [...this.routes.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+    for (const r of [...this.routes.values()].filter(x => scope.has(x.a) && scope.has(x.b)).sort((a, b) => a.id.localeCompare(b.id))) {
       let factor = 1;
       const blocked: string[] = [];
       for (const d of this.disruptions) if (d.target.route === r.id && d.from <= now && now < d.until) { factor *= d.factor; blocked.push(`${d.cause}: ${r.name} ${d.factor === 0 ? "closed" : `at ${Math.round(d.factor * 100)}%`}.`); }
@@ -283,7 +342,8 @@ export class MarketsSystem {
     }
 
     // 4. Sales, spoilage and prices.
-    for (const m of [...this.markets.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+    const inScope = [...this.markets.values()].filter(x => scope.has(x.id)).sort((a, b) => a.id.localeCompare(b.id));
+    for (const m of inScope) {
       const prices: Record<string, number> = { ...m.prices };
       for (const g of GOODS) {
         const row = t(m.id, g.id), market = this.markets.get(m.id)!;
@@ -300,7 +360,7 @@ export class MarketsSystem {
         if (demand === 0 && left > 0) pressure = -0.75;
         let next = before * Math.min(1.2, Math.max(0.85, 1 + 0.2 * pressure));
         // With enough on hand, competition pulls the price toward the cheaper of normal and landed cost.
-        const reference = Math.min(g.basePrice, this.landed(m.id, g.id, prices) ?? Infinity);
+        const reference = Math.min(g.basePrice, this.landed(m.id, g.id, now) ?? Infinity);
         if (shortage === 0 && next > reference) next = Math.max(reference, next - 0.1 * (next - reference));
         prices[g.id] = r2(Math.min(6 * g.basePrice, Math.max(0.25 * g.basePrice, next)));
         const cap = this.cap(m.placeId, g.id);
@@ -314,7 +374,7 @@ export class MarketsSystem {
     }
 
     // 5. Labour: wages, lay-offs, hiring, and the market wage.
-    for (const m of [...this.markets.values()].sort((a, b) => a.id.localeCompare(b.id))) {
+    for (const m of inScope.map(x => this.markets.get(x.id)!)) {
       const changes: string[] = [];
       for (const p of this.sortedProducers().filter(x => x.marketId === m.id)) {
         const take = takings.get(`business:${p.id}`) ?? 0;
@@ -351,8 +411,8 @@ export class MarketsSystem {
     this.labour = this.labour.filter(r => r.at >= cutoff);
     this.disruptions = this.disruptions.filter(d => d.until > cutoff);
     const lines = [...money].filter(([, v]) => v !== 0).sort(([a], [b]) => a.localeCompare(b));
-    if (lines.length >= 2) this.post(lines, `Market day ${new Date(this.world.getCurrentDate()).toISOString().slice(0, 10)}`);
-    return { records: this.records.length, shipments: this.shipments.length };
+    if (lines.length >= 2) this.post(lines, `Market day ${this.dateAt(now).toISOString().slice(0, 10)}`);
+    for (const id of scope) this.stepped.set(id, now);
   }
 
   // ---------------------------------------------------------------- internals
@@ -370,8 +430,7 @@ export class MarketsSystem {
   }
 
   /** The cheapest price at which a good could arrive here over an open route. */
-  private landed(marketId: string, good: string, _here: Record<string, number>): number | null {
-    const now = this.world.getTime();
+  private landed(marketId: string, good: string, now: SimulationTime): number | null {
     let best: number | null = null;
     for (const r of this.routes.values()) {
       if (r.a !== marketId && r.b !== marketId) continue;
@@ -409,10 +468,15 @@ export class MarketsSystem {
     return this.disruptions.filter(d => d.from <= now && now < d.until && !d.target.route &&
       (d.target.producer === p.id || (!d.target.producer && (d.target.place === place || d.target.place === p.siteId) && (!d.target.kind || d.target.kind === p.kind))));
   }
-  private storm(p: Producer): boolean {
+  private storm(p: Producer, now: SimulationTime): boolean {
     const populations = this.world.optionalModule("populations");
     if (!p.siteId || !populations || p.kind === "workshop") return false;
-    try { return populations.weather(p.siteId).storm; } catch { return false; }
+    try { return populations.weather(p.siteId, this.dateAt(now)).storm; } catch { return false; }
+  }
+  /** What is disturbing the habitat a producer works, if anything (II.9.6). */
+  private habitatTrouble(p: Producer, now: SimulationTime): string | null {
+    if (!p.siteId || p.kind === "workshop") return null;
+    return this.world.optionalModule("populations")?.disturbanceAt(p.siteId, now) ?? null;
   }
   private producedToday(p: Producer, tally: Map<string, { produced: number }>): boolean { return (tally.get(`${p.marketId}|${p.good}`)?.produced ?? 0) > 0; }
   private stockOwned(p: Producer): number { return (this.markets.get(p.marketId)!.stock[p.good] ?? []).filter(l => l.owner === `business:${p.id}`).reduce((s, l) => s + l.quantity, 0); }

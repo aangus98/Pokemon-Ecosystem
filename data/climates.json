@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "origin": "original",
+  "sourceId": "living-world-design-register",
+  "note": "Original climate profiles for regional weather (Phase II.9.6). Monthly values run January to December; rain chance is the share of days with any rain.",
+  "climates": [
+    { "id": "temperate-maritime", "name": "Temperate maritime", "rainMm": [90, 70, 70, 60, 60, 55, 55, 65, 70, 95, 100, 100], "rainChance": [0.55, 0.5, 0.5, 0.45, 0.45, 0.4, 0.4, 0.45, 0.5, 0.55, 0.6, 0.6], "heavyRainMm": 30, "meanC": [5, 5, 7, 9, 13, 16, 18, 18, 15, 12, 8, 6], "spreadC": 4 },
+    { "id": "monsoon", "name": "Monsoon", "rainMm": [15, 20, 40, 80, 200, 350, 420, 380, 260, 120, 40, 15], "rainChance": [0.1, 0.1, 0.2, 0.35, 0.6, 0.8, 0.85, 0.8, 0.65, 0.4, 0.15, 0.1], "heavyRainMm": 40, "meanC": [18, 20, 24, 27, 29, 29, 28, 28, 28, 26, 22, 19], "spreadC": 3 },
+    { "id": "continental", "name": "Continental", "rainMm": [40, 35, 45, 60, 80, 95, 90, 85, 65, 55, 50, 45], "rainChance": [0.35, 0.33, 0.35, 0.4, 0.45, 0.45, 0.4, 0.4, 0.38, 0.36, 0.38, 0.38], "heavyRainMm": 35, "meanC": [-6, -4, 2, 10, 16, 20, 23, 22, 16, 9, 2, -4], "spreadC": 6 },
+    { "id": "subarctic", "name": "Subarctic", "rainMm": [45, 40, 35, 30, 35, 55, 70, 70, 60, 55, 55, 50], "rainChance": [0.45, 0.42, 0.4, 0.35, 0.35, 0.4, 0.45, 0.45, 0.45, 0.45, 0.47, 0.47], "heavyRainMm": 25, "meanC": [-14, -12, -7, 1, 8, 13, 16, 14, 8, 1, -6, -11], "spreadC": 6 },
+    { "id": "tropical-island", "name": "Tropical island", "rainMm": [250, 220, 200, 150, 120, 90, 100, 110, 130, 180, 230, 260], "rainChance": [0.7, 0.65, 0.6, 0.5, 0.45, 0.4, 0.42, 0.45, 0.5, 0.6, 0.65, 0.7], "heavyRainMm": 50, "meanC": [25, 25, 26, 27, 27, 28, 28, 28, 28, 27, 26, 25], "spreadC": 2 },
+    { "id": "semi-arid", "name": "Semi-arid", "rainMm": [10, 15, 20, 25, 30, 20, 10, 10, 15, 20, 15, 10], "rainChance": [0.08, 0.1, 0.12, 0.14, 0.15, 0.1, 0.06, 0.06, 0.08, 0.12, 0.1, 0.08], "heavyRainMm": 20, "meanC": [8, 10, 14, 18, 23, 28, 31, 30, 26, 19, 12, 8], "spreadC": 5 },
+    { "id": "mediterranean", "name": "Mediterranean", "rainMm": [80, 70, 60, 45, 25, 10, 3, 5, 25, 70, 90, 95], "rainChance": [0.4, 0.38, 0.33, 0.28, 0.18, 0.08, 0.03, 0.05, 0.15, 0.33, 0.4, 0.42], "heavyRainMm": 30, "meanC": [10, 11, 13, 15, 19, 23, 26, 26, 23, 18, 14, 11], "spreadC": 4 },
+    { "id": "highland", "name": "Highland", "rainMm": [60, 55, 70, 90, 110, 120, 130, 125, 100, 80, 65, 60], "rainChance": [0.4, 0.4, 0.45, 0.5, 0.55, 0.6, 0.6, 0.6, 0.55, 0.5, 0.45, 0.4], "heavyRainMm": 35, "meanC": [0, 1, 4, 7, 11, 14, 16, 16, 13, 9, 4, 1], "spreadC": 5 }
+  ]
+}

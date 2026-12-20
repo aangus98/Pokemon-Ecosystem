@@ -148,6 +148,10 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 
 Governments now act within chartered powers. A charter lists the policy kinds an authority may make and whether its leader decides or a body votes. Policies of any other kind, and direct changes by a voting council, are refused. Proposals pass by a majority of the whole body, and parents can annul a subordinate's policy. Permits gate regulated activity, including field research. Export bans and price caps shape trade and prices with stated causes, and market-share limits stop one holder from dominating a good. Standing orders let an authority respond to price or stock triggers in its own jurisdiction and stand down afterwards. See [docs/phase-II.9.5-law-policy.md](docs/phase-II.9.5-law-policy.md).
 
+## Nine-region autonomy (Phase II.9.6)
+
+Each region now runs on its own. A region is a registered top-level place with a climate profile. Its weather follows the world seed, the region and the date: every six hours where the player is, daily elsewhere. Remote regions' markets, wildlife and institutions advance weekly by default. They catch up day by day with results identical to daily stepping, and a region the player enters is brought up to date at once. Heavy rain floods farmland, roads and habitats with stated causes. Prices, jobs and standing orders then respond, and accounts stay balanced. This completes the Phase II.9 exit gate. See [docs/phase-II.9.6-regional-autonomy.md](docs/phase-II.9.6-regional-autonomy.md).
+
 ## Verify
 
 ```sh
