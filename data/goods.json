@@ -1,0 +1,12 @@
+{
+  "note": "Original game design for traded goods (category: original; source: living-world-design-register). Not canon facts. Prices, spoilage, demand and elasticity are tuning values for the market simulation.",
+  "sourceIds": ["living-world-design-register"],
+  "goods": [
+    { "id": "grain", "name": "Grain", "unit": "sack", "basePrice": 4, "spoilagePerDay": 0.01, "demandPerResidentPerDay": 0.5, "elasticity": 0.3 },
+    { "id": "produce", "name": "Fresh produce", "unit": "crate", "basePrice": 3, "spoilagePerDay": 0.1, "demandPerResidentPerDay": 0.4, "elasticity": 0.6 },
+    { "id": "fish", "name": "Fish", "unit": "basket", "basePrice": 6, "spoilagePerDay": 0.2, "demandPerResidentPerDay": 0.2, "elasticity": 0.8 },
+    { "id": "timber", "name": "Timber", "unit": "bundle", "basePrice": 10, "spoilagePerDay": 0, "demandPerResidentPerDay": 0.02, "elasticity": 1.0 },
+    { "id": "tools", "name": "Tools", "unit": "kit", "basePrice": 40, "spoilagePerDay": 0, "demandPerResidentPerDay": 0.005, "elasticity": 1.2 },
+    { "id": "rations", "name": "Travel rations", "unit": "pack", "basePrice": 8, "spoilagePerDay": 0.02, "demandPerResidentPerDay": 0.1, "elasticity": 0.5 }
+  ]
+}
