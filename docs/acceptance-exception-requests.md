@@ -1,0 +1,285 @@
+# Acceptance exception requests (draft)
+
+**Status: DRAFT for the product owner. Nothing here is approved.**
+`acceptance/decision-evidence.json` holds no exceptions. Each request below
+takes effect only if the owner:
+1. copies its entry into the ledger's `exceptions` list;
+2. fills in their own name and the approval date;
+3. commits the change.
+
+A test checks that every draft entry below would validate once those two
+fields are filled in. The same test checks that the ledger itself holds no
+exceptions until that happens.
+
+## How exceptions work
+
+An exception settles one **decision** whose known gaps can't be closed for
+this release. It doesn't change the evidence: the decision's cited tests must
+still pass, and an exception never hides a failing test. An excepted decision
+shows as `excepted`, with the approver, date and reason, in the acceptance
+report and the review sheet.
+
+**Open items can't be excepted.** The ledger can only except decisions. Two
+open items still block the release, whatever happens to the decisions:
+- II.5 legacy campaign acceptance (critical);
+- II.4 regional connectivity (high).
+
+Section C drafts deferral requests for them. The ledger has no field to
+record a deferral yet: adding one, with an approver and a date as exceptions
+have, is a small code change, made only if the owner wants it.
+
+## Summary
+
+| # | Target | Gap | Recommendation |
+| --- | --- | --- | --- |
+| A1 | Decision 001 Collaborative AI Game Master | No hosted AI provider exercised | Except |
+| A2 | Decision 011 Platform-Independent Architecture | Loopback-only; no hosted deployment | Except |
+| A3 | Decision 003 Grounded Reinterpretation of Pokémon Canon | Zero verified canon claims | Except |
+| A4 | Decision 002 Hybrid World Generation | Connectivity and settlements unverified | Except |
+| A5 | Decision 021 Hierarchical Geography and Spatial Simulation | Connectivity illustrative | Except |
+| A6 | Decision 027 Structured Legacy Campaign Import | Real legacy campaign not imported | Except only with C1 |
+| B1 | Decision 012 Emergent Storytelling with Controlled Narrative Intervention | Scope unclear against the full wording | Owner review first; except only if the wording needs more |
+| B2 | Decision 014 Fully Customized Character Creation | Traits and companion not in the creation request | Close with work, not an exception |
+| C1 | Open item: legacy campaign acceptance (II.5, critical) | Six documents not supplied | Defer (needs a ledger change) |
+| C2 | Open item: regional connectivity (II.4, high) | No verified network | Defer (needs a ledger change) |
+
+Geographic provenance (II.4, medium) is reported but doesn't block, so no
+request is drafted for it.
+
+## A. Exceptions recommended
+
+These gaps need material from outside the repository: a hosted service,
+licensed sources, or the owner's own documents. Each request says:
+- what still holds (the passing evidence);
+- what is deferred;
+- the risk of shipping without it;
+- what would close the gap later.
+
+### A1. Decision 001: Collaborative AI Game Master
+
+**Deferred:** exercising a real hosted AI provider. Every reasoner in the
+tests is synthetic.
+
+**What still holds:**
+- AI proposals go through the provider-neutral interface and need the
+  player's approval;
+- the AI cannot supply dice or bypass rules;
+- providers fail over and can be replaced, and none is recorded in the
+  campaign (II.11.4).
+
+**Risk:** a real model may produce proposals that the synthetic reasoners
+never did. The gateway still validates and gates every proposal, so the risk
+is to quality, not to integrity.
+
+**Closes when:** a hosted provider is connected and the exit gate runs
+against it.
+
+```json
+{
+  "decisionId": "001",
+  "reason": "No hosted AI provider is available for this release. The provider-neutral gateway, player approval, rule enforcement and provider failover are proven with synthetic reasoners (II.2, II.11.4). Deferred: an end-to-end run against a hosted model; to be closed when one is connected.",
+  "approvedBy": "OWNER NAME",
+  "approvedOn": "YYYY-MM-DD"
+}
+```
+
+### A2. Decision 011: Platform-Independent Architecture
+
+**Deferred:** hosted deployment and a remote client transport. The gateway
+listens only on loopback.
+
+**What still holds:**
+- browser and terminal clients share one campaign through the same gateway
+  API;
+- accounts are isolated;
+- backups, restores and monitoring work (II.11.1–II.11.4).
+
+**Risk:** remote access needs TLS, account management and a public network
+exposure that haven't been built or reviewed. Keeping the gateway on loopback
+is deliberate until they are.
+
+**Closes when:** a hosted deployment with a reviewed remote transport exists.
+
+```json
+{
+  "decisionId": "011",
+  "reason": "This release is local-only by design: the gateway binds to loopback and is not exposed to the internet. Platform independence is shown by browser and terminal clients sharing one campaign through the same API (II.11). Deferred: hosted deployment and a reviewed remote transport.",
+  "approvedBy": "OWNER NAME",
+  "approvedOn": "YYYY-MM-DD"
+}
+```
+
+### A3. Decision 003: Grounded Reinterpretation of Pokémon Canon
+
+**Deferred:** verified official claims. The canon source register holds zero
+claims, so grounded rules rest on original design data, which is labelled as
+such.
+
+**What still holds:**
+- official facts require pinned, verified sources before any rule may use
+  them;
+- original design data is marked as original and cites the design register;
+- type interactions apply only from verified claims (none yet).
+
+**Risk:** some behaviour is original rather than canon-grounded. That is
+disclosed in the data, and no fact is claimed as official.
+
+**Closes when:** primary sources are supplied and claims are verified into
+the register.
+
+```json
+{
+  "decisionId": "003",
+  "reason": "No primary canon sources have been verified for this release, so the canon source register holds zero claims. The verification pipeline is in place and refuses unverified facts, and all current rules are labelled original design. Deferred: verified official claims; to be closed when primary sources are supplied.",
+  "approvedBy": "OWNER NAME",
+  "approvedOn": "YYYY-MM-DD"
+}
+```
+
+### A4. Decision 002: Hybrid World Generation
+
+**Deferred:**
+- full verified nine-region connectivity;
+- verifying the seeded settlements, which remain reference candidates.
+
+**What still holds:**
+- the nine-region atlas with stable identities;
+- original places nested below settlements (II.11.5 gap closure);
+- organic local generation that adds no routes and revises no canon;
+- the nine-region starter campaign.
+
+**Risk:** travel between regions uses illustrative links and distances.
+Settlement names are candidates, not verified facts.
+
+**Closes when:** connectivity and settlements are checked against sources
+(see C2).
+
+```json
+{
+  "decisionId": "002",
+  "reason": "Verified regional connectivity and settlement sources are not available for this release. Hybrid generation is shown by the nine-region atlas, original places below settlements, and routeless organic generation. Deferred: a verified travel network and verification of seeded settlements, which stay labelled as reference candidates.",
+  "approvedBy": "OWNER NAME",
+  "approvedOn": "YYYY-MM-DD"
+}
+```
+
+### A5. Decision 021: Hierarchical Geography and Spatial Simulation
+
+**Deferred:** a verified regional travel network.
+
+**What still holds:**
+- the full hierarchy, from regions through settlements, districts,
+  properties and buildings to nested sites, with nesting enforced on save
+  and load;
+- deterministic terrain- and mode-based travel.
+
+**Risk:** the same as A4. Distances between places are illustrative.
+
+**Closes when:** C2 is done.
+
+```json
+{
+  "decisionId": "021",
+  "reason": "The geographic hierarchy is complete and enforced (regions to nested sites), and travel is deterministic, but no verified source for regional links and distances is available for this release. Deferred: a verified regional travel network; current links remain illustrative.",
+  "approvedBy": "OWNER NAME",
+  "approvedOn": "YYYY-MM-DD"
+}
+```
+
+### A6. Decision 027: Structured Legacy Campaign Import
+
+**Deferred:** importing and accepting the real six-document legacy campaign.
+The pipeline is proven only on synthetic documents.
+
+**What still holds:**
+- extraction, reconciliation and approval;
+- dry-run activation;
+- refusal to invent missing facts.
+
+All of these are tested on synthetic fixtures.
+
+**Risk:** the real documents may contain cases the fixtures don't. This
+exception only makes sense together with C1. Without C1, Phase II.5 still
+blocks the release.
+
+**Closes when:** the owner supplies the documents and accepts the import.
+
+```json
+{
+  "decisionId": "027",
+  "reason": "The real legacy campaign documents are not available for this release. The import pipeline (extraction, reconciliation, approval and dry-run activation, refusing to invent missing facts) is proven on synthetic documents. Deferred: importing and accepting the real campaign, together with Phase II.5 acceptance.",
+  "approvedBy": "OWNER NAME",
+  "approvedOn": "YYYY-MM-DD"
+}
+```
+
+## B. Exceptions not recommended
+
+### B1. Decision 012: Emergent Storytelling with Controlled Narrative Intervention
+
+The gap is a question, not missing material. AI-proposed causal events are
+limited to route-change grounds (II.3.5). Whether that is enough depends on
+the register's full wording, which only the owner has.
+
+**Recommended:** the owner reads decision 012's full wording.
+- If route-grounded, player-approved intervention satisfies it, the gap can
+  be removed and the decision confirmed.
+- If the wording requires wider intervention, record what it needs; then
+  either schedule the work or except with the draft below.
+
+```json
+{
+  "decisionId": "012",
+  "reason": "The register's full wording requires narrative intervention beyond the route-change grounds implemented in II.3.5. Deferred to a later phase: [OWNER TO DESCRIBE THE MISSING SCOPE].",
+  "approvedBy": "OWNER NAME",
+  "approvedOn": "YYYY-MM-DD"
+}
+```
+
+### B2. Decision 014: Fully Customized Character Creation
+
+This gap can be closed in code, with no outside material:
+- let the reviewed creation request carry physical and psychological traits
+  within campaign bounds;
+- let it request a starting companion that the campaign policy approves.
+
+Either is a short milestone. An exception would defer work that is within
+reach, so no draft entry is given. If the owner prefers to ship without it,
+an entry can follow the pattern above.
+
+## C. Open-item deferrals (need a ledger change)
+
+### C1. Legacy campaign acceptance (II.5, critical)
+
+**Request:** defer Phase II.5 acceptance to the release after the owner
+supplies the six legacy documents. Nothing is imported or invented
+meanwhile. The private documents stay outside the public repository.
+
+**Effect:** the release ships without the legacy campaign. New campaigns are
+unaffected.
+
+### C2. Regional connectivity (II.4, high)
+
+**Request:** defer verified roads, trails, waterways, terminals and realistic
+distances until sources are available. Current links stay labelled
+illustrative.
+
+**Effect:** travel works, but distances are illustrative. Pairs with A4 and
+A5.
+
+To record either deferral, the ledger needs a `deferred` status for open
+items. Like an exception, a deferral would require `reason`, `approvedBy`
+and `approvedOn`, and the acceptance report would list it as a note instead
+of a blocker.
+
+## What approval would change
+
+If the owner approves A1–A6 and both deferrals (C1, C2), then decides B1 and
+B2, the report would show:
+- 21 decisions awaiting confirmation;
+- 6 excepted;
+- 012 and 014 resolved one way or the other.
+
+The release becomes ready only once the owner has also confirmed the 21
+decisions with complete evidence. Each confirmation is recorded on the
+decision itself.
