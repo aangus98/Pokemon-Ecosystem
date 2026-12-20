@@ -7,7 +7,7 @@ import { newCampaignRef } from "../../saves/persistence/identity.js";
 import { inspectSnapshot } from "../../saves/persistence/contracts.js";
 import type { TimelineRef } from "../../saves/persistence/contracts.js";
 import { SqliteCampaignRepository } from "../../saves/persistence/sqlite-repository.js";
-import { generateCredential } from "./auth.js";
+import { ADMIN_PERMISSIONS,generateCredential } from "./auth.js";
 
 /** Create an isolated *new* demo; never overwrite a directory or existing save.
  * Secrets remain in local private files, separate from server-side digests. */
@@ -33,7 +33,8 @@ export async function setupLocalDemo(directory:string):Promise<{dbPath:string;au
 export function writeLocalCredentials(authPath:string,tokensPath:string,scope:TimelineRef,playerId:string,label:string):void{
   const credentials=(["model","player","admin"] as const).map(role=>{
     const {token,tokenDigest}=generateCredential();
-    const principal={...scope,principalId:`${role}-${label}`,role,...(role!=="admin"&&{playerId})};
+    // The local operator's administrator holds every permission; a shared deployment would grant fewer.
+    const principal={...scope,principalId:`${role}-${label}`,role,...(role!=="admin"?{playerId}:{permissions:[...ADMIN_PERMISSIONS]})};
     return {principal,tokenDigest,token};
   });
   writeFileSync(authPath,JSON.stringify(credentials.map(({principal,tokenDigest})=>({principal,tokenDigest})),null,2)+"\n",{mode:0o600,flag:"wx"});

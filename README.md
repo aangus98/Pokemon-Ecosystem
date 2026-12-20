@@ -196,6 +196,19 @@ could not know: no remote route closures, no companion condition while it is
 away, no lifespans or planned births, and no one else's money or will. See
 [docs/phase-II.11.2-player-dashboards.md](docs/phase-II.11.2-player-dashboards.md).
 
+## Admin tools (Phase II.11.3)
+
+Administrator credentials now carry explicit permissions: `inspect`,
+`diagnose`, `correct` and `audit`. Older entries keep inspection only. The
+gateway adds a world summary, timeline-and-world diagnostics, a place finder,
+and canon corrections an administrator may make to any place. Each correction
+is reviewed with an approval digest, and the canon record names the
+administrator. Every administrator request, including refusals, goes to an
+append-only audit log. `npm run admin:start` opens a separate console with
+its own key. It shows checkpoint identity rather than raw contents, and
+nothing it does reaches a player view. See
+[docs/phase-II.11.3-admin-tools.md](docs/phase-II.11.3-admin-tools.md).
+
 ## Verify
 
 ```sh

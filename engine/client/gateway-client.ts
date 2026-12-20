@@ -187,3 +187,48 @@ export class PlayerApprovalClient {
     return r as unknown as Recorded;
   }
 }
+
+type AdminSession=TimelineRef&{status:"available";role:"admin";permissions:string[]};
+/** Administrator credential (II.11.3). Separate from both play clients; never
+ * hand it to a reasoner or a player interface. Every call is audited server-side. */
+export class AdminGatewayClient {
+  #transport:Transport;
+  #initial:AdminSession;
+  private constructor(transport:Transport,initial:AdminSession){this.#transport=transport;this.#initial=initial;}
+  private static read(r:Record<string,unknown>):AdminSession{
+    if(r.status!=="available"||r.role!=="admin"||typeof r.campaignId!=="string"||typeof r.timelineId!=="string"||
+      !Array.isArray(r.permissions)||!r.permissions.every(p=>typeof p==="string"))throw new GatewayClientError("configuration","Credential does not identify an administrator.");
+    return {status:"available",role:"admin",campaignId:r.campaignId,timelineId:r.timelineId,permissions:r.permissions as string[]};
+  }
+  static async connect(base:string,token:string):Promise<AdminGatewayClient>{
+    const t=new Transport(base,token);return new AdminGatewayClient(t,AdminGatewayClient.read(await t.call("session")));
+  }
+  async session():Promise<AdminSession>{
+    const s=AdminGatewayClient.read(await this.#transport.call("session"));
+    if(!same(s,this.#initial))throw invalid();
+    return s;
+  }
+  private call(endpoint:string,kind:string,body:Record<string,unknown>={}){
+    return this.#transport.call(endpoint,{...envelope(this.#initial),kind,...body});
+  }
+  summary(){return this.call("admin/summary","admin_summary");}
+  places(match?:string){return this.call("admin/places","admin_places",match?{match}:{});}
+  diagnostics(maxRevisions?:number){return this.call("admin/diagnostics","admin_diagnostics",maxRevisions===undefined?{}:{maxRevisions});}
+  history(query:Record<string,unknown>){return this.call("admin/history","admin_history",{query});}
+  checkpoint(revision?:number){return this.call("admin/checkpoint","admin_checkpoint",revision===undefined?{}:{revision});}
+  audit(after?:number,limit?:number){return this.call("admin/audit","admin_audit",{...(after!==undefined&&{after}),...(limit!==undefined&&{limit})});}
+  async previewCorrection(entityId:string,newName:string,reason:string,expectedRevision:number,proposalId:string=randomUUID()){
+    const proposal=parseCorrectionProposal({campaignId:this.#initial.campaignId,timelineId:this.#initial.timelineId,proposalId,expectedRevision,entityId,newName,reason});
+    if(!proposal)throw new GatewayClientError("malformed","Invalid correction proposal.");
+    const r=await this.call("admin/correction/preview","admin_correction_preview",{proposalId,expectedRevision,entityId,newName,reason});
+    if(r.status!=="available"||typeof r.approvalDigest!=="string"||!/^[0-9a-f]{64}$/.test(r.approvalDigest)||typeof r.before!=="string"||r.after!==newName||!Array.isArray(r.impact))throw invalid();
+    return {approval:{...proposal,approvalDigest:r.approvalDigest},before:r.before,after:r.after as string,impact:r.impact as string[]};
+  }
+  async applyCorrection(approval:CorrectionApproval){
+    const {approvalDigest,...input}=approval,p=parseCorrectionProposal(input);
+    if(!p||!same(p,this.#initial)||!/^[0-9a-f]{64}$/.test(approvalDigest??""))throw new GatewayClientError("malformed","Invalid correction approval.");
+    const r=await this.call("admin/correction/apply","admin_correction_apply",{proposalId:p.proposalId,expectedRevision:p.expectedRevision,entityId:p.entityId,newName:p.newName,reason:p.reason,approvalDigest});
+    if((r.status!=="committed"&&r.status!=="already_committed")||r.revision!==p.expectedRevision+1||r.commandId!==correctionCommandId(p))throw invalid();
+    return r as {status:"committed"|"already_committed";revision:number;before:string;after:string};
+  }
+}

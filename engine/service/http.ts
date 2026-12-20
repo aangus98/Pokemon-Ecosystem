@@ -11,9 +11,20 @@ import type { TrustedPlayerContext,GatewayFailure } from "../gateway/contracts.j
 import { TransactionalGateway } from "../gateway/executor.js";
 import type { AdminInspector } from "../gateway/admin-inspection.js";
 import { parseTransportRequest } from "./requests.js";
-import type { Principal,TokenAuthenticator } from "./auth.js";
+import type { AdminPermission,Principal,TokenAuthenticator } from "./auth.js";
+import type { AdminTools } from "../gateway/admin-tools.js";
+import type { SqliteAdminAuditLog } from "../../saves/persistence/sqlite-admin-audit.js";
 
-const paths={query:"query",assemble:"assemble",propose:"propose",execute:"execute",review:"review",approve:"approve","correction/preview":"correction_preview","correction/apply":"correction_apply","admin/checkpoint":"admin_checkpoint","admin/history":"admin_history"} as const;
+const paths={query:"query",assemble:"assemble",propose:"propose",execute:"execute",review:"review",approve:"approve","correction/preview":"correction_preview","correction/apply":"correction_apply","admin/checkpoint":"admin_checkpoint","admin/history":"admin_history",
+  "admin/summary":"admin_summary","admin/places":"admin_places","admin/diagnostics":"admin_diagnostics",
+  "admin/correction/preview":"admin_correction_preview","admin/correction/apply":"admin_correction_apply","admin/audit":"admin_audit"} as const;
+type AdminKind=Extract<typeof paths[keyof typeof paths],`admin_${string}`>;
+/** Which permission each administrator operation needs (any one listed). */
+const ADMIN_NEEDS:Record<AdminKind,readonly AdminPermission[]>={
+  admin_checkpoint:["inspect"],admin_history:["inspect"],admin_places:["inspect","correct"],
+  admin_summary:["diagnose"],admin_diagnostics:["diagnose"],
+  admin_correction_preview:["correct"],admin_correction_apply:["correct"],admin_audit:["audit"]
+};
 const errors={malformed:400,scope_mismatch:403,revision_conflict:409,approval_required:409,approval_mismatch:409,proposal_mismatch:409,player_unavailable:403,infeasible:422,unsupported:422,not_found:404,command_conflict:409,storage_failure:503} satisfies Record<GatewayFailure["code"],number>;
 const fail=(code:string,message:string)=>({status:"rejected",code,message});
 const same=(a:TimelineRef,b:TimelineRef)=>a.campaignId===b.campaignId&&a.timelineId===b.timelineId;
@@ -48,6 +59,9 @@ interface ServiceOptions{
   readonly proposals:SqliteProposalStore;
   readonly auth:TokenAuthenticator;
   readonly inspector?:AdminInspector;
+  /** Administrator tools and their append-only audit log (II.11.3). Both are needed for the tools beyond inspection. */
+  readonly admin?:AdminTools;
+  readonly adminAudit?:SqliteAdminAuditLog;
   readonly requestsPerMinute?:number;
 }
 /** Local bounded transport. Authentication is server-side, before parsing any
@@ -64,6 +78,61 @@ export function createGatewayServer(options:ServiceOptions):Server{
     if(snapshot.playerId!==p.playerId||!snapshot.entities.some((e:{id:string;type:string;status:string})=>e.id===p.playerId&&e.type==="human"&&e.status==="active"))return undefined;
     return {campaignId:p.campaignId,timelineId:p.timelineId,playerId:p.playerId,currentRevision:head.revision,playerAvailable:true};
   }
+  /** Every administrator request is checked against its permissions and
+   * written to the audit log, refused or not. Nothing here touches a player view. */
+  async function administer(req:IncomingMessage,res:ServerResponse,id:string,principal:Extract<Principal,{role:"admin"}>,kind:AdminKind){
+    const audit=(outcome:string,revision:number|null=null,detail:Record<string,unknown>={})=>options.adminAudit?.record({
+      campaignId:principal.campaignId,timelineId:principal.timelineId,principalId:principal.principalId,
+      at:new Date().toISOString(),operation:kind,outcome,revision,detail:JSON.stringify(detail)});
+    if(!ADMIN_NEEDS[kind].some(p=>principal.permissions.includes(p))){
+      audit("forbidden");res.setHeader("Connection","close");
+      return send(res,id,403,fail("forbidden","This administrator is not permitted that operation."));
+    }
+    let request;
+    try{request=parseTransportRequest(await jsonBody(req));}
+    catch(error){audit("malformed");throw error;}
+    if(!request||request.kind!==kind){audit("malformed");return send(res,id,400,fail("malformed","Request does not match the endpoint contract."));}
+    if(!same(request,principal)){audit("scope_mismatch");return send(res,id,403,fail("scope_mismatch","Request is outside the authorized timeline."));}
+    const scope={campaignId:principal.campaignId,timelineId:principal.timelineId};
+    const authority={...scope,role:"admin" as const,principalId:principal.principalId};
+    const inspection=kind==="admin_checkpoint"||kind==="admin_history";
+    if(inspection?!options.inspector:(!options.admin||!options.adminAudit)){
+      audit("disabled");return send(res,id,404,fail("not_found","That administrator tool is disabled."));
+    }
+    const context={...scope,adminId:principal.principalId,canInspect:true as const};
+    let result:{status:string;code?:string;revision?:number};let detail:Record<string,unknown>={};
+    switch(request.kind){
+      case "admin_checkpoint":{
+        detail={revision:request.revision??"head"};
+        const r=await options.inspector!.checkpoint(request,context);
+        result=r.status==="available"?{...r,revision:r.checkpoint.revision}:r;break;
+      }
+      case "admin_history":
+        detail={kind:request.query.kind,topic:request.query.topic,entityId:request.query.entityId};
+        result=options.inspector!.inspectHistory(request.query,context);break;
+      case "admin_summary":result=await options.admin!.summary(scope);break;
+      case "admin_places":detail={match:request.match};result=await options.admin!.places(scope,request.match);break;
+      case "admin_diagnostics":{
+        detail={maxRevisions:request.maxRevisions};
+        const r=await options.admin!.diagnostics(scope,request.maxRevisions);
+        result=r.status==="available"?{...r,revision:r.timeline.headRevision??undefined}:r;break;
+      }
+      case "admin_correction_preview":
+        detail={entityId:request.proposal.entityId,newName:request.proposal.newName,proposalId:request.proposal.proposalId};
+        result={...await options.admin!.previewCorrection(request.proposal,authority),revision:request.proposal.expectedRevision};break;
+      case "admin_correction_apply":
+        detail={entityId:request.approval.entityId,newName:request.approval.newName,proposalId:request.approval.proposalId};
+        result=await options.admin!.applyCorrection(request.approval,authority);break;
+      case "admin_audit":
+        detail={after:request.after,limit:request.limit};
+        try{result={status:"available",...options.adminAudit!.list(scope,{...(request.after!==undefined&&{after:request.after}),...(request.limit!==undefined&&{limit:request.limit})})};}
+        catch{result=fail("malformed","Invalid audit page.");}
+        break;
+      default:audit("forbidden");return send(res,id,403,fail("forbidden","Admin credentials cannot play the campaign."));
+    }
+    audit(result.status==="rejected"?result.code??"rejected":result.status,typeof result.revision==="number"?result.revision:null,detail);
+    return finish(res,id,result);
+  }
   async function dispatch(req:IncomingMessage,res:ServerResponse,id:string){
     const principal=req.headersDistinct.authorization?.length===1?options.auth.authenticate(req.headers.authorization):null;
     if(!principal){res.setHeader("WWW-Authenticate","Bearer");res.setHeader("Connection","close");return send(res,id,401,fail("unauthenticated","Valid service credentials are required."));}
@@ -77,7 +146,7 @@ export function createGatewayServer(options:ServiceOptions):Server{
     if(req.url==="/v1/session"){
       if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,id,405,fail("method_not_allowed","Use GET."));}
       if(req.headers["transfer-encoding"]||Number(req.headers["content-length"]??0)!==0){res.setHeader("Connection","close");return send(res,id,400,fail("malformed","GET session does not accept a body."));}
-      if(principal.role==="admin")return send(res,id,200,{status:"available",role:principal.role,campaignId:principal.campaignId,timelineId:principal.timelineId});
+      if(principal.role==="admin")return send(res,id,200,{status:"available",role:principal.role,campaignId:principal.campaignId,timelineId:principal.timelineId,permissions:principal.permissions});
       const context=await playerContext(principal);
       return context?send(res,id,200,{status:"available",role:principal.role,campaignId:context.campaignId,timelineId:context.timelineId,playerId:context.playerId,revision:context.currentRevision}):send(res,id,403,fail("player_unavailable","Player context is unavailable."));
     }
@@ -85,21 +154,15 @@ export function createGatewayServer(options:ServiceOptions):Server{
     if(!Object.hasOwn(paths,path)){res.setHeader("Connection","close");return send(res,id,404,fail("not_found","Service endpoint not found."));}
     const kind=paths[path as keyof typeof paths];
     if(req.method!=="POST"){res.setHeader("Allow","POST");return send(res,id,405,fail("method_not_allowed","Use POST."));}
-    const admin=kind==="admin_checkpoint"||kind==="admin_history";
+    const admin=kind.startsWith("admin_");
     if((admin&&principal.role!=="admin")||(!admin&&principal.role==="admin")||
       ((kind==="approve"||kind==="review"||kind==="correction_preview"||kind==="correction_apply")&&principal.role!=="player")){
       res.setHeader("Connection","close");return send(res,id,403,fail("forbidden","This credential cannot access that operation."));
     }
+    if(principal.role==="admin")return administer(req,res,id,principal,kind as AdminKind);
     const request=parseTransportRequest(await jsonBody(req));
     if(!request||request.kind!==kind)return send(res,id,400,fail("malformed","Request does not match the endpoint contract."));
     if(!same(request,principal))return send(res,id,403,fail("scope_mismatch","Request is outside the authorized timeline."));
-    if(principal.role==="admin"){
-      if(!options.inspector)return send(res,id,404,fail("not_found","Admin inspection is disabled."));
-      const context={campaignId:principal.campaignId,timelineId:principal.timelineId,adminId:principal.principalId,canInspect:true as const};
-      if(request.kind==="admin_checkpoint")return finish(res,id,await options.inspector.checkpoint(request,context));
-      if(request.kind==="admin_history")return finish(res,id,options.inspector.inspectHistory(request.query,context));
-      return send(res,id,403,fail("forbidden","Admin credentials cannot play the campaign."));
-    }
     const context=await playerContext(principal);
     if(!context)return send(res,id,403,fail("player_unavailable","Player context is unavailable."));
     switch(request.kind){

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Living World — Administrator</title>
+<link rel="stylesheet" href="/app.css">
+<script type="module" src="/admin.js"></script>
+</head>
+<body>
+<header class="bar">
+  <div class="brand"><h1>Administrator console</h1><p id="scope" class="muted">Connecting…</p></div>
+  <div class="bar-right"><span id="perms" class="pill" title="Permissions granted to this credential">—</span><button id="refresh" type="button">Refresh</button></div>
+</header>
+<p class="admin-banner">Private campaign data. Nothing here is shown to the player, and every request is recorded in the administrator audit log.</p>
+<nav class="views" aria-label="Views">
+  <button type="button" data-view="overview" aria-current="page">Overview</button>
+  <button type="button" data-view="diagnostics">Diagnostics</button>
+  <button type="button" data-view="history">History</button>
+  <button type="button" data-view="corrections">Corrections</button>
+  <button type="button" data-view="audit">Audit log</button>
+</nav>
+<div id="notice" class="notice" role="status" hidden></div>
+<main class="dashboard">
+  <section data-pane="overview">
+    <h2>Overview</h2>
+    <dl id="overview-summary" class="summary"></dl>
+    <div id="overview-tables"></div>
+  </section>
+  <section data-pane="diagnostics" hidden>
+    <h2>Diagnostics</h2>
+    <p class="muted small">Replays every committed revision and audits the current world. Read-only.</p>
+    <form id="diag-form" class="row"><input id="diag-max" type="number" min="1" max="100000" placeholder="Revision limit (default 10000)"><button class="primary">Run diagnostics</button></form>
+    <dl id="diag-summary" class="summary"></dl>
+    <div id="diag-tables"></div>
+  </section>
+  <section data-pane="history" hidden>
+    <h2>Ledger history</h2>
+    <form id="history-form" class="row">
+      <select id="history-kind"><option value="">Any kind</option><option>command</option><option>outcome</option><option>action</option><option>event</option><option>roll</option><option>dialogue</option><option>state_change</option><option>knowledge</option><option>transaction</option><option>correction</option></select>
+      <input id="history-topic" placeholder="Topic" maxlength="80">
+      <input id="history-entity" placeholder="Entity ID" maxlength="256">
+      <button>Search</button>
+    </form>
+    <div id="history-tables"></div>
+    <button id="history-more" type="button" hidden>More</button>
+  </section>
+  <section data-pane="corrections" hidden>
+    <h2>Canon corrections</h2>
+    <p class="muted small">Correct the recorded name of any place. You review the exact change before it is applied; the audit keeps your identity and reason, which the player never sees.</p>
+    <form id="places-form" class="row"><input id="places-match" placeholder="Find a place by name" maxlength="80"><button>Find</button></form>
+    <div id="places"></div>
+    <form id="correct-form" class="stack" hidden>
+      <h3 id="correct-target"></h3>
+      <input id="correct-name" placeholder="Correct name" maxlength="120" required>
+      <input id="correct-reason" placeholder="Reason (kept in the audit)" maxlength="1000" required>
+      <button>Preview correction</button>
+    </form>
+  </section>
+  <section data-pane="audit" hidden>
+    <h2>Administrator audit log</h2>
+    <div id="audit-tables"></div>
+    <button id="audit-more" type="button" hidden>More</button>
+  </section>
+</main>
+<dialog id="correction" aria-labelledby="correction-h">
+  <form method="dialog" class="dialog">
+    <h2 id="correction-h">Confirm correction</h2>
+    <p><span id="correction-before"></span> → <strong id="correction-after"></strong></p>
+    <ul id="correction-impact" class="small"></ul>
+    <div class="row end">
+      <button value="cancel" type="submit">Cancel</button>
+      <button id="correction-confirm" value="confirm" type="submit" class="primary">Apply correction</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

@@ -21,7 +21,8 @@ import { setupLocalDemo } from "../engine/service/local-setup.js";
 
 const scope={campaignId:"campaign",timelineId:"main"};
 const other={campaignId:"other",timelineId:"main"};
-function credential(principal:Principal){return {principal,...generateCredential()};}
+/** Configuration entries, including a pre-II.11.3 admin entry with no permissions. */
+function credential(principal:Principal|(Omit<Extract<Principal,{role:"admin"}>,"permissions">)){return {principal,...generateCredential()};}
 function config(e:Expedition,e2:Expedition){
   const model=credential({...scope,role:"model",principalId:"model",playerId:e.playerId});
   const player=credential({...scope,role:"player",principalId:"player",playerId:e.playerId});
