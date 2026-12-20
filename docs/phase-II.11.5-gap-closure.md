@@ -66,9 +66,24 @@ with a 500 budget, refuses that same request and changes nothing. That
 campaign keeps an exceptional background ("Fleet owner") even when the
 character's assets are modest.
 
-**Still open on 014:** physical and psychological traits are not part of the
-creation request. The companion is set up by the initializer, not requested
-at creation.
+**Creation-time attributes.** The reviewed creation request itself can also
+carry:
+- **personality traits:** the engine's ten traits, 0–100. They are recorded
+  as the player's own and never used to steer the player;
+- **a birth date:** the families module records it, so age and life stage
+  follow. A stated age must match it;
+- **prior learning:** background hours per skill, each within the policy's
+  `maxBackgroundHours`. These become real proficiency through the education
+  module;
+- **appearance**, in the player's words;
+- **a starting companion:** a Pokémon of a species the policy allows. It is
+  placed at the starting location, in the character's care with the policy's
+  ration, and gets a body when physiology is enabled.
+
+Every choice is checked before anything is created. A refused request changes
+nothing. A policy without the new fields grants none of them, so earlier
+campaigns behave as before. All of it reloads from SQLite. This closes the
+remaining gap on decision 014.
 
 ## Organic local generation (II.4)
 

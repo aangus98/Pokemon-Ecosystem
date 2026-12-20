@@ -45,7 +45,7 @@ Section C drafts both deferrals.
 | A5 | Decision 021 Hierarchical Geography and Spatial Simulation | Connectivity illustrative | Except |
 | A6 | Decision 027 Structured Legacy Campaign Import | Real legacy campaign not imported | Except only with C1 |
 | B1 | Decision 012 Emergent Storytelling with Controlled Narrative Intervention | Scope unclear against the full wording | Owner review first; except only if the wording needs more |
-| B2 | Decision 014 Fully Customized Character Creation | Traits and companion not in the creation request | Close with work, not an exception |
+| B2 | Decision 014 Fully Customized Character Creation | Closed by work (see below) | No exception needed |
 | C1 | Open item: legacy campaign acceptance (II.5, critical) | Six documents not supplied | Defer |
 | C2 | Open item: regional connectivity (II.4, high) | No verified network | Defer |
 
@@ -244,14 +244,16 @@ the register's full wording, which only the owner has.
 
 ### B2. Decision 014: Fully Customized Character Creation
 
-This gap can be closed in code, with no outside material:
-- let the reviewed creation request carry physical and psychological traits
-  within campaign bounds;
-- let it request a starting companion that the campaign policy approves.
+**Closed by work, so no exception is needed.** The reviewed creation request
+now carries, within the campaign's policy:
+- personality traits;
+- a birth date, which sets age and life stage;
+- prior learning, as background hours per skill;
+- appearance;
+- a starting companion of an allowed species.
 
-Either is a short milestone. An exception would defer work that is within
-reach, so no draft entry is given. If the owner prefers to ship without it,
-an entry can follow the pattern above.
+See [phase-II.11.5-gap-closure.md](phase-II.11.5-gap-closure.md). Decision
+014 now awaits the owner's confirmation like the others.
 
 ## C. Open-item deferrals
 
@@ -303,14 +305,14 @@ Merge into the `ii4-regional-connectivity` open item:
 
 ## What approval would change
 
-If the owner approves A1–A6 and both deferrals (C1, C2), then decides B1 and
-B2, the report would show:
-- 21 decisions awaiting confirmation;
+If the owner approves A1–A6 and both deferrals (C1, C2), then decides B1,
+the report would show:
+- 22 decisions awaiting confirmation, including 014;
 - 6 excepted;
-- 012 and 014 resolved one way or the other;
+- 012 resolved one way or the other;
 - no open item blocking: the two deferrals and geographic provenance appear
   as notes.
 
-The release becomes ready only once the owner has also confirmed the 21
+The release becomes ready only once the owner has also confirmed the 22
 decisions with complete evidence. Each confirmation is recorded on the
 decision itself.

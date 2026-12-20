@@ -218,3 +218,70 @@ test("organic local generation: a place made in play is local, routeless, and le
     for(const before of raw.entities.filter(x=>x.id!==e.playerId))assert.deepEqual(saved.entities.find(x=>x.id===before.id),before,"no existing entity is rewritten");
   }finally{db.close();}
 });
+
+// Decision 014: the creation request itself carries traits, age, prior learning, looks and a companion.
+function attributeFixture(){
+  const w=newWorld(),q=quarter(w);
+  const ration=w.entities.create({name:"Shore Ration",type:EntityType.ITEM,currentTime:0}).id;
+  const draft={name:"Wren Castellan",startingLocationId:q.office.id,ageYears:34,upbringing:"Grew up on the tide flats.",
+    background:"A decade of shoreline survey work.",occupation:"Shore naturalist",ambitions:["Map the tide pools"]};
+  const policy={version:1 as const,coinBudget:500,maxItemTypes:1,maxItemQuantity:5,allowedItemIds:[ration],
+    maxBackgroundHours:6_000,companionSpeciesIds:["wingull"],companionRationId:ration};
+  const request={version:1 as const,coins:300,items:[{itemId:ration,quantity:5}],
+    attributes:{personality:{openness:85,courage:70,patience:40},born:"1996-07-14",appearance:"Weathered, tall, with a salt-stained coat.",
+      skills:[{skillId:"field-observation",practiceHours:4_000,studyHours:1_000},{skillId:"species-identification",practiceHours:2_000,studyHours:1_500}]},
+    companion:{speciesId:"wingull",name:"Skerry"}};
+  return {w,q,ration,draft,policy,request};
+}
+
+test("the creation request sets traits, age, prior learning, appearance and a starting companion within policy, and all of it reloads",async()=>{
+  const {w,ration,draft,policy,request}=attributeFixture();
+  // A character is created with a new campaign, so it is in the first saved checkpoint.
+  const {review}=createReviewedCharacter(w,draft,request,policy);
+  assert.deepEqual(review.approvedAttributes,request.attributes);
+  assert.deepEqual([review.approvedCompanion?.speciesId,review.approvedCompanion?.name],["wingull","Skerry"]);
+  const {restored}=await persist(w,world=>{new SimulationCoordinator(world).advanceTo(TIME.DAY);return [review.approvedCompanion!.companionId];});
+  const me=restored.getPlayerId()!,saved=restored.getStartingReview()!;
+  assert.deepEqual(saved.approvedAttributes?.personality,{openness:85,courage:70,patience:40});
+  assert.equal(saved.approvedAttributes?.appearance,"Weathered, tall, with a salt-stained coat.");
+  // The birth date is the families module's record: age and life stage follow from it.
+  assert.equal(restored.families.ageOf(me),34);
+  assert.equal(restored.families.person(me)?.stage,"adult");
+  // Prior learning is real proficiency, not a label.
+  for(const skill of ["field-observation","species-identification"])assert.ok(restored.education.proficiency(me,skill)>0,skill);
+  assert.ok(restored.education.history(me).every(e=>e.kind==="background"&&!!e.note?.endsWith("Reviewed starting background.")));
+  assert.equal(restored.education.proficiency(me,"data-analysis"),0);
+  // The companion is a Pokémon of the allowed species, in the handler's care, with a body.
+  const companionId=saved.approvedCompanion!.companionId,companion=restored.entities.get(companionId)!;
+  assert.deepEqual([companion.type,companion.name,companion.locationId],[EntityType.POKEMON,"Skerry",restored.getCharacterProfile()!.startingLocationId]);
+  assert.deepEqual(restored.companions.handledBy(me),[companionId]);
+  assert.equal(restored.companions.getCondition(companionId)?.rationId,ration);
+  assert.equal(restored.physiology.state(companionId).speciesId,"wingull");
+});
+
+test("attributes and companions outside the campaign policy are refused before anything is created",()=>{
+  const cases:[(f:ReturnType<typeof attributeFixture>)=>[unknown,unknown,unknown],RegExp][]=[
+    [f=>[f.draft,{...f.request,companion:{speciesId:"wooper",name:"Mud"}},f.policy],/species is not allowed/],
+    [f=>[f.draft,{...f.request,companion:{speciesId:"no-such-species",name:"Mud"}},f.policy],/species is not allowed/],
+    [f=>[f.draft,f.request,{...f.policy,companionSpeciesIds:undefined,companionRationId:undefined}],/species is not allowed/],
+    [f=>[f.draft,f.request,{...f.policy,maxBackgroundHours:4_000}],/exceed the approved starting policy/],
+    [f=>[f.draft,f.request,{...f.policy,maxBackgroundHours:undefined}],/exceed the approved starting policy/],
+    [f=>[{...f.draft,ageYears:30},f.request,f.policy],/does not match the birth date/],
+    [f=>[f.draft,{...f.request,attributes:{born:"2040-01-01"}},f.policy],/born before the campaign starts/],
+    [f=>[f.draft,{...f.request,attributes:{born:"1996-02-30"}},f.policy],/YYYY-MM-DD/],
+    [f=>[f.draft,{...f.request,attributes:{personality:{courage:101}}},f.policy],/0 to 100/],
+    [f=>[f.draft,{...f.request,attributes:{personality:{charisma:50}}},f.policy],/0 to 100/],
+    [f=>[f.draft,{...f.request,attributes:{skills:[{skillId:"sword-fighting",practiceHours:10,studyHours:0}]}},f.policy],/Unknown skill/],
+    [f=>[f.draft,{...f.request,attributes:{strength:18}},f.policy],/Unexpected starting circumstance field/],
+    [f=>[f.draft,f.request,{...f.policy,companionRationId:f.q.office.id}],/no available companion ration/]];
+  for(const [args,why] of cases){
+    const f=attributeFixture(),before=f.w.entities.getAll().length;
+    assert.throws(()=>createReviewedCharacter(f.w,...args(f)),why);
+    assert.deepEqual([f.w.getPlayerId(),f.w.entities.getAll().length],[null,before],`${why} changed nothing`);
+  }
+  // Without the policy fields, an older-style request still works exactly as before.
+  const f=attributeFixture(),plain=createReviewedCharacter(f.w,f.draft,{version:1,coins:0,items:[]},
+    {version:1,coinBudget:0,maxItemTypes:0,maxItemQuantity:0,allowedItemIds:[]});
+  assert.equal(plain.review.approvedAttributes,undefined);
+  assert.deepEqual(f.w.companions.handledBy(plain.profile.entityId),[]);
+});
