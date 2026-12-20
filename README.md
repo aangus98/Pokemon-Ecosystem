@@ -138,6 +138,9 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 ## Accounting (Phase II.9.2)
 `systems/accounting.ts` keeps a double-entry, append-only journal underneath the existing wallet and job interfaces. Wallets, shops, organization treasuries and household accounts all post balanced entries, and wages, grants, fares and deliveries name their counterparty. Mistakes are reversed, never erased. Statements show opening, running and closing balances. An audit checks that the books balance and reconcile with every wallet and treasury. Saves made before accounting can adopt their balances as labelled opening entries. See [docs/phase-II.9.2-accounting.md](docs/phase-II.9.2-accounting.md).
 
+## Market simulation (Phase II.9.3)
+`systems/markets.ts` simulates markets at settlements. Producers make goods (`data/goods.json`, original design) using staff and inputs. Prices respond to shortages, gluts and landed costs. Merchants ship goods along routes that have transit times and capacity limits. Wages and employment respond to cash and to disruptions, and every disruption carries a cause. Each day's record explains what changed and why, and each market day posts one balanced transaction to the books. See [docs/phase-II.9.3-market-simulation.md](docs/phase-II.9.3-market-simulation.md).
+
 ## Verify
 
 ```sh
