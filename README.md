@@ -243,6 +243,8 @@ decisions are mapped to passing tests. 21 await the owner's confirmation and
 [docs/decision-evidence-map.md](docs/decision-evidence-map.md). Phase II.5
 still needs the real legacy documents, and II.4 regional connectivity still
 needs verified sources.
+Draft exception requests for the owner to review, none approved, are in
+[docs/acceptance-exception-requests.md](docs/acceptance-exception-requests.md).
 
 The Phase II.11 exit-gate test runs one campaign through the browser client,
 the terminal client and two AI providers, then resumes a pending decision

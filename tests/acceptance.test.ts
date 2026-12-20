@@ -109,3 +109,19 @@ test("the ledger refuses guessed titles, unapproved sign-offs and unevidenced re
   bad({ ...base, openItems: [{ id: "x", phase: "II.0", severity: "high", status: "resolved", summary: "s" }] }, /resolution needs test evidence/);
   bad({ ...base, openItems: [{ id: "x", phase: "II.0", severity: "blocker", status: "open", summary: "s" }] }, /Invalid open item/);
 });
+
+test("drafted exception requests are valid ledger entries once the owner signs them, and none is in the ledger", () => {
+  assert.deepEqual(ledger.exceptions, [], "no exception is recorded on the owner's behalf");
+  const doc = readFileSync("docs/acceptance-exception-requests.md", "utf8");
+  assert.match(doc, /Status: DRAFT/);
+  const drafts = [...doc.matchAll(/```json\n([\s\S]*?)\n```/g)].map(m => JSON.parse(m[1]!) as { decisionId: string; approvedBy: string; approvedOn: string });
+  assert.deepEqual(drafts.map(d => d.decisionId), ["001", "011", "003", "002", "021", "027", "012"]);
+  for (const d of drafts) assert.deepEqual([d.approvedBy, d.approvedOn], ["OWNER NAME", "YYYY-MM-DD"], `draft ${d.decisionId} is unsigned`);
+  // Unsigned drafts are refused; signed ones validate and settle only gapped decisions.
+  assert.throws(() => validateLedger({ ...ledger, exceptions: drafts }), /approver and an approval date/);
+  const signed = validateLedger({ ...ledger, exceptions: drafts.map(d => ({ ...d, approvedBy: "Synthetic Owner", approvedOn: "2027-01-01" })) });
+  for (const d of drafts) assert.ok(ledger.decisions.find(x => x.id === d.decisionId)!.gaps.length, `decision ${d.decisionId} has a gap to except`);
+  const report = evaluateAcceptance(signed, allPass(signed));
+  assert.equal(report.counts.excepted, 7);
+  assert.equal(report.ready, false, "open items and unconfirmed decisions still block");
+});
