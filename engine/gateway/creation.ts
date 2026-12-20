@@ -19,6 +19,8 @@ export function draftCreation(intent:Creation,auth:AuthorizedIntent,world:WorldS
      world.entities.getAll().some(e=>(e.type===type||(type===EntityType.LOCATION&&e.type===EntityType.HABITAT))&&(e.locationId===place.id||reservedIds.includes(e.id))&&key(e.name)===key(name)))return undefined;
   const id=type+"-"+createHash("sha256").update(JSON.stringify([auth.campaignId,auth.timelineId,auth.commandId])).digest("hex");
   if(world.entities.has(id))return undefined;
+  // Inside a property, building or site a new place can only be a site (II.4 closure).
+  const placeKind=type===EntityType.LOCATION&&place.placeKind&&place.placeKind!=="district"?"site" as const:undefined;
   return {id,name,type,status:EntityStatus.ACTIVE,locationId:place.id,
-    createdAt:world.getTime(),updatedAt:world.getTime(),simulationTier:SimulationTier.LOCAL};
+    createdAt:world.getTime(),updatedAt:world.getTime(),simulationTier:SimulationTier.LOCAL,...(placeKind&&{placeKind})};
 }

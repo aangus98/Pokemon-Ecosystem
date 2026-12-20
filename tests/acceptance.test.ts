@@ -52,19 +52,24 @@ test("the evidence ledger maps all 29 register decisions to tests that exist, an
     for (const e of d.evidence) assert.ok(readFileSync(e.file, "utf8").includes(`test(${JSON.stringify(e.test)}`), `${e.file} has "${e.test}"`);
   }
   // Gaps the crosswalk and roadmap name stay recorded until work or an exception closes them.
-  assert.deepEqual(ledger.decisions.filter(d => d.gaps.length).map(d => d.id), ["001", "002", "003", "005", "011", "012", "014", "021", "027"]);
+  assert.deepEqual(ledger.decisions.filter(d => d.gaps.length).map(d => d.id), ["001", "002", "003", "011", "012", "014", "021", "027"]);
   assert.ok(ledger.openItems.some(o => o.id === "legacy-campaign-acceptance" && o.severity === "critical" && o.status === "open"));
+  // II.4 debt closed by code carries its evidence; what needs primary sources stays open.
+  assert.deepEqual(ledger.openItems.filter(o => o.status === "resolved").map(o => o.id), ["ii4-geographic-hierarchy", "ii4-established-character",
+    "ii4-persistent-businesses", "ii4-flexible-starting-circumstances", "ii4-organic-local-generation"]);
+  assert.deepEqual(ledger.openItems.filter(o => o.status !== "resolved").map(o => o.id), ["legacy-campaign-acceptance", "ii4-regional-connectivity", "ii4-geographic-provenance"]);
   assert.equal(readFileSync("docs/decision-evidence-map.md", "utf8"), renderDecisionMap(ledger), "the review sheet is regenerated with npm run acceptance -- --map");
 });
 
 test("the current release is not acceptable, and says exactly why", () => {
   const report = evaluateAcceptance(ledger, allPass(ledger));
   assert.equal(report.ready, false);
-  assert.deepEqual(report.counts, { accepted: 0, excepted: 0, awaiting_confirmation: 20, partial: 9, failing: 0, no_evidence: 0 });
+  assert.deepEqual(report.counts, { accepted: 0, excepted: 0, awaiting_confirmation: 21, partial: 8, failing: 0, no_evidence: 0 });
   assert.match(report.blockers[0]!, /^29 of 29 decisions lack confirmed evidence/);
   assert.ok(report.blockers.some(b => b.includes("legacy-campaign-acceptance (critical")));
-  assert.equal(report.blockers.filter(b => b.includes("(high")).length, 5);
-  assert.equal(report.notes.length, 2);
+  assert.equal(report.blockers.filter(b => b.includes("(high")).length, 1);
+  assert.ok(report.blockers.some(b => b.includes("ii4-regional-connectivity (high")), "connectivity still needs verified sources");
+  assert.equal(report.notes.length, 1);
   const md = renderAcceptance(report, ledger);
   assert.match(md, /\*\*Release ready: no\*\*/);
   assert.match(md, /\| 027 \| Structured Legacy Campaign Import \| partial \|/);

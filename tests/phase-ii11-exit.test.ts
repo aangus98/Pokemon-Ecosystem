@@ -11,6 +11,7 @@ import { diagnoseTimeline } from "../engine/diagnostics.js";
 import { inspectSnapshot } from "../saves/persistence/contracts.js";
 import type { WorldSnapshot } from "../saves/worldstate.js";
 import { SqliteCampaignRepository } from "../saves/persistence/sqlite-repository.js";
+import { auditLedgerCompleteness } from "../saves/persistence/ledger-audit.js";
 import { SqliteProposalStore } from "../saves/persistence/sqlite-proposals.js";
 import { SqliteAdminAuditLog } from "../saves/persistence/sqlite-admin-audit.js";
 import { CampaignHistoryReader } from "../saves/persistence/retrieval.js";
@@ -34,7 +35,7 @@ async function gateway(path: string, auth: TokenAuthenticator) {
   const server = createGatewayServer({ repository, proposals: new SqliteProposalStore(db), auth, inspector: new AdminInspector(repository, new CampaignHistoryReader(db)),
     admin: new AdminTools(repository), adminAudit: new SqliteAdminAuditLog(db), requestsPerMinute: 1000 });
   server.listen(0, "127.0.0.1"); await once(server, "listening");
-  return { repository, base: `http://127.0.0.1:${portOf(server)}`, close: async () => { await stop(server); db.close(); } };
+  return { repository, db, base: `http://127.0.0.1:${portOf(server)}`, close: async () => { await stop(server); db.close(); } };
 }
 /** The browser client's own routes, driven as the page drives them. */
 async function browser(model: ModelGatewayClient, player: PlayerApprovalClient) {
@@ -125,6 +126,12 @@ test("Phase II.11 exit gate: one campaign across browser, terminal and two AI pr
       assert.ok(said.some(l => l.startsWith("Campaign revision 5;")), said.join("\n"));
       const o = new DatabaseSync(original, { readOnly: true });
       const head = (o.prepare("SELECT snapshot_json FROM checkpoints WHERE campaign_id=? AND timeline_id=? AND revision=5").get(scope.campaignId, scope.timelineId) as { snapshot_json: string }).snapshot_json;
+      // Decision 005: every revision both campaigns published is explained by sourced, correlated ledger records.
+      for (const audit of [auditLedgerCompleteness(o), auditLedgerCompleteness(again.db)]) {
+        assert.deepEqual(audit.problems, []);
+        assert.equal(audit.revisions, 6);
+        assert.ok(audit.records >= 5);
+      }
       o.close();
       assert.equal((await again.repository.load(scope))!.snapshot.json, head, "the resumed decision commits the same world as the original");
       const diag = await diagnoseTimeline(again.repository, scope);

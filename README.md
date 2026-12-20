@@ -238,11 +238,11 @@ current test evidence or an exception its approver signed. Unresolved
 critical or high items block the release.
 
 **The report currently says the release is not ready.** All 29 register
-decisions are mapped to passing tests. 20 await the owner's confirmation and
-9 have known gaps, listed in
+decisions are mapped to passing tests. 21 await the owner's confirmation and
+8 have known gaps, listed in
 [docs/decision-evidence-map.md](docs/decision-evidence-map.md). Phase II.5
-still needs the real legacy documents, and five high-priority II.4 debt items
-need review.
+still needs the real legacy documents, and II.4 regional connectivity still
+needs verified sources.
 
 The Phase II.11 exit-gate test runs one campaign through the browser client,
 the terminal client and two AI providers, then resumes a pending decision
@@ -250,6 +250,23 @@ from a restored backup, byte for byte. It also found and fixed a diagnostics
 false positive for events cancelled before they fell due.
 
 See [docs/phase-II.11.5-acceptance-and-release.md](docs/phase-II.11.5-acceptance-and-release.md).
+
+## Acceptance gap closure (Phase II.11.5)
+
+Settlements now hold districts, properties, buildings and nested sites. The
+nesting rules are checked on every save and load. Tests show that:
+- a local business keeps its identity, owners, office holders and premises
+  across a reload;
+- an established, well-resourced character starts with a campaign-budgeted
+  fortune, a credential, an office, a house and a companion;
+- places made in play stay local: no routes are added and no canon is
+  revised.
+
+A ledger audit runs over the end-to-end exit gate. It shows that every
+published revision is explained by sourced, correlated ledger records
+(decision 005).
+
+See [docs/phase-II.11.5-gap-closure.md](docs/phase-II.11.5-gap-closure.md).
 
 ## Verify
 
