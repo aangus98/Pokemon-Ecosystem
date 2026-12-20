@@ -53,6 +53,8 @@ import { ScienceSystem } from "../systems/science.js";
 import type { ScienceSnapshot } from "../systems/science.js";
 import { InstitutionsSystem } from "../systems/institutions.js";
 import type { InstitutionsSnapshot } from "../systems/institutions.js";
+import { DisseminationSystem } from "../systems/dissemination.js";
+import type { DisseminationSnapshot } from "../systems/dissemination.js";
 import type { MindSnapshot } from "../systems/psychology.js";
 import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
@@ -180,6 +182,7 @@ export interface WorldSnapshot {
   careers?: CareersSnapshot;
   science?: ScienceSnapshot;
   institutions?: InstitutionsSnapshot;
+  dissemination?: DisseminationSnapshot;
 }
 
 // ==========================================
@@ -240,6 +243,7 @@ interface ModuleInstances {
   careers:CareersSystem;
   science:ScienceSystem;
   institutions:InstitutionsSystem;
+  dissemination:DisseminationSystem;
 }
 export class WorldState {
 
@@ -320,6 +324,7 @@ export class WorldState {
   get careers():CareersSystem{return this.requireModule("careers");}
   get science():ScienceSystem{return this.requireModule("science");}
   get institutions():InstitutionsSystem{return this.requireModule("institutions");}
+  get dissemination():DisseminationSystem{return this.requireModule("dissemination");}
 
   constructor(options: CreateWorldOptions) {
 
@@ -393,7 +398,8 @@ export class WorldState {
       education:()=>new EducationSystem(this),
       careers:()=>new CareersSystem(this),
       science:()=>new ScienceSystem(this),
-      institutions:()=>new InstitutionsSystem(this)
+      institutions:()=>new InstitutionsSystem(this),
+      dissemination:()=>new DisseminationSystem(this)
     };
     if(options.relationshipSnapshot!==undefined)this.#modulePlan.require("relationships");
     const install=<K extends OptionalModuleId>(id:K)=>{this.#instances[id]=factories[id]();};
@@ -540,6 +546,7 @@ export class WorldState {
     const careersSystem = this.optionalModule("careers");
     const scienceSystem = this.optionalModule("science");
     const institutionsSystem = this.optionalModule("institutions");
+    const disseminationSystem = this.optionalModule("dissemination");
 
     return {
       metadata: structuredClone(this.metadata),
@@ -581,6 +588,7 @@ export class WorldState {
       ...(careersSystem&&!careersSystem.isEmpty() ? { careers: careersSystem.exportSnapshot() } : {}),
       ...(scienceSystem&&!scienceSystem.isEmpty() ? { science: scienceSystem.exportSnapshot() } : {}),
       ...(institutionsSystem&&!institutionsSystem.isEmpty() ? { institutions: institutionsSystem.exportSnapshot() } : {}),
+      ...(disseminationSystem&&!disseminationSystem.isEmpty() ? { dissemination: disseminationSystem.exportSnapshot() } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -688,6 +696,7 @@ export class WorldState {
     if(snapshot.careers!==undefined)world.careers.restore(snapshot.careers);
     if(snapshot.science!==undefined)world.science.restore(snapshot.science);
     if(snapshot.institutions!==undefined)world.institutions.restore(snapshot.institutions);
+    if(snapshot.dissemination!==undefined)world.dissemination.restore(snapshot.dissemination);
     world.#live=true;
     return world;
   }

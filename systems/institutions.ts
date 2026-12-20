@@ -295,6 +295,7 @@ export class InstitutionsSystem {
       history: [{ at: this.world.getTime(), change: "Published." }]
     };
     this.publications.set(pub.id, pub);
+    this.world.optionalModule("dissemination")?.notice(`publication:${pub.id}`);
     return structuredClone(pub);
   }
 
@@ -373,6 +374,7 @@ export class InstitutionsSystem {
       if (upheld) next = { ...pub, status: "contested", history: [...pub.history, { at: now, change: `Marked ${level} (${d.id}).` }] };
     }
     this.publications.set(pub.id, next);
+    if (next !== pub) this.world.optionalModule("dissemination")?.notice(`publication:${pub.id}`);
     const resolved: Dispute = { ...d, status: upheld ? "upheld" : "dismissed", resolution };
     this.disputes.set(disputeId, resolved);
     return { ...resolved };
