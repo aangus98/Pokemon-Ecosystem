@@ -47,6 +47,15 @@ test("release gate fails closed on invalid history, time regressions, broken ref
     outcome:"completed",processedAt:0,reason:null
   });
   assert.ok(diagnoseCheckpoint(checkpoint(raw)).some(f=>f.code==="EVENT_CHRONOLOGY"));
+  // An event cancelled before it fell due (a job completed early) is ordinary history; one cancelled after the checkpoint is not.
+  const early=e.checkpoint();
+  early.events.history.push({
+    event:{id:"event-998",sequence:998,type:"test",kind:"scheduled",dueAt:100,priority:1,entityIds:[],payload:null,probability:1,repeatEvery:null,requiresPlayer:false},
+    outcome:"cancelled",processedAt:0,reason:"Cancelled before processing."
+  });
+  assert.ok(!diagnoseCheckpoint(checkpoint(early)).some(f=>f.code==="EVENT_CHRONOLOGY"));
+  early.events.history.at(-1)!.processedAt=early.clock.currentTime+1;
+  assert.ok(diagnoseCheckpoint(checkpoint(early)).some(f=>f.code==="EVENT_CHRONOLOGY"));
   const dup=e.checkpoint();
   dup.entities.push(structuredClone(dup.entities[0]!));
   assert.ok(diagnoseCheckpoint(checkpoint(dup)).some(f=>f.code==="DUPLICATE_ID"));

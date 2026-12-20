@@ -230,6 +230,25 @@ Monitoring view and `npm run ops:check` provide monitoring.
 
 See [docs/phase-II.11.4-operational-reliability.md](docs/phase-II.11.4-operational-reliability.md).
 
+## Acceptance and release (Phase II.11.5)
+
+`npm run acceptance` runs the suite and checks every approved design decision
+against `acceptance/decision-evidence.json`. Each decision needs passing,
+current test evidence or an exception its approver signed. Unresolved
+critical or high items block the release.
+
+**The report currently says the release is not ready.** The decision
+register's text isn't available, so no decision can be confirmed and no title
+is guessed. Phase II.5 still needs the real legacy documents, and five
+high-priority II.4 debt items need review.
+
+The Phase II.11 exit-gate test runs one campaign through the browser client,
+the terminal client and two AI providers, then resumes a pending decision
+from a restored backup, byte for byte. It also found and fixed a diagnostics
+false positive for events cancelled before they fell due.
+
+See [docs/phase-II.11.5-acceptance-and-release.md](docs/phase-II.11.5-acceptance-and-release.md).
+
 ## Verify
 
 ```sh

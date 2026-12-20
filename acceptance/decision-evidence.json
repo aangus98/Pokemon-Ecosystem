@@ -1,0 +1,437 @@
+{
+  "version": 1,
+  "register": {
+    "source": "project:product-vision-and-design-decision-register-v1.0",
+    "decisions": 29,
+    "textAvailable": false,
+    "note": "The register's text is not in this repository. Decision numbers are mapped only where a milestone document cites them, and titles stay empty rather than guessed. Supply the register to confirm or correct each mapping."
+  },
+  "decisions": [
+    {
+      "id": "001",
+      "title": null,
+      "citedBy": [
+        "docs/phase-II.2.4-dialogue-and-creation.md",
+        "docs/phase-II.4.1-canon-sources.md"
+      ],
+      "evidence": [
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "approved dialogue preserves exact words without accepting spoken claims as canon"
+        },
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "remote or unavailable dialogue is rejected; NPC departure blocks the exchange at its event boundary"
+        },
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "creation makes a stable local entity, rejects collisions and remote placement, and never grants ownership or access"
+        },
+        {
+          "file": "tests/gateway-contract.test.ts",
+          "test": "AI cannot supply dice, elapsed time, consequences, extra authority or hidden inspection"
+        },
+        {
+          "file": "tests/gateway-contract.test.ts",
+          "test": "approval cannot transfer between actors, proposals, revisions, timelines or altered intentions"
+        },
+        {
+          "file": "tests/foundation-sources.test.ts",
+          "test": "initial source register identifies references but does not claim verification or fabricate canonical facts"
+        },
+        {
+          "file": "tests/foundation-sources.test.ts",
+          "test": "biological reinterpretations cite exact inspiration but never masquerade as official rules"
+        },
+        {
+          "file": "tests/foundation-sources.test.ts",
+          "test": "conflicting accounts and open questions remain explicit, not overridden by source order"
+        },
+        {
+          "file": "tests/canon.test.ts",
+          "test": "foundation provenance is explicitly adopted; legacy identities are not assigned fictional sources or events"
+        }
+      ]
+    },
+    {
+      "id": "002",
+      "title": null,
+      "citedBy": [
+        "docs/phase-II.4.1-canon-sources.md"
+      ],
+      "evidence": [
+        {
+          "file": "tests/foundation-sources.test.ts",
+          "test": "initial source register identifies references but does not claim verification or fabricate canonical facts"
+        },
+        {
+          "file": "tests/foundation-sources.test.ts",
+          "test": "biological reinterpretations cite exact inspiration but never masquerade as official rules"
+        },
+        {
+          "file": "tests/foundation-sources.test.ts",
+          "test": "conflicting accounts and open questions remain explicit, not overridden by source order"
+        },
+        {
+          "file": "tests/canon.test.ts",
+          "test": "foundation provenance is explicitly adopted; legacy identities are not assigned fictional sources or events"
+        }
+      ]
+    },
+    {
+      "id": "003",
+      "title": null,
+      "citedBy": [
+        "docs/phase-II.4.1-canon-sources.md"
+      ],
+      "evidence": [
+        {
+          "file": "tests/foundation-sources.test.ts",
+          "test": "initial source register identifies references but does not claim verification or fabricate canonical facts"
+        },
+        {
+          "file": "tests/foundation-sources.test.ts",
+          "test": "biological reinterpretations cite exact inspiration but never masquerade as official rules"
+        },
+        {
+          "file": "tests/foundation-sources.test.ts",
+          "test": "conflicting accounts and open questions remain explicit, not overridden by source order"
+        },
+        {
+          "file": "tests/canon.test.ts",
+          "test": "foundation provenance is explicitly adopted; legacy identities are not assigned fictional sources or events"
+        }
+      ]
+    },
+    {
+      "id": "004",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "005",
+      "title": null,
+      "citedBy": [
+        "docs/phase-II.2.4-dialogue-and-creation.md"
+      ],
+      "evidence": [
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "approved dialogue preserves exact words without accepting spoken claims as canon"
+        },
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "remote or unavailable dialogue is rejected; NPC departure blocks the exchange at its event boundary"
+        },
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "creation makes a stable local entity, rejects collisions and remote placement, and never grants ownership or access"
+        },
+        {
+          "file": "tests/gateway-contract.test.ts",
+          "test": "AI cannot supply dice, elapsed time, consequences, extra authority or hidden inspection"
+        },
+        {
+          "file": "tests/gateway-contract.test.ts",
+          "test": "approval cannot transfer between actors, proposals, revisions, timelines or altered intentions"
+        }
+      ]
+    },
+    {
+      "id": "006",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "007",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "008",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "009",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "010",
+      "title": null,
+      "citedBy": [
+        "docs/phase-II.2.4-dialogue-and-creation.md"
+      ],
+      "evidence": [
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "approved dialogue preserves exact words without accepting spoken claims as canon"
+        },
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "remote or unavailable dialogue is rejected; NPC departure blocks the exchange at its event boundary"
+        },
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "creation makes a stable local entity, rejects collisions and remote placement, and never grants ownership or access"
+        },
+        {
+          "file": "tests/gateway-contract.test.ts",
+          "test": "AI cannot supply dice, elapsed time, consequences, extra authority or hidden inspection"
+        },
+        {
+          "file": "tests/gateway-contract.test.ts",
+          "test": "approval cannot transfer between actors, proposals, revisions, timelines or altered intentions"
+        }
+      ]
+    },
+    {
+      "id": "011",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "012",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "013",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "014",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "015",
+      "title": null,
+      "citedBy": [
+        "docs/phase-II.2.4-dialogue-and-creation.md"
+      ],
+      "evidence": [
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "approved dialogue preserves exact words without accepting spoken claims as canon"
+        },
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "remote or unavailable dialogue is rejected; NPC departure blocks the exchange at its event boundary"
+        },
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "creation makes a stable local entity, rejects collisions and remote placement, and never grants ownership or access"
+        },
+        {
+          "file": "tests/gateway-contract.test.ts",
+          "test": "AI cannot supply dice, elapsed time, consequences, extra authority or hidden inspection"
+        },
+        {
+          "file": "tests/gateway-contract.test.ts",
+          "test": "approval cannot transfer between actors, proposals, revisions, timelines or altered intentions"
+        }
+      ]
+    },
+    {
+      "id": "016",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "017",
+      "title": null,
+      "citedBy": [
+        "docs/phase-II.2.4-dialogue-and-creation.md"
+      ],
+      "evidence": [
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "approved dialogue preserves exact words without accepting spoken claims as canon"
+        },
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "remote or unavailable dialogue is rejected; NPC departure blocks the exchange at its event boundary"
+        },
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "creation makes a stable local entity, rejects collisions and remote placement, and never grants ownership or access"
+        },
+        {
+          "file": "tests/gateway-contract.test.ts",
+          "test": "AI cannot supply dice, elapsed time, consequences, extra authority or hidden inspection"
+        },
+        {
+          "file": "tests/gateway-contract.test.ts",
+          "test": "approval cannot transfer between actors, proposals, revisions, timelines or altered intentions"
+        }
+      ]
+    },
+    {
+      "id": "018",
+      "title": null,
+      "citedBy": [
+        "docs/phase-II.2.4-dialogue-and-creation.md"
+      ],
+      "evidence": [
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "approved dialogue preserves exact words without accepting spoken claims as canon"
+        },
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "remote or unavailable dialogue is rejected; NPC departure blocks the exchange at its event boundary"
+        },
+        {
+          "file": "tests/gateway-execution.test.ts",
+          "test": "creation makes a stable local entity, rejects collisions and remote placement, and never grants ownership or access"
+        },
+        {
+          "file": "tests/gateway-contract.test.ts",
+          "test": "AI cannot supply dice, elapsed time, consequences, extra authority or hidden inspection"
+        },
+        {
+          "file": "tests/gateway-contract.test.ts",
+          "test": "approval cannot transfer between actors, proposals, revisions, timelines or altered intentions"
+        }
+      ]
+    },
+    {
+      "id": "019",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "020",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "021",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "022",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "023",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "024",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "025",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "026",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "027",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "028",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    },
+    {
+      "id": "029",
+      "title": null,
+      "citedBy": [],
+      "evidence": []
+    }
+  ],
+  "exceptions": [],
+  "openItems": [
+    {
+      "id": "legacy-campaign-acceptance",
+      "phase": "II.5",
+      "severity": "critical",
+      "status": "open",
+      "summary": "Phase II.5 is not accepted until the six real legacy campaign documents are supplied; no legacy facts are invented in their place."
+    },
+    {
+      "id": "ii4-geographic-hierarchy",
+      "phase": "II.4",
+      "severity": "high",
+      "status": "needs_review",
+      "summary": "Roadmap acceptance debt: complete geographic hierarchy (districts, properties, buildings and nested sites)."
+    },
+    {
+      "id": "ii4-regional-connectivity",
+      "phase": "II.4",
+      "severity": "high",
+      "status": "needs_review",
+      "summary": "Roadmap acceptance debt: verified roads, trails, waterways, terminals, networks and realistic travel distances."
+    },
+    {
+      "id": "ii4-established-character",
+      "phase": "II.4",
+      "severity": "high",
+      "status": "needs_review",
+      "summary": "Roadmap acceptance debt: demonstrate an established, well-resourced character with valid assets, credentials and institutional relationships."
+    },
+    {
+      "id": "ii4-persistent-businesses",
+      "phase": "II.4",
+      "severity": "high",
+      "status": "needs_review",
+      "summary": "Roadmap acceptance debt: create, save and reload a local business preserving identity, ownership references and location."
+    },
+    {
+      "id": "ii4-flexible-starting-circumstances",
+      "phase": "II.4",
+      "severity": "high",
+      "status": "needs_review",
+      "summary": "Roadmap acceptance debt: exceptional legitimate backgrounds without universal wealth caps."
+    },
+    {
+      "id": "ii4-geographic-provenance",
+      "phase": "II.4",
+      "severity": "medium",
+      "status": "needs_review",
+      "summary": "Roadmap acceptance debt: verify settlements and maps against primary sources and clearly distinguish original locations."
+    },
+    {
+      "id": "ii4-organic-local-generation",
+      "phase": "II.4",
+      "severity": "medium",
+      "status": "needs_review",
+      "summary": "Roadmap acceptance debt: expand nearby places without inventing travel access or revising established canon."
+    }
+  ]
+}
