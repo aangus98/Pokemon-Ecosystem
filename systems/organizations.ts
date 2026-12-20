@@ -70,7 +70,7 @@ export class OrganizationsSystem {
   private counter = 0;
 
   constructor(private readonly world: OrganizationsWorld) {
-    world.events.registerHandler(TICK, { execute: (_e, report) => report(this.day()) });
+    world.events.registerHandler(TICK, { routine: true, execute: (_e, report) => report(this.day()) });
   }
 
   found(o: {

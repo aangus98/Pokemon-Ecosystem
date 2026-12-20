@@ -8,6 +8,8 @@ import { WorldState } from "../saves/worldstate.js";
 import type { WorldSnapshot } from "../saves/worldstate.js";
 import { CARE_DURATION } from "../systems/companions.js";
 import type { CareTask } from "../systems/companions.js";
+import { isNotable, planAdvance } from "../systems/timekeeping.js";
+import type { AdvanceEntry, AdvanceRequest, AdvanceStop } from "../systems/timekeeping.js";
 
 export type SimulationActionResult =
   | ActionResult
@@ -99,6 +101,37 @@ export class SimulationCoordinator {
       }
       if (!canReachTime(this.world, time)) throw new Error("Invalid simulation target time.");
       return this.world.events.processUntil(time, { interruptForPlayer: true });
+    });
+  }
+
+  /**
+   * Adaptive advancement (II.10.4): by a calendar span, until a date, or until the next
+   * notable event. Stops early for a decision the player must make or a failed handler.
+   * The advance is logged when the timekeeping module is enabled.
+   */
+  advance(request: AdvanceRequest): AdvanceEntry {
+    return this.step(() => {
+      if (this.world.actions.getPending()) throw new Error("Resolve or cancel the pending action before advancing idle time.");
+      const plan = planAdvance(this.world, request), from = this.world.getTime(), before = this.world.events.historyLength();
+      if (!canReachTime(this.world, plan.target)) throw new Error("Invalid simulation target time.");
+      const types = request.kind === "next-event" ? request.types : undefined;
+      let notable: { id: string; type: string; at: number } | undefined;
+      const result = this.world.events.processUntil(plan.target, {
+        interruptForPlayer: true,
+        ...(request.kind === "next-event" && { stopAfterEvent: () => {
+          const last = this.world.events.lastProcessed();
+          if (!last || !isNotable(last, types)) return false;
+          notable = { id: last.id, type: last.type, at: this.world.getTime() };
+          return true;
+        } })
+      });
+      const failed = result.processed.at(-1)?.outcome === "failed" ? result.processed.at(-1)! : undefined;
+      const stopped: AdvanceStop = result.interruptedBy ? "decision" : failed ? "failure" : notable ? "notable" : "reached";
+      const event = result.interruptedBy ? { id: result.interruptedBy.id, type: result.interruptedBy.type, at: result.interruptedBy.dueAt }
+        : failed ? { id: failed.event.id, type: failed.event.type, at: failed.processedAt } : notable;
+      const entry = { request: structuredClone(request), label: plan.label, from, target: plan.target, to: this.world.getTime(), stopped,
+        ...(event && { event }), recorded: this.world.events.historyLength() - before, routine: result.routine ?? 0 };
+      return this.world.optionalModule("timekeeping")?.record(entry) ?? { seq: 0, ...entry };
     });
   }
 

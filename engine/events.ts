@@ -36,10 +36,19 @@ export interface EventRecord {
   reason: string | null;
   result?: JsonValue;
 }
+/** Routine ticks (II.10.4) are counted per type rather than kept one record at a time. */
+export interface RoutineTally {
+  type: string;
+  completed: number;
+  skipped: number;
+  firstAt: SimulationTime;
+  lastAt: SimulationTime;
+}
 export interface EventSnapshot {
   nextSequence: number;
   pending: WorldEvent[];
   history: EventRecord[];
+  routine?: RoutineTally[];
 }
 export interface EventContext {
   getTime(): SimulationTime;
@@ -51,9 +60,15 @@ export interface EventHandler {
   /** Return true to proceed, false to skip, or a string explaining the skip. */
   condition?: (event: WorldEvent) => boolean | string;
   execute: (event: WorldEvent, reportResult: (value: JsonValue) => void) => void;
+  /** A module's own recurring tick. Its completed and skipped runs are tallied by type
+   * instead of entering history, and do not count towards the runaway-event limit,
+   * because each run reschedules itself a whole interval later. Failures are recorded. */
+  routine?: boolean;
 }
 export interface EventProcessingResult {
   processed: EventRecord[];
+  /** Routine ticks run in this call; they are tallied, not listed in processed. */
+  routine?: number;
   interruptedBy: WorldEvent | null;
   reachedTime: SimulationTime;
 }
@@ -83,6 +98,8 @@ export class EventEngine {
   private nextSequence = 1;
   private handlers = new Map<string, EventHandler>();
   private processing = false;
+  private routine = new Map<string, RoutineTally>();
+  private last: WorldEvent | null = null;
   constructor(private readonly context: EventContext, snapshot?: EventSnapshot) {
     if (!snapshot) return;
     if (!Number.isSafeInteger(snapshot.nextSequence) || snapshot.nextSequence < 1) throw new Error('Invalid event sequence.');
@@ -96,6 +113,12 @@ export class EventEngine {
     this.nextSequence = snapshot.nextSequence;
     for (const event of snapshot.pending) this.pending.set(event.id, structuredClone(event));
     this.history = structuredClone(snapshot.history);
+    for (const t of snapshot.routine ?? []) {
+      if (!t || typeof t.type !== 'string' || !t.type.trim() || this.routine.has(t.type) ||
+        ![t.completed, t.skipped, t.firstAt, t.lastAt].every(n => Number.isSafeInteger(n) && n >= 0) || t.lastAt < t.firstAt) throw new Error('Invalid routine event tally.');
+      this.context.assertEventModule?.(t.type);
+      this.routine.set(t.type, { type: t.type, completed: t.completed, skipped: t.skipped, firstAt: t.firstAt, lastAt: t.lastAt });
+    }
   }
   registerHandler(type: string, handler: EventHandler): void {
     this.context.assertEventModule?.(type);
@@ -122,6 +145,10 @@ export class EventEngine {
   }
   getPending(): WorldEvent[] { return structuredClone([...this.pending.values()].sort(compare)); }
   getHistory(): EventRecord[] { return structuredClone(this.history); }
+  getRoutineTally(): RoutineTally[] { return structuredClone([...this.routine.values()].sort((a, b) => a.type.localeCompare(b.type))); }
+  /** The event most recently processed or cancelled, routine or not; cheaper than reading history. */
+  lastProcessed(): WorldEvent | null { return structuredClone(this.last); }
+  historyLength(): number { return this.history.length; }
   cancel(id: string): boolean {
     const event = this.pending.get(id);
     if (!event) return false;
@@ -135,7 +162,14 @@ export class EventEngine {
     const record: EventRecord = { event: structuredClone(event), outcome, processedAt: this.context.getTime(), reason };
     if (result !== undefined) record.result = result;
     this.history.push(record);
+    this.last = structuredClone(event);
     return structuredClone(record);
+  }
+  private tally(event: WorldEvent, outcome: 'completed' | 'skipped'): void {
+    const at = this.context.getTime(), t = this.routine.get(event.type);
+    if (t) { t[outcome]++; t.lastAt = at; }
+    else this.routine.set(event.type, { type: event.type, completed: outcome === 'completed' ? 1 : 0, skipped: outcome === 'skipped' ? 1 : 0, firstAt: at, lastAt: at });
+    this.last = structuredClone(event);
   }
   processUntil(target: SimulationTime, options: {
     interruptForPlayer?: boolean;
@@ -149,6 +183,9 @@ export class EventEngine {
     const maxEvents = options.maxEvents ?? 10000;
     if (!Number.isSafeInteger(maxEvents) || maxEvents < 1) throw new Error('Invalid event processing limit.');
     const processed: EventRecord[] = [];
+    let routine = 0;
+    const done = (interruptedBy: WorldEvent | null): EventProcessingResult =>
+      ({ processed, ...(routine > 0 && { routine }), interruptedBy, reachedTime: this.context.getTime() });
     this.processing = true;
     try {
       while (true) {
@@ -160,7 +197,7 @@ export class EventEngine {
           options.interruptForPlayer && requiresPlayerDecision(event) &&
           event.id !== options.acknowledgedEventId
         ) {
-          return { processed, interruptedBy: event, reachedTime: this.context.getTime() };
+          return done(event);
         }
         const handler = this.handlers.get(event.type);
         // Missing handlers are configuration errors: retain the pending event.
@@ -183,22 +220,21 @@ export class EventEngine {
         } catch (error) {
           outcome = 'failed'; reason = error instanceof Error ? error.message : String(error);
         }
-        processed.push(this.record(event, outcome, reason, outcome === 'completed' ? result : undefined));
+        if (handler.routine && outcome !== 'failed') { this.tally(event, outcome); routine++; }
+        else processed.push(this.record(event, outcome, reason, outcome === 'completed' ? result : undefined));
         // Failed handlers halt advancement: they may have partially mutated world state.
-        if (outcome === 'failed') return { processed, interruptedBy: null, reachedTime: this.context.getTime() };
+        if (outcome === 'failed') return done(null);
         if (event.repeatEvery !== null) {
           const dueAt = event.dueAt + event.repeatEvery;
           this.schedule({ type: event.type, kind: event.kind, dueAt: Math.max(dueAt, this.context.getTime()), priority: event.priority, entityIds: event.entityIds, payload: event.payload, probability: event.probability, repeatEvery: event.repeatEvery, requiresPlayer: event.requiresPlayer });
         }
-        if (options.stopAfterEvent?.()) {
-          return { processed, interruptedBy: null, reachedTime: this.context.getTime() };
-        }
+        if (options.stopAfterEvent?.()) return done(null);
       }
       this.context.setTime(target);
-      return { processed, interruptedBy: null, reachedTime: this.context.getTime() };
+      return done(null);
     } finally { this.processing = false; }
   }
   exportSnapshot(): EventSnapshot {
-    return { nextSequence: this.nextSequence, pending: this.getPending(), history: this.getHistory() };
+    return { nextSequence: this.nextSequence, pending: this.getPending(), history: this.getHistory(), ...(this.routine.size > 0 && { routine: this.getRoutineTally() }) };
   }
 }

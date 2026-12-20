@@ -68,7 +68,7 @@ export class DisseminationSystem {
   private letters: Letter[] = [];
 
   constructor(private readonly world: DisseminationWorld) {
-    world.events.registerHandler(TICK, { execute: (_e, report) => report(this.day()) });
+    world.events.registerHandler(TICK, { routine: true, execute: (_e, report) => report(this.day()) });
   }
 
   /** Called when a study is concluded or a paper published or changed. */

@@ -15,6 +15,8 @@ export type PlayerIntent =
   | { readonly kind:"travel"; readonly destinationId:string }
   | { readonly kind:"travel_transport"; readonly destinationId:string; readonly mode:TransportMode }
   | { readonly kind:"wait"; readonly requestedSeconds:number }
+  /** Wait by the calendar (II.10.4): a month from 31 January ends on the last day of February. */
+  | { readonly kind:"advance_time"; readonly unit:"minute"|"hour"|"day"|"week"|"month"|"year"; readonly count:number }
   | { readonly kind:"survey"; readonly requestedMinutes:number; readonly trackerId?:string; readonly station?:"blind" }
   | { readonly kind:"care"; readonly companionId:string; readonly task:"feed"|"rest" }
   | { readonly kind:"accept_job"; readonly jobId:string }

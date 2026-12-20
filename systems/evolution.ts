@@ -117,7 +117,7 @@ export class EvolutionSystem {
   private tracks = new Map<EntityId, Track>();
 
   constructor(private readonly world: EvolutionWorld) {
-    world.events.registerHandler(TICK, { execute: (_e, report) => report(this.tick()) });
+    world.events.registerHandler(TICK, { routine: true, execute: (_e, report) => report(this.tick()) });
     this.processes = this.bundled();
   }
 

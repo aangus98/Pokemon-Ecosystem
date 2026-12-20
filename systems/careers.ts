@@ -74,7 +74,7 @@ export class CareersSystem {
   private contracts: Contract[] = [];
 
   constructor(private readonly world: CareersWorld) {
-    world.events.registerHandler(TICK, { execute: (_e, report) => report(this.day()) });
+    world.events.registerHandler(TICK, { routine: true, execute: (_e, report) => report(this.day()) });
   }
 
   // ---------------------------------------------------------------- employers and positions

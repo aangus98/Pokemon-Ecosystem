@@ -88,7 +88,7 @@ export class DevelopmentSystem {
   private counter = 0;
 
   constructor(private readonly world: DevelopmentWorld) {
-    world.events.registerHandler(TICK, { execute: (_e, report) => report(this.day()) });
+    world.events.registerHandler(TICK, { routine: true, execute: (_e, report) => report(this.day()) });
   }
 
   // ---------------------------------------------------------------- settlements

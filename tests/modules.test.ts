@@ -151,7 +151,7 @@ test("gateway projects only enabled features and rejects disabled intents; modul
     const choices=await gateway.query({...scope,version:1,kind:"query",requestId:"choices",query:{kind:"choices"}},context);
     assert.equal(choices.status,"available");
     if(choices.status!=="available")assert.fail();
-    assert.deepEqual(choices.view.choices?.map(c=>c.intent.kind),["wait","wait"]);
+    assert.deepEqual(choices.view.choices?.map(c=>c.intent.kind),["wait","wait","advance_time"]);
     const run=async(intent:PlayerIntent,id:string)=>{
       proposals.set(id,{...scope,version:1,kind:"propose",proposalId:id,expectedRevision:0,intent});
       return gateway.execute({...scope,version:1,kind:"execute",commandId:id,proposalId:id,expectedRevision:0},{...context,approval:{...scope,playerId:p.id,proposalId:id,expectedRevision:0,intent}});

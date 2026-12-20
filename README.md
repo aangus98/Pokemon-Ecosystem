@@ -164,6 +164,10 @@ What people build now outlives them. Wills name heirs, bequests and institutiona
 
 The world now changes over the years for reasons it can show. Settlements grow when there is work and room, and lose people to unemployment, dear food and floods. As they grow they become villages, towns and cities. Enterprises expand on sustained profit, close when they cannot pay their way, and are founded where goods run short. Organizations are scored each month for leadership, money and goals, and one left leaderless and penniless falls into crisis and collapses. Funded research and credited publications build knowledge in agriculture, marine work and engineering. Technologies are discovered where that knowledge came from, spread along trade routes, and change farm and fishery output, spoilage and flood damage, with the reason recorded. Every change goes into a chronicle. See [docs/phase-II.10.3-historical-development.md](docs/phase-II.10.3-historical-development.md).
 
+## Adaptive time (Phase II.10.4)
+
+Time can now be skipped by the minute, hour, day, week, month or year, until a date, or until the next event that needs the player. Months and years follow the calendar. Skips stop early for a decision the player must make, and each one is logged with why it stopped. A year skipped in one command leaves the world exactly as a year taken a day at a time. Routine module ticks are tallied instead of stored one by one, so long skips no longer hit the event limit or bloat saves. Players can wait by the calendar through the gateway. Nothing in the simulation reads the wall clock, so the world never moves while nobody plays. See [docs/phase-II.10.4-adaptive-time.md](docs/phase-II.10.4-adaptive-time.md).
+
 ## Verify
 
 ```sh
