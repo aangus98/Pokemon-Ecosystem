@@ -283,7 +283,7 @@ III plan proposes milestones to close the remaining acceptance gaps: the
 Version 1.0 legacy import, a real AI game master, hosted play, grounded canon
 and geography, narrative intervention, and regional content. It also lists
 the decisions the owner needs to make. See
-[docs/phase-III-plan-draft.md](docs/phase-III-plan-draft.md).
+[docs/phase-III/README.md](docs/phase-III/README.md).
 
 ## Verify
 

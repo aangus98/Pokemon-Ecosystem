@@ -1,4 +1,4 @@
-# Phase III plan (draft for the product owner)
+# Phase III (draft plan for the product owner)
 
 **Status: DRAFT. Not approved.** The development roadmap (December 18, 2026)
 ends with Phase II.11. It defines no Phase III, so nothing here comes from the
