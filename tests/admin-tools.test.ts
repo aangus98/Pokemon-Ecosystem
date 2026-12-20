@@ -202,5 +202,8 @@ test("the admin console is a separate loopback host that never shows a raw check
     assert.equal(applied.revision,1);
     assert.equal((await call("diagnostics",{maxRevisions:0})).status,400);
     assert.equal((await call("history",{query:"all"})).status,400);
+    // Monitoring (II.11.4): health and counts, including the correction just committed.
+    const metrics=(await call("metrics",{})).body;
+    assert.deepEqual([metrics.health,metrics.totals.commits,metrics.campaign.revision],["ok",1,1]);
   }finally{await stop(host.server);await stop(play.server);await s.close();}
 });

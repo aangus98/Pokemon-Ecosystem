@@ -20,6 +20,7 @@
   <button type="button" data-view="history">History</button>
   <button type="button" data-view="corrections">Corrections</button>
   <button type="button" data-view="audit">Audit log</button>
+  <button type="button" data-view="monitoring">Monitoring</button>
 </nav>
 <div id="notice" class="notice" role="status" hidden></div>
 <main class="dashboard">
@@ -62,6 +63,12 @@
     <h2>Administrator audit log</h2>
     <div id="audit-tables"></div>
     <button id="audit-more" type="button" hidden>More</button>
+  </section>
+  <section data-pane="monitoring" hidden>
+    <h2>Monitoring</h2>
+    <p class="muted small">Gateway health and request counts since it started. Counts and timings only, with no request contents.</p>
+    <dl id="monitor-summary" class="summary"></dl>
+    <div id="monitor-tables"></div>
   </section>
 </main>
 <dialog id="correction" aria-labelledby="correction-h">

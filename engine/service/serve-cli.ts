@@ -23,7 +23,8 @@ try{
   db=new DatabaseSync(dbPath);
   const repository=new SqliteCampaignRepository(db),proposals=new SqliteProposalStore(db);
   const inspector=new AdminInspector(repository,new CampaignHistoryReader(db));
-  const server=createGatewayServer({repository,proposals,auth,inspector,admin:new AdminTools(repository),adminAudit:new SqliteAdminAuditLog(db)});
+  const server=createGatewayServer({repository,proposals,auth,inspector,admin:new AdminTools(repository),adminAudit:new SqliteAdminAuditLog(db),
+    databaseBytes:()=>statSync(dbPath).size});
   server.maxConnections=64;
   server.maxRequestsPerSocket=100;
   server.once("error",()=>{

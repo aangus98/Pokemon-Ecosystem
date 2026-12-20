@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
-import { assertModuleContinuity } from "../../engine/modules.js";
+import { assertModuleContinuity,resolveModules } from "../../engine/modules.js";
+import { planModuleUpgrade } from "../../engine/module-upgrade.js";
+import type { ModuleUpgradePlan,ModuleUpgradeRequest } from "../../engine/module-upgrade.js";
 import { prepareCorrection,CorrectionError } from "../../engine/corrections.js";
 import type { CorrectionApproval,CorrectionAuthority } from "../../engine/corrections.js";
 import { assertCanonContinuity } from "../../engine/canon.js";
@@ -258,7 +260,18 @@ export class SqliteCampaignRepository implements CampaignRepository {
     return this.commitInternal(prepared.commit,true);
   }
 
-  private commitInternal(request: CommitCheckpoint, authorizedCorrection=false): CommitResult {
+  /** Operator-only (II.11.4): enable optional modules through a reviewed plan.
+   * The only change admitted beyond an ordinary commit is the planned manifest. */
+  async commitModuleUpgrade(request:ModuleUpgradeRequest):Promise<CommitResult & {plan?:ModuleUpgradePlan}>{
+    validateTimelineRef(request);
+    revision(request.expectedRevision);
+    const base=this.read(request,request.expectedRevision);
+    if(!base)return {status:"not_found"};
+    const {plan,commit}=planModuleUpgrade(base,request);
+    return {...this.commitInternal(commit,false,plan),plan};
+  }
+
+  private commitInternal(request: CommitCheckpoint, authorizedCorrection=false, moduleUpgrade?:ModuleUpgradePlan): CommitResult {
     validateTimelineRef(request);
     text(request.commandId, "command ID");
     revision(request.expectedRevision);
@@ -291,7 +304,10 @@ export class SqliteCampaignRepository implements CampaignRepository {
       const nextIndex = this.validateCheckpoint(next);
       assertIdentityContinuity(previousIndex, nextIndex);
       const oldWorld=JSON.parse(latest.snapshot.json) as WorldSnapshot,newWorld=JSON.parse(snapshot.json) as WorldSnapshot;
-      assertModuleContinuity(oldWorld.configuration?.modules,newWorld.configuration?.modules);
+      if(moduleUpgrade){
+        if(!isDeepStrictEqual(resolveModules(oldWorld.configuration?.modules).manifest(),moduleUpgrade.before)||!isDeepStrictEqual(newWorld.configuration?.modules,moduleUpgrade.after))
+          throw new Error("Module upgrade does not match its plan.");
+      }else assertModuleContinuity(oldWorld.configuration?.modules,newWorld.configuration?.modules);
       if(!isDeepStrictEqual(oldWorld.characterProfile,newWorld.characterProfile))
         throw new Error("Player character origin cannot change in an ordinary commit.");
       if(!isDeepStrictEqual(oldWorld.legacyChronicle,newWorld.legacyChronicle))
