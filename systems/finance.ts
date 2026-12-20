@@ -251,6 +251,7 @@ export class FinanceSystem {
     const crop = DATA.farming[o.good];
     if (!crop) throw new Error(`Nothing grows as ${o.good} here.`);
     const id = `farm-${p.id}`;
+    this.checkMarketShare(o.marketId, o.good, p.owner, Math.round(p.areaHa * crop.yieldPerHaPerDay));
     if (o.capital > 0 && this.balanceOf(p.owner) < o.capital) throw new Error(`${this.label(p.owner)} cannot cover ${o.capital}.`);
     this.markets().addProducer({ id, marketId: o.marketId, name: o.name, kind: "farm", good: o.good, capacityPerDay: Math.round(p.areaHa * crop.yieldPerHaPerDay),
       workersNeeded: Math.max(1, Math.round(p.areaHa / crop.haPerWorker)), workers: 0, capital: 0, siteId: p.placeId });
@@ -402,6 +403,23 @@ export class FinanceSystem {
     const shares = { ...f.shares, [to]: (f.shares[to] ?? 0) + n };
     delete shares[from];
     this.setFarm(farmId, { shares });
+  }
+  /** Competition rule (II.9.5): no holder may control more than the allowed share of a good's capacity in a market. */
+  private checkMarketShare(marketId: string, good: string, holder: Holder, added: number): void {
+    const markets = this.markets(), market = markets.market(marketId);
+    const rules = this.policies(market.placeId, "max-market-share");
+    if (!rules.length) return;
+    const producers = markets.exportSnapshot().producers.filter(p => p.marketId === marketId && p.good === good);
+    const controller = (producerId: string) => {
+      const f = [...this.farms.values()].find(x => x.producerId === producerId);
+      return f ? Object.entries(f.shares).sort(([, a], [, b]) => b - a)[0]![0] : null;
+    };
+    const total = producers.reduce((s, p) => s + p.capacityPerDay, 0) + added;
+    const mine = producers.filter(p => controller(p.id) === holder).reduce((s, p) => s + p.capacityPerDay, 0) + added;
+    for (const r of rules) {
+      const share = Number((r.value as { share: number }).share);
+      if (mine / total > share) throw new Error(`${this.orgs().get(r.organizationId)!.name} limits any one holder to ${Math.round(share * 100)}% of ${good} capacity at ${market.name}; this would be ${Math.round(mine / total * 100)}%.`);
+    }
   }
   private checkUse(placeId: LocationId, use: LandUse): void {
     for (const p of this.policies(placeId, "land-use")) {
