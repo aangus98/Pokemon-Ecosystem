@@ -264,6 +264,8 @@ export class MarketsSystem {
       for (const g of GOODS) for (const [from, to] of [[r.a, r.b], [r.b, r.a]] as const) {
         const A = this.markets.get(from)!, B = this.markets.get(to)!, gap = B.prices[g.id]! - A.prices[g.id]!;
         if (gap <= r.costPerUnit) continue;
+        const ban = this.rule(A.placeId, "export-ban", g.id);
+        if (ban) { const why = `Export ban on ${g.name.toLowerCase()} from ${A.name} (${ban}).`; for (const k of [from, to]) if (!t(k, g.id).causes.includes(why)) t(k, g.id).causes.push(why); continue; }
         if (blocked.length) { for (const why of blocked) if (!t(to, g.id).causes.includes(why)) t(to, g.id).causes.push(why); }
         const reserve = Math.ceil(this.demand(A, g)), surplus = Math.floor(total(A.stock[g.id]) - reserve);
         const coming = this.shipments.filter(s => s.to === to && s.good === g.id).reduce((s, x) => s + x.quantity, 0);
@@ -301,6 +303,8 @@ export class MarketsSystem {
         const reference = Math.min(g.basePrice, this.landed(m.id, g.id, prices) ?? Infinity);
         if (shortage === 0 && next > reference) next = Math.max(reference, next - 0.1 * (next - reference));
         prices[g.id] = r2(Math.min(6 * g.basePrice, Math.max(0.25 * g.basePrice, next)));
+        const cap = this.cap(m.placeId, g.id);
+        if (cap && prices[g.id]! > cap.max) { prices[g.id] = cap.max; row.causes.push(`Price cap of ${cap.max} (${cap.by}).`); }
         if (shortage > 0) row.causes.push(`Shortage: ${shortage} of ${demand} ${g.unit}s wanted went unmet.`);
         else if (pressure < 0) row.causes.push(`Glut: ${left} in stock against ${demand} wanted a day.`);
         if (row.produced || row.imported || row.exported || demand || sold || spoiled || left)
@@ -352,6 +356,19 @@ export class MarketsSystem {
   }
 
   // ---------------------------------------------------------------- internals
+  /** The authority behind a rule on a good at a place (II.9.5), or null. */
+  private rule(placeId: LocationId, kind: string, good: string): string | null {
+    const p = this.world.optionalModule("organizations")?.policiesAt(placeId).find(x => x.kind === kind && (x.value as { good?: string }).good === good);
+    return p ? this.world.optionalModule("organizations")!.get(p.organizationId)!.name : null;
+  }
+  private cap(placeId: LocationId, good: string): { max: number; by: string } | null {
+    const orgs = this.world.optionalModule("organizations");
+    const caps = orgs?.policiesAt(placeId).filter(x => x.kind === "price-cap" && (x.value as { good?: string }).good === good) ?? [];
+    if (!caps.length) return null;
+    const tightest = caps.reduce((a, b) => Number((b.value as { max: number }).max) < Number((a.value as { max: number }).max) ? b : a);
+    return { max: Number((tightest.value as { max: number }).max), by: orgs!.get(tightest.organizationId)!.name };
+  }
+
   /** The cheapest price at which a good could arrive here over an open route. */
   private landed(marketId: string, good: string, _here: Record<string, number>): number | null {
     const now = this.world.getTime();

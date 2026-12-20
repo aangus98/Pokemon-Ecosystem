@@ -172,6 +172,8 @@ export class ScienceSystem {
   sampleCensus(studyId: string, o: { observerId: EntityId; siteId: EntityId; speciesId: string; unitId: string; group: string; conditions?: Readonly<Record<string, string>> }): DataRecord {
     const populations = this.world.optionalModule("populations");
     if (!populations) throw new Error("Population counts need the populations module.");
+    const unpermitted = this.world.optionalModule("governance")?.requiresPermit(`person:${o.observerId}`, "research", o.siteId);
+    if (unpermitted) throw new Error(unpermitted);
     const pop = populations.population(o.siteId, o.speciesId), total = pop ? pop.adults + pop.young : 0;
     const skill = this.world.optionalModule("education")?.proficiency(o.observerId, "field-observation") ?? 0;
     const p = 0.5 + 0.45 * skill / 100, seed = `${this.world.random.getSeed()}:census:${studyId}:${this.records.length}`;

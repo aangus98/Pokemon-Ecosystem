@@ -43,7 +43,7 @@ export type Power = typeof POWERS[number];
 
 export interface Office { readonly title: string; readonly powers: readonly Power[]; readonly holderId: EntityId | null; readonly since: SimulationTime | null; readonly acting: boolean }
 export interface StaffMember { readonly personId: EntityId; readonly role: string; readonly wagePerWeek: number; readonly since: SimulationTime; readonly paidThrough: SimulationTime; readonly arrears: number }
-export interface Policy { readonly id: string; readonly title: string; readonly kind: string; readonly value: JsonValue; readonly adoptedAt: SimulationTime; readonly adoptedBy: EntityId; readonly repealedAt: SimulationTime | null }
+export interface Policy { readonly id: string; readonly title: string; readonly kind: string; readonly value: JsonValue; readonly adoptedAt: SimulationTime; readonly adoptedBy: EntityId | null; readonly repealedAt: SimulationTime | null }
 export interface Goal {
   readonly id: string; readonly description: string; readonly measure: "treasury" | "staff" | "reported"; readonly target: number;
   readonly deadline: SimulationTime; readonly reported: number; readonly status: "open" | "met" | "missed"; readonly settledAt: SimulationTime | null;
@@ -177,25 +177,34 @@ export class OrganizationsSystem {
   }
 
   // ---------------------------------------------------------------- policies
-  adoptPolicy(orgId: string, p: { id: string; title: string; kind: string; value: JsonValue }, by: EntityId): Policy {
+  /** `authority` is for decisions made under II.9.5 governance (a vote, a standing order, an annulment), which check their own powers. */
+  adoptPolicy(orgId: string, p: { id: string; title: string; kind: string; value: JsonValue }, by: EntityId | null, authority?: string): Policy {
     const org = this.active(orgId);
-    this.require(org, by, "set-policy");
+    if (!authority) {
+      this.require(org, by!, "set-policy");
+      const blocked = this.world.optionalModule("governance")?.directChangeBlocked(orgId, p.kind);
+      if (blocked) throw new Error(blocked);
+    }
     if (!slug(p.id) || org.policies.some(x => x.id === p.id && x.repealedAt === null)) throw new Error("A policy needs a new lowercase ID.");
     if (!text(p.title) || !slug(p.kind)) throw new Error("A policy needs a title and a kind.");
     const now = this.world.getTime(), policy: Policy = { ...structuredClone(p), adoptedAt: now, adoptedBy: by, repealedAt: null };
-    this.set(orgId, { policies: [...org.policies, policy], history: [...org.history, { at: now, by, event: `Adopted policy "${p.title}".` }] });
+    this.set(orgId, { policies: [...org.policies, policy], history: [...org.history, { at: now, by, event: `Adopted policy "${p.title}"${authority ? ` by ${authority}` : ""}.` }] });
     return structuredClone(policy);
   }
 
-  repealPolicy(orgId: string, policyId: string, by: EntityId): Organization {
+  repealPolicy(orgId: string, policyId: string, by: EntityId | null, authority?: string): Organization {
     const org = this.active(orgId);
-    this.require(org, by, "set-policy");
+    if (!authority) {
+      this.require(org, by!, "set-policy");
+      const blocked = this.world.optionalModule("governance")?.directChangeBlocked(orgId, null);
+      if (blocked) throw new Error(blocked);
+    }
     const p = org.policies.find(x => x.id === policyId && x.repealedAt === null);
     if (!p) throw new Error("No such policy in force.");
     const now = this.world.getTime();
     return this.set(orgId, {
       policies: org.policies.map(x => x === p ? { ...x, repealedAt: now } : x),
-      history: [...org.history, { at: now, by, event: `Repealed policy "${p.title}".` }]
+      history: [...org.history, { at: now, by, event: `Repealed policy "${p.title}"${authority ? ` by ${authority}` : ""}.` }]
     });
   }
 

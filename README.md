@@ -144,6 +144,10 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 ## Property and finance (Phase II.9.4)
 `systems/finance.ts` adds land parcels with titles, sales and uses. Banks pay interest on deposits. Loans are amortized and secured on land, and default leads to foreclosure. Grants go to eligible landholders, and farms financed by shareholders pay out monthly dividends. Land tax, transfer tax, land-use rules and interest caps come from the governments over each place. Every movement is a balanced entry in the books. See [docs/phase-II.9.4-property-finance.md](docs/phase-II.9.4-property-finance.md).
 
+## Law and policy (Phase II.9.5)
+
+Governments now act within chartered powers. A charter lists the policy kinds an authority may make and whether its leader decides or a body votes. Policies of any other kind, and direct changes by a voting council, are refused. Proposals pass by a majority of the whole body, and parents can annul a subordinate's policy. Permits gate regulated activity, including field research. Export bans and price caps shape trade and prices with stated causes, and market-share limits stop one holder from dominating a good. Standing orders let an authority respond to price or stock triggers in its own jurisdiction and stand down afterwards. See [docs/phase-II.9.5-law-policy.md](docs/phase-II.9.5-law-policy.md).
+
 ## Verify
 
 ```sh
