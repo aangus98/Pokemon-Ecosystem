@@ -212,6 +212,11 @@ export class AdminGatewayClient {
     return this.#transport.call(endpoint,{...envelope(this.#initial),kind,...body});
   }
   summary(){return this.call("admin/summary","admin_summary");}
+  metrics(){return this.call("admin/metrics","admin_metrics");}
+  /** Liveness: "ok" when the gateway answers and can read this campaign. */
+  async health():Promise<"ok"|"unavailable">{
+    try{return (await this.#transport.call("health")).status==="ok"?"ok":"unavailable";}catch{return "unavailable";}
+  }
   places(match?:string){return this.call("admin/places","admin_places",match?{match}:{});}
   diagnostics(maxRevisions?:number){return this.call("admin/diagnostics","admin_diagnostics",maxRevisions===undefined?{}:{maxRevisions});}
   history(query:Record<string,unknown>){return this.call("admin/history","admin_history",{query});}

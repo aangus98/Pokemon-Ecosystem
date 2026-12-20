@@ -109,7 +109,16 @@ $("correction").addEventListener("close",()=>{
   busy(async()=>{const r=await api("correction/apply",{approval:p.approval});notify(`Corrected “${r.before}” to “${r.after}” at revision ${r.revision}.`,true);$("correct-form").hidden=true;await places();});
 });
 
-const loaders={overview,diagnostics:async()=>{},history:()=>loadHistory(false),corrections:places,audit:()=>audit(false)};
+async function monitoring(){
+  const m=await api("metrics",{}),t=m.totals,ok=m.health==="ok";
+  summary($("monitor-summary"),[["Health",ok?"OK":"Unavailable",ok?"ok-text":"bad-text"],["Up for",`${Math.floor(m.uptimeSeconds/3600)}h ${Math.floor(m.uptimeSeconds%3600/60)}m`],
+    ["Requests",t.requests],["Commits",t.commits],["Client errors",t.clientErrors],["Server errors",t.serverErrors,t.serverErrors?"bad-text":undefined],
+    ["Refused credentials",t.unauthenticated],["Rate limited",t.rateLimited],["Last commit",m.lastCommitAt?.slice(0,19).replace("T"," ")??"none"],
+    ["Database",m.databaseBytes===null?"unknown":`${Math.round(m.databaseBytes/1024)} KB`],["Campaign revision",m.campaign?.revision??"—"]]);
+  $("monitor-tables").replaceChildren(table("Endpoints",["Endpoint","Requests","Statuses","p50 ms","p95 ms","Max ms"],
+    m.endpoints.map(e=>[e.endpoint,e.count,Object.entries(e.statuses).map(([k,v])=>`${k}×${v}`).join(" "),e.p50Ms,e.p95Ms,e.maxMs])));
+}
+const loaders={overview,diagnostics:async()=>{},history:()=>loadHistory(false),corrections:places,audit:()=>audit(false),monitoring};
 let current="overview";
 function show(name){
   current=name;

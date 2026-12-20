@@ -14,15 +14,16 @@ import { parseTransportRequest } from "./requests.js";
 import type { AdminPermission,Principal,TokenAuthenticator } from "./auth.js";
 import type { AdminTools } from "../gateway/admin-tools.js";
 import type { SqliteAdminAuditLog } from "../../saves/persistence/sqlite-admin-audit.js";
+import { ServiceMetrics } from "./metrics.js";
 
 const paths={query:"query",assemble:"assemble",propose:"propose",execute:"execute",review:"review",approve:"approve","correction/preview":"correction_preview","correction/apply":"correction_apply","admin/checkpoint":"admin_checkpoint","admin/history":"admin_history",
   "admin/summary":"admin_summary","admin/places":"admin_places","admin/diagnostics":"admin_diagnostics",
-  "admin/correction/preview":"admin_correction_preview","admin/correction/apply":"admin_correction_apply","admin/audit":"admin_audit"} as const;
+  "admin/correction/preview":"admin_correction_preview","admin/correction/apply":"admin_correction_apply","admin/audit":"admin_audit","admin/metrics":"admin_metrics"} as const;
 type AdminKind=Extract<typeof paths[keyof typeof paths],`admin_${string}`>;
 /** Which permission each administrator operation needs (any one listed). */
 const ADMIN_NEEDS:Record<AdminKind,readonly AdminPermission[]>={
   admin_checkpoint:["inspect"],admin_history:["inspect"],admin_places:["inspect","correct"],
-  admin_summary:["diagnose"],admin_diagnostics:["diagnose"],
+  admin_summary:["diagnose"],admin_diagnostics:["diagnose"],admin_metrics:["diagnose"],
   admin_correction_preview:["correct"],admin_correction_apply:["correct"],admin_audit:["audit"]
 };
 const errors={malformed:400,scope_mismatch:403,revision_conflict:409,approval_required:409,approval_mismatch:409,proposal_mismatch:409,player_unavailable:403,infeasible:422,unsupported:422,not_found:404,command_conflict:409,storage_failure:503} satisfies Record<GatewayFailure["code"],number>;
@@ -63,6 +64,9 @@ interface ServiceOptions{
   readonly admin?:AdminTools;
   readonly adminAudit?:SqliteAdminAuditLog;
   readonly requestsPerMinute?:number;
+  /** Monitoring (II.11.4): request counts and timings, and the database's size on disk. */
+  readonly metrics?:ServiceMetrics;
+  readonly databaseBytes?:()=>number;
 }
 /** Local bounded transport. Authentication is server-side, before parsing any
  * body, and all endpoint authorization is checked even if IDs are guessed. */
@@ -71,6 +75,7 @@ export function createGatewayServer(options:ServiceOptions):Server{
   const quota=options.requestsPerMinute??120;
   if(!Number.isSafeInteger(quota)||quota<1||quota>10000)throw new Error("Invalid request limit.");
   const counts=new Map<string,{resetAt:number;count:number}>();
+  const metrics=options.metrics??new ServiceMetrics();
   async function playerContext(p:Exclude<Principal,{role:"admin"}>):Promise<TrustedPlayerContext|undefined>{
     const head=await options.repository.load({campaignId:p.campaignId,timelineId:p.timelineId});
     if(!head||!same(head,p))return undefined;
@@ -111,6 +116,13 @@ export function createGatewayServer(options:ServiceOptions):Server{
         detail={kind:request.query.kind,topic:request.query.topic,entityId:request.query.entityId};
         result=options.inspector!.inspectHistory(request.query,context);break;
       case "admin_summary":result=await options.admin!.summary(scope);break;
+      case "admin_metrics":{
+        const head=await options.repository.load(scope);
+        let bytes:number|null=null;
+        try{bytes=options.databaseBytes?.()??null;}catch{bytes=null;}
+        result={status:"available",...metrics.snapshot(),databaseBytes:bytes,campaign:head?{revision:head.revision,simulationTime:head.snapshot.simulationTime}:null} as typeof result;
+        break;
+      }
       case "admin_places":detail={match:request.match};result=await options.admin!.places(scope,request.match);break;
       case "admin_diagnostics":{
         detail={maxRevisions:request.maxRevisions};
@@ -143,6 +155,14 @@ export function createGatewayServer(options:ServiceOptions):Server{
     if(active.count>quota){res.setHeader("Retry-After",String(Math.ceil((active.resetAt-now)/1000)));res.setHeader("Connection","close");return send(res,id,429,fail("rate_limited","Request limit reached; retry later."));}
     // No CORS exposure or cookie-based authentication. Remote transport is a later deployment concern.
     if(req.headers.origin!==undefined){res.setHeader("Connection","close");return send(res,id,403,fail("forbidden","Cross-origin browser requests are not enabled."));}
+    if(req.url==="/v1/health"){
+      // Liveness for monitors: any valid credential, and nothing beyond whether its own campaign can be read.
+      if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,id,405,fail("method_not_allowed","Use GET."));}
+      if(req.headers["transfer-encoding"]||Number(req.headers["content-length"]??0)!==0){res.setHeader("Connection","close");return send(res,id,400,fail("malformed","GET health does not accept a body."));}
+      let readable=false;
+      try{readable=(await options.repository.load({campaignId:principal.campaignId,timelineId:principal.timelineId}))!==null;}catch{readable=false;}
+      return readable?send(res,id,200,{status:"ok",database:"ok"}):send(res,id,503,{status:"degraded",database:"unavailable"});
+    }
     if(req.url==="/v1/session"){
       if(req.method!=="GET"){res.setHeader("Allow","GET");return send(res,id,405,fail("method_not_allowed","Use GET."));}
       if(req.headers["transfer-encoding"]||Number(req.headers["content-length"]??0)!==0){res.setHeader("Connection","close");return send(res,id,400,fail("malformed","GET session does not accept a body."));}
@@ -209,6 +229,8 @@ export function createGatewayServer(options:ServiceOptions):Server{
     }
   }
   return createServer({maxHeaderSize:8192,requestTimeout:15000,headersTimeout:10000,keepAliveTimeout:5000},(req,res)=>{
+    const started=performance.now(),route=req.url?.startsWith("/v1/")?req.url.slice(4):"";
+    res.once("finish",()=>metrics.observe(Object.hasOwn(paths,route)?paths[route as keyof typeof paths]:route==="session"||route==="health"?route:"unknown",res.statusCode,performance.now()-started));
     const supplied=req.headers["x-request-id"];
     const id=typeof supplied==="string"&&/^[A-Za-z0-9_-]{1,80}$/.test(supplied)?supplied:randomUUID();
     void dispatch(req,res,id).catch((error:unknown)=>{

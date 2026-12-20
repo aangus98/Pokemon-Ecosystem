@@ -24,6 +24,7 @@ export type TransportRequest=GatewayRequest|
   (TimelineRef&{kind:"correction_preview";proposal:CorrectionProposal})|
   (TimelineRef&{kind:"correction_apply";approval:CorrectionApproval})|
   (TimelineRef&{kind:"admin_summary"})|
+  (TimelineRef&{kind:"admin_metrics"})|
   (TimelineRef&{kind:"admin_places";match?:string})|
   (TimelineRef&{kind:"admin_diagnostics";maxRevisions?:number})|
   (TimelineRef&{kind:"admin_correction_preview";proposal:CorrectionProposal})|
@@ -53,6 +54,8 @@ export function parseTransportRequest(input:unknown):TransportRequest|undefined{
   switch(input.kind){
     case "admin_summary":
       return exact(input,base)?{...s,kind:"admin_summary"}:undefined;
+    case "admin_metrics":
+      return exact(input,base)?{...s,kind:"admin_metrics"}:undefined;
     case "admin_places":
       if(!exact(input,base,["match"])||(Object.hasOwn(input,"match")&&(typeof input.match!=="string"||input.match.length>80||input.match.includes("\0"))))return undefined;
       return {...s,kind:"admin_places",...(typeof input.match==="string"&&input.match.trim()&&{match:input.match.trim()})};

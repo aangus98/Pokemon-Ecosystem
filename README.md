@@ -209,6 +209,27 @@ its own key. It shows checkpoint identity rather than raw contents, and
 nothing it does reaches a player view. See
 [docs/phase-II.11.3-admin-tools.md](docs/phase-II.11.3-admin-tools.md).
 
+## Operational reliability (Phase II.11.4)
+
+**Backups.** `npm run backup -- create|verify|drill|restore` takes consistent,
+private backups of a running campaign database, checks them against a
+manifest and rehearses restores. A restore never replaces an existing
+database, and backups hold no credentials. A restored backup resumes the same
+pending decision and commits byte-identical state.
+
+**Module upgrades.** `npm run modules:upgrade` adds optional modules to a
+running campaign through one audited revision, taking a backup first.
+
+**AI providers.** `ProviderChain` lets AI providers fail over or be replaced
+between turns without the campaign recording which one was used.
+
+**Isolation.** Campaigns sharing a database stay isolated.
+
+**Monitoring.** `GET /v1/health`, `/v1/admin/metrics`, the console's
+Monitoring view and `npm run ops:check` provide monitoring.
+
+See [docs/phase-II.11.4-operational-reliability.md](docs/phase-II.11.4-operational-reliability.md).
+
 ## Verify
 
 ```sh

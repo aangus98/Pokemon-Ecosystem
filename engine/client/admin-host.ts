@@ -30,6 +30,7 @@ export function createAdminHost(options:AdminHostOptions):LoopbackHost{
     session:()=>admin.session(),
     routes:{
       summary:()=>admin.summary(),
+      metrics:async()=>({...await admin.metrics(),health:await admin.health()}),
       places:async body=>admin.places(body.match===undefined?undefined:text(body.match,80,"a name to match")),
       diagnostics:async body=>admin.diagnostics(optionalInt(body.maxRevisions,"a revision limit")),
       history:async body=>{
