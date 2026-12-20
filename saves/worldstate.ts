@@ -69,6 +69,8 @@ import { RegionsSystem } from "../systems/regions.js";
 import type { RegionsSnapshot } from "../systems/regions.js";
 import { FamiliesSystem } from "../systems/families.js";
 import type { FamiliesSnapshot } from "../systems/families.js";
+import { InheritanceSystem } from "../systems/inheritance.js";
+import type { InheritanceSnapshot } from "../systems/inheritance.js";
 import type { MindSnapshot } from "../systems/psychology.js";
 import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
@@ -204,6 +206,7 @@ export interface WorldSnapshot {
   governance?: GovernanceSnapshot;
   regions?: RegionsSnapshot;
   families?: FamiliesSnapshot;
+  inheritance?: InheritanceSnapshot;
 }
 
 // ==========================================
@@ -272,6 +275,7 @@ interface ModuleInstances {
   governance:GovernanceSystem;
   regions:RegionsSystem;
   families:FamiliesSystem;
+  inheritance:InheritanceSystem;
 }
 export class WorldState {
 
@@ -360,6 +364,7 @@ export class WorldState {
   get governance():GovernanceSystem{return this.requireModule("governance");}
   get regions():RegionsSystem{return this.requireModule("regions");}
   get families():FamiliesSystem{return this.requireModule("families");}
+  get inheritance():InheritanceSystem{return this.requireModule("inheritance");}
 
   constructor(options: CreateWorldOptions) {
 
@@ -441,7 +446,8 @@ export class WorldState {
       finance:()=>new FinanceSystem(this),
       governance:()=>new GovernanceSystem(this),
       regions:()=>new RegionsSystem(this),
-      families:()=>new FamiliesSystem(this)
+      families:()=>new FamiliesSystem(this),
+      inheritance:()=>new InheritanceSystem(this)
     };
     if(options.relationshipSnapshot!==undefined)this.#modulePlan.require("relationships");
     const install=<K extends OptionalModuleId>(id:K)=>{this.#instances[id]=factories[id]();};
@@ -596,6 +602,7 @@ export class WorldState {
     const governanceSystem = this.optionalModule("governance");
     const regionsSystem = this.optionalModule("regions");
     const familiesSystem = this.optionalModule("families");
+    const inheritanceSystem = this.optionalModule("inheritance");
 
     return {
       metadata: structuredClone(this.metadata),
@@ -645,6 +652,7 @@ export class WorldState {
       ...(governanceSystem&&!governanceSystem.isEmpty() ? { governance: governanceSystem.exportSnapshot() } : {}),
       ...(regionsSystem&&!regionsSystem.isEmpty() ? { regions: regionsSystem.exportSnapshot() } : {}),
       ...(familiesSystem&&!familiesSystem.isEmpty() ? { families: familiesSystem.exportSnapshot() } : {}),
+      ...(inheritanceSystem&&!inheritanceSystem.isEmpty() ? { inheritance: inheritanceSystem.exportSnapshot() } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -760,6 +768,7 @@ export class WorldState {
     if(snapshot.governance!==undefined)world.governance.restore(snapshot.governance);
     if(snapshot.regions!==undefined)world.regions.restore(snapshot.regions);
     if(snapshot.families!==undefined)world.families.restore(snapshot.families);
+    if(snapshot.inheritance!==undefined)world.inheritance.restore(snapshot.inheritance);
     world.#live=true;
     return world;
   }

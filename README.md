@@ -156,6 +156,10 @@ Each region now runs on its own. A region is a registered top-level place with a
 
 People and Pokémon now live whole lives. Recorded people age through childhood, adolescence, adulthood and old age, and die at a lifespan fixed in advance from a mortality curve. Partnerships are open to unpartnered adults who are not close kin. They have children on dates planned in advance, or adopt. Pokémon mature, grow old and die by their species' biology, and they breed in season into clutches that hatch with inherited genes. The family tree names any kinship, from half-sibling to second cousin once removed. See [docs/phase-II.10.1-families-life-cycles.md](docs/phase-II.10.1-families-life-cycles.md).
 
+## Inheritance and succession (Phase II.10.2)
+
+What people build now outlives them. Wills name heirs, bequests and institutional successors; without a will, a fixed order of intestacy applies. After probate, estates pay their debts and pass on land, shares, cash and companions as balanced entries. Research institutions pass to named successors with their history intact, and organizations follow their succession order. A person can retire and hand on their offices. Legacy records are frozen at retirement and death. When the player's character dies or retires, the player may choose to continue as an adult descendant. See [docs/phase-II.10.2-inheritance-succession.md](docs/phase-II.10.2-inheritance-succession.md).
+
 ## Verify
 
 ```sh

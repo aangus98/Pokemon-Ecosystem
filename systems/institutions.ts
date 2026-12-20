@@ -42,7 +42,10 @@ import type { Finding, HypothesisStatus } from "./science.js";
 export interface Institution {
   readonly id: string; readonly name: string; readonly directorId: EntityId; readonly payerId: EntityId;
   readonly members: readonly EntityId[]; readonly ethicsBoard: readonly EntityId[]; readonly editors: readonly EntityId[];
+  /** Every director in turn (II.10.2); absent in saves made before. */
+  readonly directors?: readonly Directorship[];
 }
+export interface Directorship { readonly personId: EntityId; readonly from: SimulationTime; readonly until: SimulationTime | null; readonly how: string }
 export interface EthicsCase {
   readonly studyId: string; readonly institutionId: string; readonly involvesPokemon: boolean; readonly invasive: boolean;
   readonly disturbance: "none" | "low" | "high"; readonly welfareMeasures: string;
@@ -116,10 +119,31 @@ export class InstitutionsSystem {
     for (const p of [o.directorId, o.payerId, ...(o.members ?? []), ...(o.ethicsBoard ?? []), ...(o.editors ?? [])]) this.human(p);
     const i: Institution = {
       id: o.id, name: o.name, directorId: o.directorId, payerId: o.payerId,
-      members: [...new Set([o.directorId, ...(o.members ?? [])])], ethicsBoard: [...(o.ethicsBoard ?? [])], editors: [...(o.editors ?? [])]
+      members: [...new Set([o.directorId, ...(o.members ?? [])])], ethicsBoard: [...(o.ethicsBoard ?? [])], editors: [...(o.editors ?? [])],
+      directors: [{ personId: o.directorId, from: this.world.getTime(), until: null, how: "Founding director" }]
     };
     this.institutions.set(o.id, i);
     return structuredClone(i);
+  }
+
+  /** The directorship passes on (II.10.2): by the director, or by a stated authority such as an estate or a retirement. */
+  handOver(institutionId: string, toId: EntityId, o: { by?: EntityId; authority?: string; reason: string }): Institution {
+    const i = this.institution(institutionId);
+    if (!o.authority && o.by !== i.directorId) throw new Error("Only the director hands over the institution.");
+    if (toId === i.directorId) throw new Error("They already direct it.");
+    this.human(toId);
+    if (!o.reason?.trim()) throw new Error("Give a reason.");
+    const now = this.world.getTime(), past = i.directors ?? [{ personId: i.directorId, from: 0, until: null, how: "Director" }];
+    const how = `${o.reason}${o.authority ? ` (${o.authority})` : ""}`;
+    const next: Institution = { ...i, directorId: toId, members: [...new Set([...i.members, toId])], directors: [...past.map(d => d.until === null ? { ...d, until: now } : d), { personId: toId, from: now, until: null, how }] };
+    this.institutions.set(institutionId, next);
+    return structuredClone(next);
+  }
+  /** An institution's record: its directors in turn, the studies placed with it and what they published. */
+  recordOf(institutionId: string): { institution: Institution; directors: Directorship[]; studies: string[]; publications: Publication[] } {
+    const i = this.institution(institutionId), studies = [...this.ethics.values()].filter(c => c.institutionId === institutionId).map(c => c.studyId).sort();
+    return structuredClone({ institution: i, directors: [...(i.directors ?? [{ personId: i.directorId, from: 0, until: null, how: "Director" }])], studies,
+      publications: [...this.publications.values()].filter(p => studies.includes(p.studyId)) });
   }
 
   join(institutionId: string, personId: EntityId, by: EntityId): Institution {
@@ -394,6 +418,7 @@ export class InstitutionsSystem {
   }
 
   // ------------------------------------------------------------------- reads
+  institutionIds(): string[] { return [...this.institutions.keys()].sort(); }
   getInstitution(id: string): Institution | undefined { const i = this.institutions.get(id); return i && structuredClone(i); }
   ethicsOf(studyId: string): EthicsCase | undefined { const c = this.ethics.get(studyId); return c && { ...c }; }
   proposalsFor(callId: string): Proposal[] { return structuredClone(this.proposals.filter(p => p.callId === callId)); }
