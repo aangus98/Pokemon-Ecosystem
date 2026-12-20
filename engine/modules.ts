@@ -44,9 +44,10 @@ export const BUILTIN_MODULES:readonly ModuleDefinition[]=Object.freeze([
   {id:"careers",version:1,required:false,dependencies:[dependency("education"),dependency("economy")],eventPrefixes:["careers."]},
   {id:"science",version:1,required:false,dependencies:[dependency("education")],eventPrefixes:["science."]},
   {id:"institutions",version:1,required:false,dependencies:[dependency("science"),dependency("education"),dependency("economy")],eventPrefixes:["institutions."]},
-  {id:"dissemination",version:1,required:false,dependencies:[dependency("science"),dependency("institutions")],eventPrefixes:["dissemination."]}
+  {id:"dissemination",version:1,required:false,dependencies:[dependency("science"),dependency("institutions")],eventPrefixes:["dissemination."]},
+  {id:"organizations",version:1,required:false,dependencies:[dependency("economy")],eventPrefixes:["organizations."]}
 ]);
-export type OptionalModuleId="human"|"relationships"|"ecology"|"wildlife"|"economy"|"companions"|"jobs"|"research"|"psychology"|"tiers"|"agency"|"social"|"cognition"|"continuity"|"biology"|"physiology"|"evolution"|"populations"|"welfare"|"tactics"|"medicine"|"competition"|"education"|"careers"|"science"|"institutions"|"dissemination";
+export type OptionalModuleId="human"|"relationships"|"ecology"|"wildlife"|"economy"|"companions"|"jobs"|"research"|"psychology"|"tiers"|"agency"|"social"|"cognition"|"continuity"|"biology"|"physiology"|"evolution"|"populations"|"welfare"|"tactics"|"medicine"|"competition"|"education"|"careers"|"science"|"institutions"|"dissemination"|"organizations";
 export class ModuleConfigurationError extends Error{}
 
 /** Resolves required modules, exact dependency versions and topological order.

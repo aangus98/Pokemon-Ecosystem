@@ -132,6 +132,9 @@ Each Pokémon has a body. Nutrition, hydration, drying, fatigue, elemental energ
 ## Knowledge sharing (Phase II.8.5)
 `systems/dissemination.ts` tracks who knows what, which version they know, and how it reached them. Findings stay with the study team until someone shares them in person or by letter. Publications reach authors at once, then institution members at the next seminar and subscribing institutions when the journal arrives. Notices are read by people at the place where they are posted, and close ties pass news on in conversation one step a day. Corrections travel the same way, so outdated beliefs persist until the new version arrives. This completes Phase II.8; `tests/phase-ii8-exit.test.ts` checks the exit gate. See [docs/phase-II.8.5-knowledge-sharing.md](docs/phase-II.8.5-knowledge-sharing.md).
 
+## Organizations (Phase II.9.1)
+`systems/organizations.ts` makes governments, universities, companies and other organizations permanent world entities. Each has offices with defined powers and a succession order that fills a vacant leadership. Governments have nested jurisdictions, and their policies apply only within their borders. Organizations also have staff paid weekly from the treasury (shortfalls become arrears), goals marked met or missed, and a treasury whose ledger always reconciles. See [docs/phase-II.9.1-organizations.md](docs/phase-II.9.1-organizations.md).
+
 ## Verify
 
 ```sh
