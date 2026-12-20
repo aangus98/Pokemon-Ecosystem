@@ -19,7 +19,7 @@ import { requiresPlayerDecision } from "../events.js";
 import type { AuthorizedIntent, EngineFeasibility, EngineResolution, GatewayFailure, PublicOutcome, TrustedEngineAdapter, VisibleFact } from "./contracts.js";
 
 const source={sourceId:"gateway-engine-v1",locator:"engine:gateway-v1"};
-const worldKeys=["metadata","configuration","clock","playerId","entities","random","events","actions","relationships","routes","economy","deliveries","deliveryOffers","companions","researchReports","fieldCampaign","canonRegistry","playerRoutines","characterProfile","startingReview","legacyChronicle","minds","tiers","agency","social","cognition","continuity","biology","physiology","evolution","populations","welfare","tactics","medicine","competition","education","careers","science","institutions","dissemination","organizations"];
+const worldKeys=["metadata","configuration","clock","playerId","entities","random","events","actions","relationships","routes","economy","deliveries","deliveryOffers","companions","researchReports","fieldCampaign","canonRegistry","playerRoutines","characterProfile","startingReview","legacyChronicle","minds","tiers","agency","social","cognition","continuity","biology","physiology","evolution","populations","welfare","tactics","medicine","competition","education","careers","science","institutions","dissemination","organizations","accounting"];
 function reject(code:GatewayFailure["code"],message:string):GatewayFailure{return {status:"rejected",code,message};}
 const infeasible=()=>reject("infeasible","The declared action is not currently feasible.");
 const unsupported=()=>reject("unsupported","This action is not supported by the current scenario.");
@@ -205,7 +205,7 @@ export class SimulationGatewayAdapter implements TrustedEngineAdapter {
         if(i.kind==="travel_transport"){
           const quote=transportQuote(w,a.playerId,i.destinationId,i.mode);
           if(!quote)return infeasible();
-          if(quote.fareCoins>0)w.economy.debit(a.playerId,quote.fareCoins);
+          if(quote.fareCoins>0)w.economy.debit(a.playerId,quote.fareCoins,{counterparty:"world:transport",memo:"Fare",cause:"travel"});
           facts.push({topic:"transport",text:`Boarding fare paid: ${quote.fareCoins} coins; ${i.mode} transport.`,provenance:"Your approved journey"});
         }
         result=simulation.submitAction(engineRequest);

@@ -16,7 +16,10 @@ export interface EconomySnapshot {
   shops: { shopId: EntityId; stock: ShopStock[] }[];
 }
 
-type EconomyWorld = Pick<WorldState, "entities" | "actions" | "getTime">;
+type EconomyWorld = Pick<WorldState, "entities" | "actions" | "getTime" | "optionalModule">;
+
+/** Who is on the other side of a wallet movement, for the books (II.9.2). */
+export interface LedgerContext { readonly counterparty?: string; readonly memo?: string; readonly cause?: string }
 
 function isNonnegativeInteger(value: number): boolean {
   return Number.isSafeInteger(value) && value >= 0;
@@ -25,10 +28,44 @@ function isNonnegativeInteger(value: number): boolean {
 export class EconomySystem {
   private wallets = new Map<EntityId, Wallet>();
   private shops = new Map<EntityId, ShopStock[]>();
+  /** Set while rebuilding from a save, so nothing is posted twice. */
+  private silent = false;
 
   constructor(private readonly world: EconomyWorld) {}
 
   openWallet(actorId: EntityId, balance: number, inventory: readonly InventoryEntry[] = []): void {
+    this.open(actorId, balance, inventory);
+    if (balance > 0) this.post([[`person:${actorId}`, balance], ["world:issuance", -balance]], "Opening balance", "opening");
+  }
+
+  /** Move money between two wallets as one balanced entry. */
+  transfer(fromId: EntityId, toId: EntityId, amount: number, memo: string, cause?: string): void {
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("Invalid transfer amount.");
+    if (fromId === toId) throw new Error("A transfer needs two different wallets.");
+    const from = this.wallets.get(fromId);
+    if (!from || from.balance < amount) throw new Error("Insufficient balance.");
+    const to = this.wallets.get(toId);
+    if (!Number.isSafeInteger((to?.balance ?? 0) + amount)) throw new Error("Wallet balance overflow.");
+    if (!to) this.open(toId, 0);
+    from.balance -= amount;
+    this.wallets.get(toId)!.balance += amount;
+    this.post([[`person:${fromId}`, -amount], [`person:${toId}`, amount]], memo, cause);
+  }
+
+  /** Used only by accounting when a transaction is reversed. */
+  adjustForReversal(actorId: EntityId, delta: number): void {
+    if (!this.wallets.has(actorId)) this.open(actorId, 0);
+    const w = this.wallets.get(actorId)!;
+    if (w.balance + delta < 0) throw new Error("The money has already been spent.");
+    w.balance += delta;
+  }
+
+  private post(lines: [string, number][], memo: string, cause?: string): void {
+    if (this.silent || lines.every(([, a]) => a === 0)) return;
+    this.world.optionalModule("accounting")?.record({ memo, ...(cause ? { cause } : {}), postings: lines.map(([account, amount]) => ({ account, amount })) });
+  }
+
+  private open(actorId: EntityId, balance: number, inventory: readonly InventoryEntry[] = []): void {
     if (this.world.entities.get(actorId)?.type !== EntityType.HUMAN) {
       throw new Error("A wallet requires a human owner.");
     }
@@ -68,21 +105,23 @@ export class EconomySystem {
   }
 
   /** Fare charged once at boarding by an approved, transactional gateway action. */
-  debit(actorId:EntityId,amount:number):void {
+  debit(actorId:EntityId,amount:number,context:LedgerContext={}):void {
     if(!Number.isSafeInteger(amount)||amount<0)throw new Error("Invalid fare.");
     const wallet=this.wallets.get(actorId);
     if(!wallet||wallet.balance<amount)throw new Error("Insufficient fare balance.");
     wallet.balance-=amount;
+    this.post([[`person:${actorId}`,-amount],[context.counterparty??"world:unattributed",amount]],context.memo??"Debit",context.cause);
   }
 
-  credit(actorId: EntityId, amount: number): void {
+  credit(actorId: EntityId, amount: number, context: LedgerContext = {}): void {
     const wallet = this.wallets.get(actorId);
     const balance = (wallet?.balance ?? 0) + amount;
     if (!Number.isSafeInteger(amount) || amount <= 0 || !Number.isSafeInteger(balance)) {
       throw new Error("Invalid credit amount or wallet balance overflow.");
     }
     if (wallet) wallet.balance = balance;
-    else this.openWallet(actorId, balance);
+    else this.open(actorId, balance);
+    this.post([[context.counterparty ?? "world:unattributed", -amount], [`person:${actorId}`, amount]], context.memo ?? "Credit", context.cause);
   }
 
   getStock(shopId: EntityId): ShopStock[] {
@@ -126,6 +165,7 @@ export class EconomySystem {
     stock.quantity -= quantity;
     if (item) item.quantity = owned;
     else wallet.inventory.push({ itemId, quantity: owned });
+    this.post([[`person:${buyerId}`, -total], [`business:${shopId}`, total]], `Purchase of ${quantity} × ${entities.get(itemId)?.name ?? itemId}`, "purchase");
     return { itemId, quantity, total, balance: wallet.balance, stockRemaining: stock.quantity };
   }
 
@@ -141,6 +181,7 @@ export class EconomySystem {
       throw new Error("Invalid saved economy.");
     }
     const restored = new EconomySystem(this.world);
+    restored.silent = true;
     for (const { actorId, balance, inventory } of snapshot.wallets) {
       if (!Array.isArray(inventory)) throw new Error("Invalid saved inventory.");
       restored.openWallet(actorId, balance, inventory);
