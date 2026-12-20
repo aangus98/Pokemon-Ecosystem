@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "origin": "original",
+  "sourceId": "living-world-design-register",
+  "note": "Original design values for human and Pokémon life cycles (Phase II.10.1). Not canon facts.",
+  "human": {
+    "stages": [
+      { "id": "child", "fromYears": 0 },
+      { "id": "adolescent", "fromYears": 13 },
+      { "id": "adult", "fromYears": 18 },
+      { "id": "elder", "fromYears": 65 }
+    ],
+    "adultYears": 18,
+    "bearingYears": [18, 45],
+    "mortality": { "gompertzA": 0.00003, "gompertzB": 0.1, "maxYears": 112 },
+    "familySizeWeights": [0.15, 0.2, 0.35, 0.2, 0.1],
+    "firstChildDays": [300, 1460],
+    "betweenChildrenDays": [540, 1460],
+    "givenNames": ["Arlo", "Bryn", "Cass", "Dara", "Eli", "Fen", "Gale", "Halle", "Iri", "Jun", "Kit", "Lio", "Mara", "Nell", "Oren", "Pell", "Quin", "Rue", "Sol", "Tam", "Ula", "Vale", "Wren", "Yara", "Zev", "Ash", "Bea", "Cyl", "Dov", "Esk"]
+  },
+  "pokemon": {
+    "lifespanSpread": [0.8, 1.15],
+    "elderShareOfLifespan": 0.75
+  }
+}
