@@ -182,6 +182,7 @@ Evidence:
 Open gaps:
 
 - The gateway is loopback-only: no hosted deployment or remote client transport exists yet.
+- The owner's Phase III plan (v0.2) states that the decision prioritizes play through ChatGPT; browser and terminal parity alone does not satisfy it, and no ChatGPT connection exists yet (III.3).
 
 Owner confirmation: pending.
 
@@ -198,7 +199,7 @@ Evidence:
 
 Open gaps:
 
-- AI-proposed causal events are limited to route-change grounds (II.3.5); review the register's full wording for any wider narrative intervention it requires.
+- The owner's Phase III plan (v0.2) states that the decision permits causally supported AI-proposed events beyond route changes (ecological, personal, economic, political, scientific and more); only route-change grounds are implemented (II.3.5). Broader intervention is III.5 work.
 
 Owner confirmation: pending.
 
@@ -232,7 +233,10 @@ Evidence:
 - `tests/ii4-closure.test.ts`: the creation request sets traits, age, prior learning, appearance and a starting companion within policy, and all of it reloads
 - `tests/ii4-closure.test.ts`: attributes and companions outside the campaign policy are refused before anything is created
 
-Open gaps: none known.
+Open gaps:
+
+- Per the owner's Phase III plan (v0.2), the decision means full owner control of the starting character, with no mandatory point-buy or universal wealth cap. Family, qualifications, property and institutional history are not yet part of the creation request; they come from the trusted campaign initializer.
+- Per the same plan, campaign policy limits must not quietly replace the owner's chosen starting circumstances; today a policy limit refuses a request that exceeds it (III.0 review).
 
 Owner confirmation: pending.
 

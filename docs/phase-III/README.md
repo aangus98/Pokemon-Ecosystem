@@ -10,6 +10,9 @@
 
 This revision builds on Claude's Phase III draft (Pokemon-Ecosystem PR #91), retaining its six milestones and their identifiers. It adds III.0 (requirements audit) and III.7 (integrated campaign validation), clarifies release gates and strengthens the plan against the full approved design register. The proposals below do not alter the 29 approved requirements, authorize exceptions, or represent implemented work.
 
+> **III.0 status:** the first audit pass is in
+> [III.0-requirements-audit.md](III.0-requirements-audit.md).
+
 ## 1. Baseline and purpose
 
 Phase I established the working simulation. Phase II implemented the post-MVP roadmap through II.11. Phase III should turn those foundations into a reliable, populated, AI-driven RPG that can be played repeatedly across sessions and clients.
