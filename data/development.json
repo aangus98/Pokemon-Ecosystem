@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "origin": "original",
+  "sourceId": "living-world-design-register",
+  "note": "Original design values for long-run development (Phase II.10.3): settlement growth, enterprise life cycles, institutional stability and technologies. Not canon facts.",
+  "settlementTiers": [
+    { "id": "hamlet", "from": 0 },
+    { "id": "village", "from": 100 },
+    { "id": "town", "from": 1000 },
+    { "id": "city", "from": 10000 }
+  ],
+  "growth": {
+    "naturalPerYear": 0.008,
+    "personsPerHome": 3,
+    "jobsPullBelowUnemployment": 0.05,
+    "jobsPullPerMonth": 0.006,
+    "joblessPushAboveUnemployment": 0.15,
+    "joblessPushPerMonth": 0.01,
+    "dearFoodRatio": 1.5,
+    "dearFoodPushPerMonth": 0.005,
+    "floodPushPerMonth": 0.004,
+    "buildWhenOccupancyAbove": 0.95,
+    "buildPerMonth": 0.02
+  },
+  "enterprise": {
+    "expandWhenCashCoversWeeks": 26,
+    "expandShare": 0.1,
+    "expandCostPerUnit": 2,
+    "closeWhenCashBelowWeeks": 1,
+    "closeAfterReviews": 3,
+    "foundAfterShortageDays": 15,
+    "foundingCapital": 1000
+  },
+  "stability": {
+    "crisisBelow": 35,
+    "collapseAfterReviews": 6
+  },
+  "fields": ["agriculture", "marine", "engineering"],
+  "fundingPerPoint": 100,
+  "publicationPoints": { "single study": 10, "replicated": 20, "well replicated": 30, "contested": 5, "failed to replicate": 0, "inconclusive": 2 },
+  "diffusion": { "originSeed": 0.1, "elsewhereSeed": 0.02, "neighbourBoost": 0.05, "rate": 0.35, "researchRate": 0.6, "adoptedAt": 0.5 },
+  "technologies": [
+    { "id": "crop-rotation", "name": "Crop rotation", "field": "agriculture", "points": 100, "requires": [], "effect": "farm-output", "factor": 1.1 },
+    { "id": "improved-irrigation", "name": "Improved irrigation", "field": "agriculture", "points": 250, "requires": ["crop-rotation"], "effect": "farm-output", "factor": 1.15 },
+    { "id": "tide-tables", "name": "Tide tables", "field": "marine", "points": 100, "requires": [], "effect": "fishery-output", "factor": 1.1 },
+    { "id": "ice-houses", "name": "Ice houses", "field": "engineering", "points": 120, "requires": [], "effect": "spoilage", "factor": 0.7 },
+    { "id": "levees", "name": "Levees", "field": "engineering", "points": 200, "requires": [], "effect": "flood-damage", "factor": 0.6 },
+    { "id": "refrigerated-transport", "name": "Refrigerated transport", "field": "engineering", "points": 400, "requires": ["ice-houses"], "effect": "spoilage", "factor": 0.4 }
+  ]
+}

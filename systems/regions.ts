@@ -223,8 +223,16 @@ export class RegionsSystem {
   }
 
   private flood(r: Region, day: DayWeather): void {
-    const now = this.world.getTime(), days = Math.max(1, Math.min(14, Math.ceil(day.rainMm / 8))), roadDays = Math.max(1, Math.ceil(days / 2));
-    const factor = Math.max(0.2, Math.round((1 - day.rainMm / 80) * 100) / 100);
+    const now = this.world.getTime();
+    let days = Math.max(1, Math.min(14, Math.ceil(day.rainMm / 8))), roadDays = Math.max(1, Math.ceil(days / 2));
+    let factor = Math.max(0.2, Math.round((1 - day.rainMm / 80) * 100) / 100), damping: string | null = null;
+    // Flood works (II.10.3) soften the blow where they are in use.
+    const works = this.world.optionalModule("development")?.modifier("flood-damage", r.rootId);
+    if (works && works.factor < 1) {
+      factor = Math.round((1 - (1 - factor) * works.factor) * 100) / 100;
+      days = Math.max(1, Math.round(days * works.factor)); roadDays = Math.max(1, Math.round(roadDays * works.factor));
+      damping = works.because;
+    }
     const cause = `Heavy rain in ${r.name} (${day.rainMm} mm)`, effects: string[] = [];
     const markets = this.world.optionalModule("markets"), populations = this.world.optionalModule("populations");
     if (markets) {
@@ -243,6 +251,7 @@ export class RegionsSystem {
       populations.disturb(site, { from: now, until: now + days * TIME.DAY, kind: `flooding after heavy rain in ${r.name}` });
       effects.push(`${this.world.entities.get(site)?.name ?? site} flooded for ${days} day${days === 1 ? "" : "s"}.`);
     }
+    if (damping) effects.push(`Softened by ${damping}.`);
     this.floodLog.push({ at: now, regionId: r.id, date: day.date, rainMm: day.rainMm, days, cause, effects });
   }
 

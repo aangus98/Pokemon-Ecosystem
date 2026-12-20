@@ -296,6 +296,16 @@ export class OrganizationsSystem {
     return this.set(orgId, { status: "dissolved", history: [...org.history, { at: now, by, event: `Dissolved: ${reason}` }] });
   }
 
+  /** An organization that has failed is wound up (II.10.3): no leader, no money, no members left to act for it. */
+  collapse(orgId: string, reason: string): Organization {
+    const org = this.active(orgId);
+    if (org.treasury !== 0 || this.leader(orgId).personId) throw new Error("Only a leaderless organization with an empty treasury collapses.");
+    if ([...this.orgs.values()].some(o => o.parentId === orgId && o.status === "active")) throw new Error("It still has active member organizations.");
+    const now = this.world.getTime();
+    this.world.entities.setStatus(org.entityId, EntityStatus.INACTIVE, now);
+    return this.set(orgId, { status: "dissolved", staff: [], history: [...org.history, { at: now, by: null, event: `Collapsed: ${reason}` }] });
+  }
+
   /** Used only by accounting when a transaction is reversed. */
   adjustForReversal(orgId: string, delta: number, memo: string): void { this.adjustTreasury(orgId, delta, "reversal", memo); }
 
