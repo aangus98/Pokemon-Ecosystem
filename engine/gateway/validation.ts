@@ -83,6 +83,13 @@ export function parsePlayerIntent(input:unknown):PlayerIntent {
     case "submit_research":
       exact(value,["kind","question","hypothesis"]);
       return {kind:"submit_research",question:text(value.question,4000),hypothesis:text(value.hypothesis,4000)};
+    case "learn":{
+      exact(value,["kind","skillId","method","requestedMinutes"]);
+      if(value.method!=="study"&&value.method!=="practice")throw new Error("Invalid learning method.");
+      const minutes=integer(value.requestedMinutes,15,720);
+      if(minutes%15!==0)throw new Error("Learning is planned in quarter hours.");
+      return {kind:"learn",skillId:text(value.skillId,64),method:value.method,requestedMinutes:minutes};
+    }
     case "dialogue":
       exact(value,["kind","npcId","playerWords","npcWords"]);
       return {kind:"dialogue",npcId:text(value.npcId),playerWords:text(value.playerWords,2000),npcWords:text(value.npcWords,2000)};
