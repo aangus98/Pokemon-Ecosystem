@@ -61,6 +61,8 @@ export interface PopulationsSnapshot {
   readonly disturbances: readonly Disturbance[];
   readonly movements: readonly Movement[];
   readonly monthly: readonly MonthlyCensus[];
+  /** The midnight each site was last simulated to (II.9.6). */
+  readonly stepped?: Readonly<Record<string, SimulationTime>>;
 }
 
 type PopulationsWorld = Pick<WorldState, "entities" | "events" | "getTime" | "getCurrentDate" | "optionalModule" | "random">;
@@ -82,6 +84,7 @@ export class PopulationsSystem {
   private movementLog: Movement[] = [];
   private monthlyLog: MonthlyCensus[] = [];
   private adjustmentLog: Adjustment[] = [];
+  private stepped = new Map<EntityId, SimulationTime>();
 
   constructor(private readonly world: PopulationsWorld) {
     world.events.registerHandler(TICK, { execute: (_e, report) => report(this.day()) });
@@ -97,6 +100,7 @@ export class PopulationsSystem {
       throw new Error("Invalid site.");
     const s: Site = { siteId, areaHa: o.areaHa, links: [...(o.links ?? [])] };
     this.sites.set(siteId, s);
+    this.stepped.set(siteId, this.lastMidnight());
     if (!this.world.events.getPending().some(x => x.type === TICK)) {
       const d = this.world.getCurrentDate(), into = d.getUTCHours() * TIME.HOUR + d.getUTCMinutes() * TIME.MINUTE + d.getUTCSeconds();
       this.world.events.schedule({ type: TICK, kind: "recurring", dueAt: this.world.getTime() + TIME.DAY - into, repeatEvery: TIME.DAY, entityIds: [] });
@@ -166,6 +170,14 @@ export class PopulationsSystem {
     return r3(site.areaHa * t.adultsPerHa * share * (this.isDisturbed(siteId, this.timeOf(at)) ? 0.5 : 1));
   }
 
+  /** The watched sites. */
+  watched(): EntityId[] { return [...this.sites.keys()].sort(); }
+
+  /** What is disturbing a site at a time, if anything (II.9.6). */
+  disturbanceAt(siteId: EntityId, at: SimulationTime = this.world.getTime()): string | null {
+    return this.disturbances.find(d => d.siteId === siteId && d.from <= at && at < d.until)?.kind ?? null;
+  }
+
   isDisturbed(siteId: EntityId, at: SimulationTime = this.world.getTime()): boolean {
     return this.disturbances.some(d => d.siteId === siteId && d.from <= at && at < d.until) ||
       (at === this.world.getTime() && (this.world.optionalModule("wildlife")?.isDisturbed(siteId) ?? false));
@@ -195,7 +207,7 @@ export class PopulationsSystem {
   }
 
   exportSnapshot(): PopulationsSnapshot {
-    return structuredClone({ adjustments: this.adjustmentLog, sites: [...this.sites.values()], populations: [...this.populations.values()], disturbances: this.disturbances, movements: this.movementLog, monthly: this.monthlyLog });
+    return structuredClone({ adjustments: this.adjustmentLog, sites: [...this.sites.values()], populations: [...this.populations.values()], disturbances: this.disturbances, movements: this.movementLog, monthly: this.monthlyLog, stepped: Object.fromEntries(this.stepped) });
   }
 
   restore(s: unknown): void {
@@ -218,14 +230,59 @@ export class PopulationsSystem {
     this.monthlyLog = structuredClone(s.monthly as MonthlyCensus[]);
     if (s.adjustments !== undefined && !Array.isArray(s.adjustments)) throw new Error("Invalid saved adjustments.");
     this.adjustmentLog = structuredClone((s.adjustments ?? []) as Adjustment[]);
+    this.stepped = new Map(Object.entries(object(s.stepped) ? s.stepped as Record<string, SimulationTime> : {}));
   }
 
   // ---------------------------------------------------------------- one day
 
+  /** Sites joined by migration links are simulated together. A group steps on
+   *  the finest ecology cadence of the regions it touches (II.9.6); one that is
+   *  not due waits and catches up day by day, each day dated as it was. */
   private day(): JsonValue {
-    const now = this.world.getTime(), date = this.world.getCurrentDate(), biology = this.biology();
+    return { steps: this.catchUp(this.world.getTime(), false) };
+  }
+
+  /** Bring the groups holding these sites (all, if none named) up to the last midnight. Returns days stepped. */
+  sync(siteIds?: readonly EntityId[]): number {
+    return this.catchUp(this.lastMidnight(), true, siteIds ? new Set(siteIds) : undefined);
+  }
+
+  steppedTo(siteId: EntityId): SimulationTime { return this.stepped.get(siteId) ?? this.lastMidnight(); }
+
+  private catchUp(until: SimulationTime, force: boolean, only?: Set<EntityId>): number {
+    const regions = this.world.optionalModule("regions"), plan = new Map<SimulationTime, Set<EntityId>>();
+    const last = (id: EntityId) => this.stepped.get(id) ?? until - TIME.DAY;
+    for (const group of this.groups()) {
+      if (only && !group.some(id => only.has(id))) continue;
+      const every = force ? 1 : Math.min(...group.map(id => regions?.cadence("ecology", id) ?? 1));
+      const from = Math.min(...group.map(last));
+      if (until - from < every * TIME.DAY) continue;
+      for (let t = from + TIME.DAY; t <= until; t += TIME.DAY) for (const id of group) if (last(id) < t) { if (!plan.has(t)) plan.set(t, new Set()); plan.get(t)!.add(id); }
+    }
+    const times = [...plan.keys()].sort((a, b) => a - b);
+    let moved = 0;
+    for (const t of times) moved += this.step(t, plan.get(t)!);
+    return times.length;
+  }
+
+  private groups(): EntityId[][] {
+    const ids = [...this.sites.keys()].sort(), parent = new Map(ids.map(id => [id, id]));
+    const find = (x: EntityId): EntityId => { while (parent.get(x) !== x) x = parent.get(x)!; return x; };
+    for (const s of this.sites.values()) for (const l of s.links.length ? s.links : ids) if (parent.has(l)) parent.set(find(s.siteId), find(l));
+    const out = new Map<EntityId, EntityId[]>();
+    for (const id of ids) { const k = find(id); if (!out.has(k)) out.set(k, []); out.get(k)!.push(id); }
+    return [...out.values()];
+  }
+
+  private lastMidnight(): SimulationTime {
+    const d = this.world.getCurrentDate();
+    return this.world.getTime() - (d.getUTCHours() * TIME.HOUR + d.getUTCMinutes() * TIME.MINUTE + d.getUTCSeconds());
+  }
+
+  private step(now: SimulationTime, scope: ReadonlySet<EntityId>): number {
+    const date = new Date(this.world.getCurrentDate().getTime() + (now - this.world.getTime()) * 1000), biology = this.biology();
     const season = getSeason(date.getUTCMonth() + 1);
-    const sites = [...this.sites.values()].filter(s => this.world.entities.get(s.siteId)?.status === EntityStatus.ACTIVE);
+    const sites = [...this.sites.values()].filter(s => scope.has(s.siteId) && this.world.entities.get(s.siteId)?.status === EntityStatus.ACTIVE);
     const species = [...new Set([...this.populations.values()].map(p => p.speciesId))].sort();
     let moved = 0;
     for (const sp of species) {
@@ -287,9 +344,14 @@ export class PopulationsSystem {
           deaths: { age: r3(d.age + ageAdults + ageYoung + dwindled), storm: r3(d.storm + storm), weather: r3(d.weather + (p.adults + p.young) * weatherRate), starvation: r3(d.starvation + starvedA + starvedY) } } });
       }
     }
-    if (date.getUTCDate() === 1)
-      this.monthlyLog.push({ at: now, date: date.toISOString().slice(0, 10), season, entries: [...this.populations.values()].map(p => this.entry(p, date)) });
-    return { status: "day", moved };
+    for (const id of scope) this.stepped.set(id, now);
+    if (date.getUTCDate() === 1) {
+      const entries = [...this.populations.values()].filter(p => scope.has(p.siteId)).map(p => this.entry(p, date));
+      const same = this.monthlyLog.findIndex(c => c.at === now);
+      if (same >= 0) this.monthlyLog[same] = { ...this.monthlyLog[same]!, entries: [...this.monthlyLog[same]!.entries, ...entries] };
+      else { this.monthlyLog.push({ at: now, date: date.toISOString().slice(0, 10), season, entries }); this.monthlyLog.sort((a, b) => a.at - b.at); }
+    }
+    return moved;
   }
 
   private shift(from: EntityId, to: EntityId, sp: string, adults: number, young: number): void {

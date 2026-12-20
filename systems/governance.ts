@@ -51,6 +51,8 @@ export type Trigger = { readonly kind: "price-above"; readonly marketId: string;
 export interface StandingOrder {
   readonly id: string; readonly orgId: string; readonly trigger: Trigger; readonly policy: { readonly title: string; readonly kind: string; readonly value: JsonValue };
   readonly minDays: number; readonly activePolicyId: string | null; readonly since: SimulationTime | null; readonly firings: number;
+  /** When the authority last reviewed the order; reviews follow its region's institutions cadence (II.9.6). */
+  readonly reviewedAt?: SimulationTime;
 }
 export interface LogEntry { readonly at: SimulationTime; readonly orgId: string; readonly event: string; readonly authority: string }
 export interface GovernanceSnapshot { readonly charters: Charter[]; readonly proposals: Proposal[]; readonly permits: Permit[]; readonly orders: StandingOrder[]; readonly log: LogEntry[] }
@@ -200,16 +202,20 @@ export class GovernanceSystem {
     for (const s of [...this.orders.values()].sort((a, b) => a.id.localeCompare(b.id))) {
       const org = this.world.organizations.get(s.orgId);
       if (!org || org.status !== "active") continue;
+      const every = this.world.optionalModule("regions")?.cadence("institutions", org.jurisdictionId ?? org.seatId) ?? 1;
+      if (s.reviewedAt !== undefined && now - s.reviewedAt < every * TIME.DAY) continue;
+      this.orders.set(s.id, { ...s, reviewedAt: now });
+      this.markets().sync([s.trigger.marketId]);
       const reading = this.reading(s.trigger), holds = reading.holds;
       if (holds && !s.activePolicyId) {
         const policyId = `${s.id}-${s.firings + 1}`;
         this.world.organizations.adoptPolicy(s.orgId, { id: policyId, title: s.policy.title, kind: s.policy.kind, value: s.policy.value }, null, `standing order ${s.id}`);
-        this.orders.set(s.id, { ...s, activePolicyId: policyId, since: now, firings: s.firings + 1 });
+        this.orders.set(s.id, { ...s, activePolicyId: policyId, since: now, firings: s.firings + 1, reviewedAt: now });
         this.note(s.orgId, `Standing order ${s.id} enacted "${s.policy.title}": ${reading.text}.`, `standing order ${s.id}`);
         enacted++;
       } else if (!holds && s.activePolicyId && now - s.since! >= s.minDays * TIME.DAY) {
         this.world.organizations.repealPolicy(s.orgId, s.activePolicyId, null, `standing order ${s.id}`);
-        this.orders.set(s.id, { ...s, activePolicyId: null, since: null });
+        this.orders.set(s.id, { ...s, activePolicyId: null, since: null, reviewedAt: now });
         this.note(s.orgId, `Standing order ${s.id} lifted "${s.policy.title}": ${reading.text}.`, `standing order ${s.id}`);
         lifted++;
       }
