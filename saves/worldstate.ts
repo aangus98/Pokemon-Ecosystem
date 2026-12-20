@@ -67,6 +67,8 @@ import { GovernanceSystem } from "../systems/governance.js";
 import type { GovernanceSnapshot } from "../systems/governance.js";
 import { RegionsSystem } from "../systems/regions.js";
 import type { RegionsSnapshot } from "../systems/regions.js";
+import { FamiliesSystem } from "../systems/families.js";
+import type { FamiliesSnapshot } from "../systems/families.js";
 import type { MindSnapshot } from "../systems/psychology.js";
 import type { EconomySnapshot } from "../systems/economy.js";
 import { EcologySystem } from "../systems/ecology.js";
@@ -201,6 +203,7 @@ export interface WorldSnapshot {
   finance?: FinanceSnapshot;
   governance?: GovernanceSnapshot;
   regions?: RegionsSnapshot;
+  families?: FamiliesSnapshot;
 }
 
 // ==========================================
@@ -268,6 +271,7 @@ interface ModuleInstances {
   finance:FinanceSystem;
   governance:GovernanceSystem;
   regions:RegionsSystem;
+  families:FamiliesSystem;
 }
 export class WorldState {
 
@@ -355,6 +359,7 @@ export class WorldState {
   get finance():FinanceSystem{return this.requireModule("finance");}
   get governance():GovernanceSystem{return this.requireModule("governance");}
   get regions():RegionsSystem{return this.requireModule("regions");}
+  get families():FamiliesSystem{return this.requireModule("families");}
 
   constructor(options: CreateWorldOptions) {
 
@@ -435,7 +440,8 @@ export class WorldState {
       markets:()=>new MarketsSystem(this),
       finance:()=>new FinanceSystem(this),
       governance:()=>new GovernanceSystem(this),
-      regions:()=>new RegionsSystem(this)
+      regions:()=>new RegionsSystem(this),
+      families:()=>new FamiliesSystem(this)
     };
     if(options.relationshipSnapshot!==undefined)this.#modulePlan.require("relationships");
     const install=<K extends OptionalModuleId>(id:K)=>{this.#instances[id]=factories[id]();};
@@ -589,6 +595,7 @@ export class WorldState {
     const financeSystem = this.optionalModule("finance");
     const governanceSystem = this.optionalModule("governance");
     const regionsSystem = this.optionalModule("regions");
+    const familiesSystem = this.optionalModule("families");
 
     return {
       metadata: structuredClone(this.metadata),
@@ -637,6 +644,7 @@ export class WorldState {
       ...(financeSystem&&!financeSystem.isEmpty() ? { finance: financeSystem.exportSnapshot() } : {}),
       ...(governanceSystem&&!governanceSystem.isEmpty() ? { governance: governanceSystem.exportSnapshot() } : {}),
       ...(regionsSystem&&!regionsSystem.isEmpty() ? { regions: regionsSystem.exportSnapshot() } : {}),
+      ...(familiesSystem&&!familiesSystem.isEmpty() ? { families: familiesSystem.exportSnapshot() } : {}),
 
       random: this.random.exportSnapshot(),
       events: this.events.exportSnapshot(),
@@ -751,6 +759,7 @@ export class WorldState {
     if(snapshot.finance!==undefined)world.finance.restore(snapshot.finance);
     if(snapshot.governance!==undefined)world.governance.restore(snapshot.governance);
     if(snapshot.regions!==undefined)world.regions.restore(snapshot.regions);
+    if(snapshot.families!==undefined)world.families.restore(snapshot.families);
     world.#live=true;
     return world;
   }

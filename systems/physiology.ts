@@ -25,7 +25,7 @@
  * where each Pokémon is. */
 import { getSeason, TIME } from "../engine/clock.js";
 import type { JsonValue } from "../engine/events.js";
-import { EntityType } from "../engine/types.js";
+import { EntityStatus, EntityType } from "../engine/types.js";
 import type { EntityId, SimulationTime } from "../engine/types.js";
 import type { WorldState } from "../saves/worldstate.js";
 import type { Genes, Salinity } from "./biology.js";
@@ -269,7 +269,7 @@ export class PhysiologySystem {
 
   private tick(): JsonValue {
     const now = this.world.getTime();
-    for (const id of this.bodies.keys()) if (this.world.entities.has(id)) this.bodies.set(id, this.integrate(this.bodies.get(id)!, now));
+    for (const id of this.bodies.keys()) if (this.world.entities.has(id) && this.world.entities.get(id)!.status !== EntityStatus.DECEASED) this.bodies.set(id, this.integrate(this.bodies.get(id)!, now));
     return { status: "ticked", bodies: this.bodies.size };
   }
 
