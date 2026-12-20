@@ -20,6 +20,7 @@ export function intentFocus(intent?:PlayerIntent):{ids:string[];topics:string[]}
     case "survey":return {ids:intent.trackerId?[intent.trackerId]:[],topics:["survey","research"]};
     case "submit_research":return {ids:[],topics:["survey","research","legacy.study"]};
     case "learn":return {ids:[],topics:["education","action"]};
+    case "buy":return {ids:[intent.shopId,intent.itemId],topics:["economy","action"]};
     case "create_entity":return {ids:[intent.locationId],topics:["creation"]};
     case "accept_job":case "complete_job":return {ids:[],topics:["job"]};
     case "resume_action":case "cancel_action":return {ids:[],topics:["action","decision"]};

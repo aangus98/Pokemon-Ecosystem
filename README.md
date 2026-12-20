@@ -305,6 +305,14 @@ refuses unknown skills and more than 16 hours of learning in a day. The
 every player intent and which engine modules the player can act on; a test
 keeps it in step with the code.
 
+## Buying through the gateway (Phase III.2.2)
+
+A player standing in a shop can buy from it with the `buy` intent, at the
+shop's posted price; the request carries no price of its own. The engine checks
+presence, stock and funds before anything changes, and money, stock and
+inventory move together in one ledgered commit. Choices offer each item the
+player can afford.
+
 ## Verify
 
 ```sh

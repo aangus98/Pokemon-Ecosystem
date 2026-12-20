@@ -25,6 +25,8 @@ export type PlayerIntent =
   /** Spend time studying or practising a skill (III.2.1). Time passes as a wait;
    * the engine credits only the time actually spent. */
   | { readonly kind:"learn"; readonly skillId:string; readonly method:"study"|"practice"; readonly requestedMinutes:number }
+  /** Buy from a shop the player is standing in, at its posted price (III.2.2). */
+  | { readonly kind:"buy"; readonly shopId:string; readonly itemId:string; readonly quantity:number }
   | { readonly kind:"resume_action"; readonly actionId:string }
   | { readonly kind:"cancel_action"; readonly actionId:string }
   | { readonly kind:"acknowledge_event"; readonly eventId:string }

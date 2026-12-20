@@ -83,6 +83,9 @@ export function parsePlayerIntent(input:unknown):PlayerIntent {
     case "submit_research":
       exact(value,["kind","question","hypothesis"]);
       return {kind:"submit_research",question:text(value.question,4000),hypothesis:text(value.hypothesis,4000)};
+    case "buy":
+      exact(value,["kind","shopId","itemId","quantity"]);
+      return {kind:"buy",shopId:text(value.shopId,128),itemId:text(value.itemId,128),quantity:integer(value.quantity,1,99)};
     case "learn":{
       exact(value,["kind","skillId","method","requestedMinutes"]);
       if(value.method!=="study"&&value.method!=="practice")throw new Error("Invalid learning method.");
